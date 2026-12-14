@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { ModuleThumbnail } from "../../components/ModuleThumbnail";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { apiRequest, isOffline } from "../../services/api";
@@ -77,10 +78,9 @@ export default function LearnScreen() {
           <View style={styles.stateCard}><Text style={styles.stateText}>Published courses will appear here.</Text></View>
         )}
         {courses.map((course) => (
-          <View key={course.id} style={styles.course}>
+          <View key={course.id} style={styles.courseSection}>
             {course.translationFallback && <Text style={styles.fallback}>{t("contentFallback")}</Text>}
             <Text style={styles.courseTitle}>{course.translation?.title ?? course.slug}</Text>
-            {course.translation?.description && <Text style={styles.description}>{course.translation.description}</Text>}
             {course.modules.map((module) => (
               <Pressable
                 accessibilityRole="button"
@@ -88,27 +88,22 @@ export default function LearnScreen() {
                 style={styles.module}
                 onPress={() => router.push({ pathname: "/module/[id]", params: { id: module.id } })}
               >
-                <View style={styles.moduleHead}>
-                  <View style={styles.moduleBadge}><Text style={styles.moduleNumber}>{String(module.order).padStart(2, "0")}</Text></View>
-                  <View style={styles.moduleCopy}>
-                    <Text style={styles.moduleTitle}>{module.translation?.title ?? module.slug}</Text>
-                    <Text style={styles.lessonCount}>{module.lessons.length} {t("lessons")}</Text>
+                <ModuleThumbnail order={module.order} />
+                <View style={styles.moduleCopy}>
+                  <Text numberOfLines={2} style={styles.moduleTitle}>{module.translation?.title ?? module.slug}</Text>
+                  {module.translation?.description && (
+                    <Text numberOfLines={2} style={styles.moduleDescription}>
+                      {module.translation.description}
+                    </Text>
+                  )}
+                  {module.translationFallback && <Text numberOfLines={1} style={styles.fallback}>{t("contentFallback")}</Text>}
+                  <View style={styles.moduleFooter}>
+                    <Text style={styles.lessonCount} accessibilityLabel={`${module.lessons.length} ${t("lessons")}`}>
+                      {module.lessons.length}
+                    </Text>
+                    <Text style={styles.arrow}>›</Text>
                   </View>
-                  <View style={styles.moduleArrow}><Text style={styles.arrow}>›</Text></View>
                 </View>
-                {module.translationFallback && <Text style={styles.fallback}>{t("contentFallback")}</Text>}
-                {module.lessons.slice(0, 3).map((lesson) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    key={lesson.id}
-                    style={styles.lessonRow}
-                    onPress={() => router.push({ pathname: "/lesson/[id]", params: { id: lesson.id } })}
-                  >
-                    <Text style={styles.lessonBullet}>•</Text>
-                    <Text style={styles.lessonTitle}>{lesson.translation?.title ?? lesson.slug}</Text>
-                    {lesson.estimatedDuration && <Text style={styles.duration}>{lesson.estimatedDuration} {t("minutes")}</Text>}
-                  </Pressable>
-                ))}
               </Pressable>
             ))}
           </View>
@@ -129,21 +124,14 @@ const styles = StyleSheet.create({
   stateCard: { padding: 18, backgroundColor: colors.parchmentCard, borderRadius: 22, borderWidth: 1, borderColor: colors.parchmentBorder, marginBottom: 16 },
   stateText: { color: colors.ink, lineHeight: 22 },
   link: { color: colors.forest, fontWeight: "800", marginTop: 12 },
-  course: { gap: 12, backgroundColor: colors.parchmentCard, borderWidth: 1, borderColor: colors.parchmentBorder, borderRadius: 24, padding: 16 },
-  courseTitle: { fontSize: 20, color: colors.forest, fontWeight: "800" },
-  description: { color: colors.inkMuted, lineHeight: 21, marginBottom: 4 },
-  module: { backgroundColor: colors.parchmentCard, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.parchmentBorder, marginBottom: 2 },
-  moduleHead: { flexDirection: "row", alignItems: "center", gap: 12 },
-  moduleBadge: { width: 44, height: 44, borderRadius: 15, backgroundColor: colors.parchmentSubtle, borderWidth: 1, borderColor: colors.parchmentBorder, alignItems: "center", justifyContent: "center" },
-  moduleNumber: { color: colors.forest, fontSize: 16, fontWeight: "900" },
-  moduleCopy: { flex: 1 },
+  courseSection: { gap: 12 },
+  courseTitle: { fontSize: 20, color: colors.forest, fontWeight: "800", marginBottom: 2 },
+  module: { minHeight: 128, flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.parchmentCard, borderRadius: 22, padding: 12, borderWidth: 1, borderColor: colors.parchmentBorder },
+  moduleCopy: { flex: 1, alignSelf: "stretch", justifyContent: "center" },
   moduleTitle: { color: colors.ink, fontSize: 16, fontWeight: "800" },
-  lessonCount: { color: colors.inkMuted, marginTop: 4, fontSize: 12 },
-  moduleArrow: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.forestMuted, alignItems: "center", justifyContent: "center" },
-  arrow: { fontSize: 24, color: colors.forest, lineHeight: 28 },
-  lessonRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 12, paddingLeft: 8 },
-  lessonBullet: { color: colors.antiqueGold },
-  lessonTitle: { flex: 1, color: colors.inkMuted, fontSize: 13 },
-  duration: { color: colors.inkMuted, fontSize: 11 },
+  moduleDescription: { color: colors.inkMuted, fontSize: 12, lineHeight: 17, marginTop: 5 },
+  moduleFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6 },
+  lessonCount: { minWidth: 26, height: 24, textAlign: "center", textAlignVertical: "center", overflow: "hidden", borderRadius: 12, paddingHorizontal: 7, color: colors.forest, backgroundColor: colors.forestMuted, fontSize: 12, fontWeight: "800" },
+  arrow: { fontSize: 24, color: colors.forest, lineHeight: 26 },
   fallback: { color: colors.terracotta, fontSize: 12, marginTop: 6 },
 });
