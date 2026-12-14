@@ -1,0 +1,133 @@
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { router } from "expo-router";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
+import { loginSchema, registerSchema } from "@tikuret/contracts";
+import { colors } from "@tikuret/design-tokens";
+import { ApiError, apiRequest, saveSession } from "../services/api";
+
+type FormFields = { email: string; password: string; displayName: string };
+type SessionResponse = { accessToken: string; refreshToken: string };
+
+export default function AccountScreen() {
+  const { t, i18n } = useTranslation();
+  const [registering, setRegistering] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const { control, handleSubmit, formState: { errors } } = useForm<FormFields>({
+    defaultValues: { email: "", password: "", displayName: "" },
+  });
+
+  const submit = handleSubmit(async (form) => {
+    setError(null);
+    const schema = registering ? registerSchema : loginSchema;
+    const input = registering
+      ? schema.safeParse({
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+        displayName: form.displayName.trim(),
+        preferredLanguage: i18n.language === "am" ? "am" : "en",
+      })
+      : schema.safeParse({ email: form.email.trim().toLowerCase(), password: form.password });
+    if (!input.success) {
+      setError(input.error.issues[0]?.message ?? t("errorGeneric"));
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const path = registering ? "/api/v1/auth/register" : "/api/v1/auth/login";
+      const session = await apiRequest<SessionResponse>(path, {
+        method: "POST",
+        body: JSON.stringify(input.data),
+      });
+      await saveSession(session.accessToken, session.refreshToken);
+      router.replace("/(tabs)");
+    } catch (requestError) {
+      setError(requestError instanceof ApiError ? requestError.message : t("errorGeneric"));
+    } finally {
+      setSubmitting(false);
+    }
+  });
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Text style={styles.brand}>Tikuret · ትኩረት</Text>
+          <Text style={styles.title}>{registering ? t("createAccount") : t("signIn")}</Text>
+          {registering && (
+            <FormInput control={control} name="displayName" label={t("displayName")} error={errors.displayName?.message} />
+          )}
+          <FormInput control={control} name="email" label={t("email")} error={errors.email?.message} keyboardType="email-address" />
+          <FormInput control={control} name="password" label={t("password")} error={errors.password?.message} secureTextEntry />
+          {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          <Pressable accessibilityRole="button" disabled={submitting} style={styles.button} onPress={() => void submit()}>
+            <Text style={styles.buttonText}>{submitting ? t("loading") : registering ? t("createAccount") : t("signIn")}</Text>
+          </Pressable>
+          <Pressable style={styles.switch} onPress={() => { setError(null); setRegistering(!registering); }}>
+            <Text style={styles.switchText}>{registering ? t("switchToLogin") : t("switchToRegister")}</Text>
+          </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+function FormInput({
+  control,
+  name,
+  label,
+  error,
+  keyboardType,
+  secureTextEntry,
+}: {
+  control: ReturnType<typeof useForm<FormFields>>["control"];
+  name: keyof FormFields;
+  label: string;
+  error?: string;
+  keyboardType?: "default" | "email-address";
+  secureTextEntry?: boolean;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <Controller
+        control={control}
+        name={name}
+        render={({ field: { onChange, onBlur, value } }) => (
+          <TextInput
+            accessibilityLabel={label}
+            autoCapitalize={name === "email" ? "none" : "words"}
+            autoComplete={name === "email" ? "email" : name === "password" ? "password" : "name"}
+            keyboardType={keyboardType ?? "default"}
+            secureTextEntry={secureTextEntry}
+            onBlur={onBlur}
+            onChangeText={onChange}
+            value={value}
+            style={styles.input}
+          />
+        )}
+      />
+      {error && <Text style={styles.error}>{error}</Text>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.supportingNeutral },
+  flex: { flex: 1 },
+  content: { flexGrow: 1, justifyContent: "center", padding: 24 },
+  brand: { color: colors.terracotta, fontWeight: "800", marginBottom: 10 },
+  title: { color: colors.forest, fontSize: 30, fontWeight: "800", marginBottom: 24 },
+  field: { marginBottom: 16 },
+  label: { color: colors.ink, fontWeight: "700", marginBottom: 6 },
+  input: { height: 52, borderRadius: 14, backgroundColor: colors.parchmentCard, borderWidth: 1, borderColor: colors.parchmentBorder, paddingHorizontal: 14, color: colors.ink },
+  error: { color: colors.terracotta, marginTop: 6 },
+  button: { height: 54, borderRadius: 15, backgroundColor: colors.forest, alignItems: "center", justifyContent: "center", marginTop: 8 },
+  buttonText: { color: colors.parchmentCard, fontWeight: "800", fontSize: 16 },
+  switch: { alignItems: "center", padding: 18 },
+  switchText: { color: colors.forest, fontWeight: "700" },
+});

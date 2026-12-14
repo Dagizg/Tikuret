@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Tikuret",
+    "slug": "tikuret",
+    "scheme": "tikuret",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "icon": "./assets/tikuret-icon.png",
+    "splash": {
+      "image": "./assets/tikuret-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#173D32"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.tikuret.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/tikuret-icon.png",
+        "backgroundColor": "#173D32"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sqlite"
+    ]
+  }
+}

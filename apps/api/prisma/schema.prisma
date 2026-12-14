@@ -1,0 +1,670 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  DELETED
+}
+
+enum ContentStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id             String          @id @default(uuid())
+  email          String          @unique
+  passwordHash   String
+  emailVerifiedAt DateTime?
+  status         UserStatus      @default(ACTIVE)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  deletedAt      DateTime?
+  profile        UserProfile?
+  sessions       Session[]
+  roles          UserRole[]
+  consents       ConsentRecord[]
+  goals          UserGoal[]
+  onboarding     OnboardingProgress?
+  assessments    AssessmentAttempt[]
+  enrollments    UserEnrollment[]
+  lessonProgress LessonProgress[]
+  moduleProgress ModuleProgress[]
+  bookmarks      LessonBookmark[]
+  focusSessions  FocusSession[]
+  habits         Habit[]
+  reflections    DailyReflection[]
+  syncOperations SyncOperation[]
+  auditLogs      AuditLog[]       @relation("AuditActor")
+  activities     UserActivity[]
+  recommendations Recommendation[]
+  habitEntries   HabitEntry[]
+  quizAttempts   QuizAttempt[]
+  authoredRevisions ContentRevision[] @relation("RevisionAuthor")
+  reviewedRevisions ContentRevision[] @relation("RevisionReviewer")
+  publishedRevisions ContentRevision[] @relation("RevisionPublisher")
+
+  @@index([status, createdAt])
+}
+
+model UserProfile {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  displayName        String
+  preferredLanguage  String   @default("am")
+  timezone           String   @default("Africa/Addis_Ababa")
+  dateOfBirth        DateTime?
+  learningPreferences Json?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Role {
+  id          String           @id @default(uuid())
+  name        String           @unique
+  description String?
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(uuid())
+  key         String           @unique
+  description String?
+  roles       RolePermission[]
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model Session {
+  id               String    @id @default(uuid())
+  userId           String
+  refreshTokenHash String
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+}
+
+model ConsentRecord {
+  id              String    @id @default(uuid())
+  userId          String
+  consentType     String
+  documentVersion String
+  granted         Boolean
+  grantedAt       DateTime?
+  withdrawnAt     DateTime?
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consentType])
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  actorId      String?
+  action       String
+  resourceType String
+  resourceId   String
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  actor        User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([resourceType, resourceId])
+  @@index([actorId, createdAt])
+}
+
+model Goal {
+  id          String     @id @default(uuid())
+  key         String     @unique
+  name        String
+  description String?
+  icon        String?
+  isActive    Boolean    @default(true)
+  users       UserGoal[]
+}
+
+model UserGoal {
+  id        String   @id @default(uuid())
+  userId    String
+  goalId    String
+  priority  Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal      Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, goalId])
+  @@index([userId, priority])
+}
+
+model OnboardingProgress {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  currentStep    String
+  completedSteps Json
+  completedAt    DateTime?
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AssessmentDefinition {
+  id                  String               @id @default(uuid())
+  title               String
+  description         String
+  assessmentType      String
+  version             Int                  @default(1)
+  status              ContentStatus        @default(DRAFT)
+  scoringConfiguration Json
+  createdAt           DateTime             @default(now())
+  publishedAt         DateTime?
+  sections            AssessmentSection[]
+  attempts            AssessmentAttempt[]
+
+  @@unique([assessmentType, version])
+}
+
+model AssessmentSection {
+  id           String               @id @default(uuid())
+  assessmentId String
+  title        String
+  description  String?
+  order        Int
+  assessment   AssessmentDefinition @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  questions    AssessmentQuestion[]
+
+  @@unique([assessmentId, order])
+}
+
+model AssessmentQuestion {
+  id             String                     @id @default(uuid())
+  sectionId      String
+  questionKey    String
+  questionType   String
+  isRequired     Boolean                    @default(true)
+  order          Int
+  scoringWeight  Int                        @default(1)
+  configuration  Json?
+  section        AssessmentSection          @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  translations   AssessmentQuestionTranslation[]
+  options        AssessmentOption[]
+  responses      AssessmentResponse[]
+
+  @@unique([sectionId, questionKey])
+  @@unique([sectionId, order])
+}
+
+model AssessmentQuestionTranslation {
+  id          String             @id @default(uuid())
+  questionId  String
+  locale      String
+  questionText String
+  helpText    String?
+  question    AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, locale])
+}
+
+model AssessmentOption {
+  id           String                     @id @default(uuid())
+  questionId   String
+  optionKey    String
+  score        Int
+  order        Int
+  question     AssessmentQuestion         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  translations AssessmentOptionTranslation[]
+
+  @@unique([questionId, optionKey])
+}
+
+model AssessmentOptionTranslation {
+  id       String           @id @default(uuid())
+  optionId String
+  locale   String
+  label    String
+  option   AssessmentOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, locale])
+}
+
+model AssessmentAttempt {
+  id               String                 @id @default(uuid())
+  userId           String
+  assessmentId     String
+  assessmentVersion Int
+  status           String
+  startedAt        DateTime               @default(now())
+  completedAt      DateTime?
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessment       AssessmentDefinition   @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  responses        AssessmentResponse[]
+  result           AssessmentResult?
+
+  @@index([userId, startedAt])
+}
+
+model AssessmentResponse {
+  id         String            @id @default(uuid())
+  attemptId  String
+  questionId String
+  answer     Json
+  score      Int
+  createdAt  DateTime          @default(now())
+  attempt    AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question   AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+}
+
+model AssessmentResult {
+  id                         String            @id @default(uuid())
+  attemptId                  String            @unique
+  inattentionScore           Int
+  hyperactivityScore         Int
+  emotionalRegulationScore   Int
+  functionalImpact           Json
+  contextualInformation      Json
+  recommendationSummary      String
+  calculatedAt               DateTime          @default(now())
+  attempt                    AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+}
+
+model Course {
+  id          String               @id @default(uuid())
+  slug        String               @unique
+  status      ContentStatus        @default(DRAFT)
+  order       Int                  @default(0)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  contentVersion Int               @default(1)
+  translations CourseTranslation[]
+  modules     LearningModule[]
+  enrollments UserEnrollment[]
+}
+
+model CourseTranslation {
+  id           String @id @default(uuid())
+  courseId     String
+  locale       String
+  title        String
+  description  String
+  introduction String?
+  course       Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, locale])
+}
+
+model LearningModule {
+  id               String            @id @default(uuid())
+  courseId         String
+  slug             String
+  order            Int
+  status           ContentStatus     @default(DRAFT)
+  estimatedDuration Int?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  contentVersion   Int               @default(1)
+  course           Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  translations     ModuleTranslation[]
+  lessons          Lesson[]
+  progress         ModuleProgress[]
+
+  @@unique([courseId, slug])
+  @@unique([courseId, order])
+}
+
+model ModuleTranslation {
+  id          String         @id @default(uuid())
+  moduleId    String
+  locale      String
+  title       String
+  description String
+  objectives  Json?
+  module      LearningModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, locale])
+}
+
+model Lesson {
+  id               String            @id @default(uuid())
+  moduleId         String
+  slug             String
+  order            Int
+  estimatedDuration Int?
+  status           ContentStatus     @default(DRAFT)
+  contentVersion   Int               @default(1)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  module           LearningModule    @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  translations     LessonTranslation[]
+  quizzes          Quiz[]
+  progress         LessonProgress[]
+  bookmarks        LessonBookmark[]
+
+  @@unique([moduleId, slug])
+  @@unique([moduleId, order])
+}
+
+model LessonTranslation {
+  id           String @id @default(uuid())
+  lessonId     String
+  locale       String
+  title        String
+  introduction String?
+  contentBlocks Json
+  keyTakeaway  String?
+  lesson       Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, locale])
+}
+
+model Quiz {
+  id          String        @id @default(uuid())
+  lessonId    String
+  title       String
+  version     Int           @default(1)
+  passingScore Int          @default(70)
+  maxAttempts Int?
+  status      ContentStatus @default(DRAFT)
+  lesson      Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  questions   QuizQuestion[]
+  attempts    QuizAttempt[]
+
+  @@unique([lessonId, version])
+}
+
+model QuizQuestion {
+  id            String                 @id @default(uuid())
+  quizId        String
+  questionType  String
+  order         Int
+  points        Int                    @default(1)
+  configuration Json?
+  quiz          Quiz                   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  translations  QuizQuestionTranslation[]
+  options       QuizOption[]
+  answers       QuizAnswer[]
+
+  @@unique([quizId, order])
+}
+
+model QuizQuestionTranslation {
+  id           String       @id @default(uuid())
+  questionId   String
+  locale       String
+  questionText String
+  explanation  String?
+  question     QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, locale])
+}
+
+model QuizOption {
+  id           String                   @id @default(uuid())
+  questionId   String
+  optionKey    String
+  isCorrect    Boolean                  @default(false)
+  order        Int
+  question     QuizQuestion             @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  translations QuizOptionTranslation[]
+
+  @@unique([questionId, optionKey])
+}
+
+model QuizOptionTranslation {
+  id       String     @id @default(uuid())
+  optionId String
+  locale   String
+  label    String
+  option   QuizOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, locale])
+}
+
+model QuizAttempt {
+  id         String       @id @default(uuid())
+  userId     String
+  quizId     String
+  quizVersion Int          @default(1)
+  status     String
+  score      Int?
+  startedAt  DateTime     @default(now())
+  completedAt DateTime?
+  quiz       Quiz         @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers    QuizAnswer[]
+
+  @@index([userId, startedAt])
+}
+
+model QuizAnswer {
+  id            String      @id @default(uuid())
+  attemptId     String
+  questionId    String
+  selectedOptions Json
+  isCorrect     Boolean
+  pointsAwarded Int
+  attempt       QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question      QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+}
+
+model UserEnrollment {
+  id         String   @id @default(uuid())
+  userId     String
+  courseId   String
+  status     String
+  enrolledAt DateTime @default(now())
+  completedAt DateTime?
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+}
+
+model ModuleProgress {
+  id                  String        @id @default(uuid())
+  userId              String
+  moduleId            String
+  status              String
+  completionPercentage Int          @default(0)
+  startedAt           DateTime?
+  completedAt         DateTime?
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  module              LearningModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, moduleId])
+}
+
+model LessonProgress {
+  id           String   @id @default(uuid())
+  userId       String
+  lessonId     String
+  status       String
+  lastPosition Json?
+  completedAt  DateTime?
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson       Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId, updatedAt])
+}
+
+model LessonBookmark {
+  id       String @id @default(uuid())
+  userId   String
+  lessonId String
+  createdAt DateTime @default(now())
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model FocusSession {
+  id             String   @id @default(uuid())
+  userId         String
+  taskDescription String?
+  plannedDuration Int
+  actualDuration  Int?
+  status         String
+  startedAt      DateTime @default(now())
+  lastResumedAt  DateTime?
+  elapsedSeconds Int      @default(0)
+  completedAt    DateTime?
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  distractions   FocusDistraction[]
+
+  @@index([userId, startedAt])
+}
+
+model FocusDistraction {
+  id            String       @id @default(uuid())
+  focusSessionId String
+  description   String
+  createdAt     DateTime     @default(now())
+  focusSession  FocusSession @relation(fields: [focusSessionId], references: [id], onDelete: Cascade)
+
+  @@index([focusSessionId, createdAt])
+}
+
+model Habit {
+  id          String       @id @default(uuid())
+  userId      String
+  name        String
+  description String?
+  frequency   Json
+  status      String       @default("ACTIVE")
+  createdAt   DateTime     @default(now())
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entries     HabitEntry[]
+
+  @@index([userId, status])
+}
+
+model HabitEntry {
+  id          String   @id @default(uuid())
+  habitId     String
+  userId      String
+  entryDate   DateTime @db.Date
+  completedAt DateTime @default(now())
+  notes       String?
+  habit       Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, entryDate])
+  @@index([userId, entryDate])
+}
+
+model DailyReflection {
+  id                String   @id @default(uuid())
+  userId            String
+  reflectionDate    DateTime
+  mood              Int?
+  proudOf           String?
+  challenges        String?
+  tomorrowIntention String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, reflectionDate])
+}
+
+model UserActivity {
+  id           String   @id @default(uuid())
+  userId       String
+  activityType String
+  entityId     String?
+  metadata     Json?
+  occurredAt   DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, occurredAt])
+  @@index([userId, activityType, occurredAt])
+}
+
+model Recommendation {
+  id         String   @id @default(uuid())
+  userId     String
+  targetType String
+  targetId   String
+  reason     String
+  priority   Int      @default(0)
+  status     String   @default("ACTIVE")
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, targetType, targetId])
+  @@index([userId, status, priority])
+}
+
+model SyncOperation {
+  id            String   @id @default(uuid())
+  userId        String
+  operationId   String
+  entityType    String
+  entityId      String
+  operationType String
+  payload       Json
+  status        String
+  createdAt     DateTime @default(now())
+  processedAt   DateTime?
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, operationId])
+  @@index([userId, status, createdAt])
+}
+
+model ContentRevision {
+  id          String        @id @default(uuid())
+  contentType String
+  contentId   String
+  version     Int
+  locale      String
+  status      ContentStatus @default(DRAFT)
+  payload     Json
+  authorId    String
+  reviewerId  String?
+  publisherId String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  approvedAt  DateTime?
+  publishedAt DateTime?
+  author      User          @relation("RevisionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  reviewer    User?         @relation("RevisionReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  publisher   User?         @relation("RevisionPublisher", fields: [publisherId], references: [id], onDelete: SetNull)
+
+  @@unique([contentType, contentId, version, locale])
+  @@index([status, updatedAt])
+  @@index([contentType, contentId])
+}

@@ -1,0 +1,16 @@
+:root {
+  --forest: #173d32;
+  --gold: #d9a441;
+  --parchment: #f2e7d1;
+  --ink: #252525;
+  --neutral: #f6f5f0;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--neutral);
+  color: var(--ink);
+  font-family: Arial, "Noto Sans Ethiopic", sans-serif;
+}
+button, input, textarea, select { font: inherit; }
