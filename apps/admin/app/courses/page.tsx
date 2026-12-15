@@ -6,7 +6,7 @@ import { AdminApiError, adminApi } from "../../lib/api";
 type Translation = { locale: string; title: string; description?: string | null; objectives?: string[] };
 type Lesson = { id: string; slug: string; order: number; status: string; translations: Translation[] };
 type Module = { id: string; slug: string; order: number; status: string; translations: Translation[]; lessons: Lesson[] };
-type Course = { id: string; slug: string; status: string; translations: Translation[]; modules: Module[] };
+type Course = { id: string; slug: string; order: number; status: string; translations: Translation[]; modules: Module[] };
 type Revision = { id: string; contentType: string; contentId: string; locale: string; version: number; status: string; payload: Record<string, unknown> };
 
 export default function CoursesPage() {
@@ -90,6 +90,68 @@ export default function CoursesPage() {
     await load();
   };
 
+  const createCourse = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setWorking("new-course");
+    setError(null);
+    try {
+      await adminApi("/api/v1/admin/courses", {
+        method: "POST",
+        body: JSON.stringify({
+          slug: String(form.get("slug")),
+          locale: String(form.get("locale")),
+          title: String(form.get("title")),
+          description: String(form.get("description")),
+        }),
+      });
+      formElement.reset();
+      await load();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not create course.");
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const saveCourseSettings = async (event: FormEvent<HTMLFormElement>, course: Course) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setWorking(course.id);
+    setError(null);
+    try {
+      await adminApi(`/api/v1/admin/courses/${course.id}/settings`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          order: Number(form.get("order")),
+          status: course.status === "ARCHIVED" ? "DRAFT" : undefined,
+        }),
+      });
+      await load();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not update course.");
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const archiveCourse = async (course: Course) => {
+    setWorking(course.id);
+    setError(null);
+    try {
+      await adminApi(`/api/v1/admin/courses/${course.id}/settings`, {
+        method: "PATCH",
+        body: JSON.stringify({ order: course.order, status: "ARCHIVED" }),
+      });
+      await load();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not archive course.");
+    } finally {
+      setWorking(null);
+    }
+  };
+
   return (
     <main className="page">
       <header className="heading">
@@ -98,6 +160,16 @@ export default function CoursesPage() {
       </header>
       {error && <p className="error" role="alert">{error}</p>}
       {loading && <p>Loading courses…</p>}
+      <section className="queue">
+        <div className="sectionHead"><div><p className="eyebrow">Course setup</p><h2>Create a course</h2></div></div>
+        <form className="form" onSubmit={(event) => void createCourse(event)}>
+          <input required name="slug" pattern="[a-z0-9-]+" placeholder="Course slug" aria-label="Course slug" />
+          <select name="locale" aria-label="Initial language" defaultValue="am"><option value="am">Amharic</option><option value="en">English</option></select>
+          <input required name="title" placeholder="Course title" aria-label="Course title" />
+          <textarea required name="description" placeholder="Course description" aria-label="Course description" />
+          <button type="submit" className="secondary" disabled={working !== null}>{working === "new-course" ? "Creating…" : "Create course draft"}</button>
+        </form>
+      </section>
       <section className="queue">
         <div className="sectionHead"><div><p className="eyebrow">CONTENT WORKFLOW</p><h2>Revision queue</h2></div><span>{revisions.length} revisions</span></div>
         {revisions.length === 0 && !loading && <p className="muted">There are no revisions. New module and lesson drafts appear here.</p>}
@@ -123,6 +195,12 @@ export default function CoursesPage() {
               <div><p className="eyebrow">{course.slug} · {course.status.toLowerCase()}</p><h2>{courseTitle}</h2></div>
               <span>{course.modules.length} modules</span>
             </div>
+            <form className="form" onSubmit={(event) => void saveCourseSettings(event, course)}>
+              <input aria-label={`${courseTitle} order`} type="number" min="0" max="10000" name="order" defaultValue={course.order} />
+              <button type="submit" className="secondary" disabled={working !== null}>{working === course.id ? "Saving…" : "Save order"}</button>
+              {course.status !== "ARCHIVED" && <button type="button" className="secondary" disabled={working !== null} onClick={() => void archiveCourse(course)}>Archive course</button>}
+              {course.status === "ARCHIVED" && <button type="submit" className="secondary" disabled={working !== null}>Restore as draft</button>}
+            </form>
             {course.modules.map((module) => {
               const moduleTitle = module.translations.find((item) => item.locale === "am")?.title ?? module.slug;
               return (

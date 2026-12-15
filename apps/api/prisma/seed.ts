@@ -19,7 +19,8 @@ async function main() {
   }
 
   const permissions = await Promise.all([
-    "content.view", "content.edit", "content.approve", "content.publish", "users.manage",
+    "content.view", "content.edit", "content.approve", "content.publish",
+    "assessment.manage", "media.manage", "users.manage",
   ].map((key) => prisma.permission.upsert({
     where: { key },
     update: {},
@@ -36,6 +37,34 @@ async function main() {
     update: {},
     create: { roleId: adminRole.id, permissionId: permission.id },
   })));
+
+  const permissionMap = new Map(permissions.map((permission) => [permission.key, permission]));
+  const roleDefinitions = [
+    { name: "CONTENT_ADMIN", description: "Manage content, workflow, assessments, media, and editors", permissions: ["content.view", "content.edit", "content.approve", "content.publish", "assessment.manage", "media.manage", "users.manage"] },
+    { name: "CONTENT_EDITOR", description: "Create and edit learning content", permissions: ["content.view", "content.edit"] },
+    { name: "CONTENT_REVIEWER", description: "Review and approve content", permissions: ["content.view", "content.approve"] },
+    { name: "PUBLISHER", description: "Publish approved content", permissions: ["content.view", "content.publish"] },
+    { name: "TRANSLATOR", description: "Edit localized content", permissions: ["content.view", "content.edit"] },
+    { name: "ASSESSMENT_ADMIN", description: "Manage assessment definitions and scoring", permissions: ["content.view", "assessment.manage"] },
+    { name: "MEDIA_MANAGER", description: "Manage the media library", permissions: ["content.view", "media.manage"] },
+    { name: "ANALYTICS_VIEWER", description: "View CMS content and dashboards", permissions: ["content.view"] },
+  ];
+  for (const definition of roleDefinitions) {
+    const role = await prisma.role.upsert({
+      where: { name: definition.name },
+      update: { description: definition.description },
+      create: { name: definition.name, description: definition.description },
+    });
+    await Promise.all(definition.permissions.map((key) => {
+      const permission = permissionMap.get(key);
+      if (!permission) throw new Error(`Missing seeded permission: ${key}`);
+      return prisma.rolePermission.upsert({
+        where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
+        update: {},
+        create: { roleId: role.id, permissionId: permission.id },
+      });
+    }));
+  }
 
   const goalSeeds = [
     ["focus", "Focus and self-improvement"],

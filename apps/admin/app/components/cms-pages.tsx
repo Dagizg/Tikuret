@@ -1,0 +1,1346 @@
+"use client";
+
+import { FormEvent, Fragment, useCallback, useEffect, useState } from "react";
+import { AdminApiError, adminApi } from "../../lib/api";
+
+type Translation = {
+  locale: string;
+  title: string;
+  description?: string | null;
+  introduction?: string | null;
+  contentBlocks?: unknown;
+  keyTakeaway?: string | null;
+  objectives?: unknown;
+};
+type Course = {
+  id: string;
+  slug: string;
+  order: number;
+  status: string;
+  translations: Translation[];
+  modules?: ModuleResource[];
+};
+type ModuleResource = {
+  id: string;
+  courseId: string;
+  slug: string;
+  order: number;
+  estimatedDuration?: number | null;
+  status: string;
+  translations: Translation[];
+  course?: Course;
+  _count?: { lessons: number };
+  lessons?: LessonResource[];
+};
+type LessonResource = {
+  id: string;
+  moduleId: string;
+  slug: string;
+  order: number;
+  status: string;
+  estimatedDuration: number;
+  translations: Translation[];
+  module?: ModuleResource & { course?: Course };
+  quizzes?: Array<{ id: string; title: string; version: number; status: string }>;
+};
+
+function Page({
+  eyebrow,
+  title,
+  description,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <main className="cmsPage">
+      <header className="cmsPageHeader">
+        <div>
+          <p className="cmsEyebrow">{eyebrow}</p>
+          <h1>{title}</h1>
+          <p>{description}</p>
+        </div>
+      </header>
+      {children}
+    </main>
+  );
+}
+
+function Feedback({ error, notice }: { error: string | null; notice: string | null }) {
+  return (
+    <>
+      {error && <p className="cmsError" role="alert">{error}</p>}
+      {notice && <p className="cmsNotice" role="status">{notice}</p>}
+    </>
+  );
+}
+
+const messageOf = (error: unknown, fallback: string) =>
+  error instanceof AdminApiError || error instanceof Error ? error.message : fallback;
+
+const titleOf = (translations: Translation[], locale = "am") =>
+  translations.find((item) => item.locale === locale)?.title ?? "Untitled";
+
+function updateFormValues(form: HTMLFormElement | null, values: Record<string, string>) {
+  if (!form) return;
+  for (const [name, value] of Object.entries(values)) {
+    const field = form.elements.namedItem(name);
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = value;
+  }
+}
+
+export function ModulesPage() {
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [modules, setModules] = useState<ModuleResource[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [courseList, moduleList] = await Promise.all([
+        adminApi<Course[]>("/api/v1/admin/courses"),
+        adminApi<ModuleResource[]>("/api/v1/admin/modules"),
+      ]);
+      setCourses(courseList);
+      setModules(moduleList);
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load modules."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const create = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const courseId = String(data.get("courseId"));
+    const course = courses.find((item) => item.id === courseId);
+    if (!course) return;
+    setWorking("create");
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi("/api/v1/admin/modules", {
+        method: "POST",
+        body: JSON.stringify({
+          courseId,
+          slug: String(data.get("slug")),
+          order: modules.filter((item) => item.courseId === courseId).length + 1,
+          locale: String(data.get("locale")),
+          title: String(data.get("title")),
+          description: String(data.get("description")),
+          objectives: String(data.get("objectives")).split("\n").map((item) => item.trim()).filter(Boolean),
+        }),
+      });
+      form.reset();
+      await load();
+      setNotice("Module draft created.");
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not create the module."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const saveTranslation = async (event: FormEvent<HTMLFormElement>, module: ModuleResource) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setWorking(module.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/modules/${module.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          locale: String(data.get("locale")),
+          title: String(data.get("title")),
+          description: String(data.get("description")),
+          objectives: String(data.get("objectives")).split("\n").map((item) => item.trim()).filter(Boolean),
+        }),
+      });
+      setNotice("Translation saved as a draft revision. Review and publish it from Revision history.");
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not save the module translation."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const saveSettings = async (event: FormEvent<HTMLFormElement>, module: ModuleResource) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const status = String(data.get("status"));
+    setWorking(module.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/modules/${module.id}/settings`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          order: Number(data.get("order")),
+          estimatedDuration: data.get("estimatedDuration") ? Number(data.get("estimatedDuration")) : null,
+          ...(status ? { status } : {}),
+        }),
+      });
+      await load();
+      setNotice("Module settings updated.");
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not update module settings."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  return (
+    <Page eyebrow="Curriculum" title="Modules" description="Create and translate course modules. Changes to live content are saved as revisions for review.">
+      <Feedback error={error} notice={notice} />
+      <div className="cmsStack">
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">New module</p><h2>Create a module</h2></div></div>
+          <form className="cmsForm" onSubmit={(event) => void create(event)}>
+            <label className="cmsField">Course<select name="courseId" required defaultValue=""><option value="" disabled>Select a course</option>{courses.map((course) => <option key={course.id} value={course.id}>{titleOf(course.translations)} · {course.slug}</option>)}</select></label>
+            <label className="cmsField">Slug<input name="slug" required pattern="[a-z0-9-]+" placeholder="module-name" /></label>
+            <label className="cmsField">Initial language<select name="locale" defaultValue="am"><option value="am">Amharic</option><option value="en">English</option></select></label>
+            <label className="cmsField">Title<input name="title" required maxLength={160} /></label>
+            <label className="cmsField full">Description<textarea name="description" maxLength={3000} /></label>
+            <label className="cmsField full">Objectives, one per line<textarea name="objectives" /></label>
+            <div className="cmsActions"><button className="cmsPrimary" disabled={working !== null || courses.length === 0}>{working === "create" ? "Creating…" : "Create module draft"}</button></div>
+          </form>
+        </section>
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Library</p><h2>{modules.length} modules</h2></div><button className="cmsSecondary" onClick={() => void load()}>Refresh</button></div>
+          {loading ? <p className="cmsMuted">Loading modules…</p> : modules.length === 0 ? <p className="cmsMuted">No modules found. Create the first module above.</p> : (
+            <div className="cmsTableWrap"><table className="cmsTable"><thead><tr><th>Module</th><th>Course</th><th>Lessons</th><th>Status</th><th>Translations</th><th>Manage</th></tr></thead><tbody>
+              {modules.map((module) => (
+                <tr key={module.id}>
+                  <td><strong>{module.order}. {titleOf(module.translations)}</strong><small>{module.slug}</small></td>
+                  <td>{module.course?.translations ? titleOf(module.course.translations) : module.course?.slug ?? module.courseId}</td>
+                  <td>{module._count?.lessons ?? 0}</td>
+                  <td><span className="cmsStatus" data-status={module.status}>{module.status}</span></td>
+                  <td><div className="cmsActions">{["am", "en"].map((locale) => <span className="cmsStatus" data-status={module.translations.some((item) => item.locale === locale) ? "PUBLISHED" : "DRAFT"} key={locale}>{locale.toUpperCase()}</span>)}</div>
+                    <details className="cmsDetails"><summary>Edit translation</summary>
+                      <form className="cmsForm" onSubmit={(event) => void saveTranslation(event, module)}>
+                        <label className="cmsField">Language<select name="locale" defaultValue="am" onChange={(event) => {
+                          const translation = module.translations.find((item) => item.locale === event.target.value);
+                          updateFormValues(event.currentTarget.form, {
+                            title: translation?.title ?? "",
+                            description: translation?.description ?? "",
+                            objectives: Array.isArray(translation?.objectives) ? translation.objectives.join("\n") : "",
+                          });
+                        }}><option value="am">Amharic</option><option value="en">English</option></select></label>
+                        <label className="cmsField">Title<input name="title" required defaultValue={module.translations.find((item) => item.locale === "am")?.title ?? ""} /></label>
+                        <label className="cmsField full">Description<textarea name="description" defaultValue={module.translations.find((item) => item.locale === "am")?.description ?? ""} /></label>
+                        <label className="cmsField full">Objectives<textarea name="objectives" defaultValue={Array.isArray(module.translations.find((item) => item.locale === "am")?.objectives) ? (module.translations.find((item) => item.locale === "am")?.objectives as string[]).join("\n") : ""} /></label>
+                        <div className="cmsActions"><button className="cmsPrimary" disabled={working === module.id}>{working === module.id ? "Saving…" : "Save revision"}</button></div>
+                      </form>
+                    </details>
+                  </td>
+                  <td><details className="cmsDetails"><summary>Settings</summary>
+                    <form className="cmsForm" onSubmit={(event) => void saveSettings(event, module)}>
+                      <label className="cmsField">Order<input name="order" type="number" min="1" max="10000" required defaultValue={module.order} /></label>
+                      <label className="cmsField">Estimated minutes<input name="estimatedDuration" type="number" min="1" max="180" defaultValue={module.estimatedDuration ?? ""} /></label>
+                      <label className="cmsField">Status<select name="status" defaultValue=""><option value="">Keep current status</option>{module.status !== "ARCHIVED" && <option value="ARCHIVED">Archive</option>}{module.status === "ARCHIVED" && <option value="DRAFT">Restore as draft</option>}</select></label>
+                      <div className="cmsActions"><button className="cmsPrimary" disabled={working === module.id}>{working === module.id ? "Saving…" : "Save settings"}</button></div>
+                    </form>
+                  </details></td>
+                </tr>
+              ))}
+            </tbody></table></div>
+          )}
+        </section>
+      </div>
+    </Page>
+  );
+}
+
+export function LessonsPage() {
+  const [modules, setModules] = useState<ModuleResource[]>([]);
+  const [lessons, setLessons] = useState<LessonResource[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [moduleList, lessonList] = await Promise.all([
+        adminApi<ModuleResource[]>("/api/v1/admin/modules"),
+        adminApi<LessonResource[]>("/api/v1/admin/lessons"),
+      ]);
+      setModules(moduleList);
+      setLessons(lessonList);
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load lessons."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const create = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const moduleId = String(data.get("moduleId"));
+    setWorking("create");
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi("/api/v1/admin/lessons", {
+        method: "POST",
+        body: JSON.stringify({
+          moduleId,
+          slug: String(data.get("slug")),
+          order: lessons.filter((lesson) => lesson.moduleId === moduleId).length + 1,
+          estimatedDuration: Number(data.get("estimatedDuration")),
+          locale: String(data.get("locale")),
+          title: String(data.get("title")),
+          introduction: String(data.get("introduction")) || null,
+          contentBlocks: [{ type: "text", text: String(data.get("content")) }],
+          keyTakeaway: String(data.get("keyTakeaway")) || null,
+        }),
+      });
+      form.reset();
+      await load();
+      setNotice("Lesson draft created.");
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not create the lesson."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const saveTranslation = async (event: FormEvent<HTMLFormElement>, lesson: LessonResource) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setWorking(lesson.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/lessons/${lesson.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          locale: String(data.get("locale")),
+          title: String(data.get("title")),
+          introduction: String(data.get("introduction")) || null,
+          contentBlocks: [{ type: "text", text: String(data.get("content")) }],
+          keyTakeaway: String(data.get("keyTakeaway")) || null,
+        }),
+      });
+      setNotice("Lesson translation saved as a draft revision. Review and publish it from Revision history.");
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not save the lesson translation."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const saveSettings = async (event: FormEvent<HTMLFormElement>, lesson: LessonResource) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const status = String(data.get("status"));
+    setWorking(lesson.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/lessons/${lesson.id}/settings`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          order: Number(data.get("order")),
+          estimatedDuration: Number(data.get("estimatedDuration")),
+          ...(status ? { status } : {}),
+        }),
+      });
+      await load();
+      setNotice("Lesson settings updated.");
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not update lesson settings."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  return (
+    <Page eyebrow="Curriculum" title="Lessons" description="Write learning content, configure reading time, and prepare language-specific lesson revisions.">
+      <Feedback error={error} notice={notice} />
+      <div className="cmsStack">
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">New lesson</p><h2>Create a lesson draft</h2></div></div>
+          <form className="cmsForm" onSubmit={(event) => void create(event)}>
+            <label className="cmsField">Module<select name="moduleId" required defaultValue=""><option value="" disabled>Select a module</option>{modules.map((module) => <option key={module.id} value={module.id}>{titleOf(module.translations)} · {module.slug}</option>)}</select></label>
+            <label className="cmsField">Slug<input name="slug" required pattern="[a-z0-9-]+" placeholder="lesson-name" /></label>
+            <label className="cmsField">Initial language<select name="locale" defaultValue="am"><option value="am">Amharic</option><option value="en">English</option></select></label>
+            <label className="cmsField">Title<input name="title" required maxLength={200} /></label>
+            <label className="cmsField">Estimated minutes<input name="estimatedDuration" type="number" min="1" max="180" defaultValue="7" required /></label>
+            <label className="cmsField">Introduction<input name="introduction" /></label>
+            <label className="cmsField full">Lesson content<textarea name="content" required placeholder="Write the lesson body…" /></label>
+            <label className="cmsField full">Key takeaway<input name="keyTakeaway" /></label>
+            <div className="cmsActions"><button className="cmsPrimary" disabled={working !== null || modules.length === 0}>{working === "create" ? "Creating…" : "Create lesson draft"}</button></div>
+          </form>
+        </section>
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Library</p><h2>{lessons.length} lessons</h2></div><button className="cmsSecondary" onClick={() => void load()}>Refresh</button></div>
+          {loading ? <p className="cmsMuted">Loading lessons…</p> : lessons.length === 0 ? <p className="cmsMuted">No lessons found. Create one above.</p> : (
+            <div className="cmsTableWrap"><table className="cmsTable"><thead><tr><th>Lesson</th><th>Module</th><th>Reading time</th><th>Status</th><th>Knowledge checks</th><th>Translations</th><th>Manage</th></tr></thead><tbody>
+              {lessons.map((lesson) => (
+                <tr key={lesson.id}>
+                  <td><strong>{lesson.order}. {titleOf(lesson.translations)}</strong><small>{lesson.slug}</small></td>
+                  <td>{lesson.module?.translations ? titleOf(lesson.module.translations) : lesson.module?.slug ?? lesson.moduleId}</td>
+                  <td>{lesson.estimatedDuration} min</td>
+                  <td><span className="cmsStatus" data-status={lesson.status}>{lesson.status}</span></td>
+                  <td>{lesson.quizzes?.length ?? 0}</td>
+                  <td><details className="cmsDetails"><summary>Edit translation</summary>
+                    <form className="cmsForm" onSubmit={(event) => void saveTranslation(event, lesson)}>
+                      <label className="cmsField">Language<select name="locale" defaultValue="am" onChange={(event) => {
+                        const translation = lesson.translations.find((item) => item.locale === event.target.value);
+                        updateFormValues(event.currentTarget.form, {
+                          title: translation?.title ?? "",
+                          introduction: translation?.introduction ?? "",
+                          content: contentText(translation),
+                          keyTakeaway: translation?.keyTakeaway ?? "",
+                        });
+                      }}><option value="am">Amharic</option><option value="en">English</option></select></label>
+                      <label className="cmsField">Title<input name="title" required defaultValue={lesson.translations.find((item) => item.locale === "am")?.title ?? ""} /></label>
+                      <label className="cmsField full">Introduction<input name="introduction" defaultValue={lesson.translations.find((item) => item.locale === "am")?.introduction ?? ""} /></label>
+                      <label className="cmsField full">Content<textarea name="content" required defaultValue={Array.isArray(lesson.translations.find((item) => item.locale === "am")?.contentBlocks) ? (lesson.translations.find((item) => item.locale === "am")?.contentBlocks as Array<{ text?: string }>).map((block) => block.text ?? "").join("\n\n") : ""} /></label>
+                      <label className="cmsField full">Key takeaway<input name="keyTakeaway" defaultValue={lesson.translations.find((item) => item.locale === "am")?.keyTakeaway ?? ""} /></label>
+                      <div className="cmsActions"><button className="cmsPrimary" disabled={working === lesson.id}>{working === lesson.id ? "Saving…" : "Save revision"}</button></div>
+                    </form>
+                  </details></td>
+                  <td><details className="cmsDetails"><summary>Settings</summary>
+                    <form className="cmsForm" onSubmit={(event) => void saveSettings(event, lesson)}>
+                      <label className="cmsField">Order<input name="order" type="number" min="1" max="10000" required defaultValue={lesson.order} /></label>
+                      <label className="cmsField">Reading minutes<input name="estimatedDuration" type="number" min="1" max="180" required defaultValue={lesson.estimatedDuration} /></label>
+                      <label className="cmsField">Status<select name="status" defaultValue=""><option value="">Keep current status</option>{lesson.status !== "ARCHIVED" && <option value="ARCHIVED">Archive</option>}{lesson.status === "ARCHIVED" && <option value="DRAFT">Restore as draft</option>}</select></label>
+                      <div className="cmsActions"><button className="cmsPrimary" disabled={working === lesson.id}>{working === lesson.id ? "Saving…" : "Save settings"}</button></div>
+                    </form>
+                  </details></td>
+                </tr>
+              ))}
+            </tbody></table></div>
+          )}
+        </section>
+      </div>
+    </Page>
+  );
+}
+
+export function RevisionsPage() {
+  type Revision = {
+    id: string;
+    contentType: string;
+    contentId: string;
+    locale: string;
+    version: number;
+    status: string;
+    payload: Record<string, unknown>;
+    createdAt: string;
+    author?: { email: string; profile?: { displayName: string | null } | null };
+  };
+  const [revisions, setRevisions] = useState<Revision[]>([]);
+  const [filter, setFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const query = filter ? `?status=${encodeURIComponent(filter)}` : "";
+      setRevisions(await adminApi<Revision[]>(`/api/v1/admin/content/revisions${query}`));
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load revision history."));
+    } finally {
+      setLoading(false);
+    }
+  }, [filter]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const workflow = async (revision: Revision) => {
+    const action = revision.status === "DRAFT" ? "submit-review"
+      : revision.status === "IN_REVIEW" ? "approve"
+        : revision.status === "APPROVED" ? "publish" : null;
+    if (!action) return;
+    setWorking(revision.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/content/${revision.id}/${action}`, { method: "POST" });
+      setNotice(`Revision ${revision.version} ${action.replace("-", " ")} complete.`);
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not update this revision."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  return (
+    <Page eyebrow="Editorial workflow" title="Revision history" description="Review every content version, its author, locale, and workflow status. Publishing updates learner-facing content without overwriting its earlier revision.">
+      <Feedback error={error} notice={notice} />
+      <section className="cmsCard">
+        <div className="cmsCardHeader"><div><p className="cmsEyebrow">Content changes</p><h2>{revisions.length} revisions</h2></div>
+          <label className="cmsField">Filter status<select className="cmsSelect" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All statuses</option>{["DRAFT", "IN_REVIEW", "APPROVED", "PUBLISHED", "ARCHIVED"].map((status) => <option key={status}>{status}</option>)}</select></label>
+        </div>
+        {loading ? <p className="cmsMuted">Loading revision history…</p> : revisions.length === 0 ? <p className="cmsMuted">No revisions match this filter.</p> : (
+          <div className="cmsTableWrap"><table className="cmsTable"><thead><tr><th>Content</th><th>Version</th><th>Language</th><th>Author</th><th>Updated</th><th>Status / action</th></tr></thead><tbody>
+            {revisions.map((revision) => {
+              const action = revision.status === "DRAFT" ? "Submit for review" : revision.status === "IN_REVIEW" ? "Approve" : revision.status === "APPROVED" ? "Publish" : null;
+              return <tr key={revision.id}>
+                <td><strong>{typeof revision.payload.title === "string" ? revision.payload.title : revision.contentId}</strong><small>{revision.contentType}</small></td>
+                <td>v{revision.version}</td>
+                <td>{revision.locale.toUpperCase()}</td>
+                <td>{revision.author?.profile?.displayName || revision.author?.email || "—"}</td>
+                <td>{new Date(revision.createdAt).toLocaleString()}</td>
+                <td><span className="cmsStatus" data-status={revision.status}>{revision.status.replace("_", " ")}</span>{action && <div className="cmsActions" style={{ marginTop: 8 }}><button className="cmsSecondary" disabled={working === revision.id} onClick={() => void workflow(revision)}>{working === revision.id ? "Saving…" : action}</button></div>}</td>
+              </tr>;
+            })}
+          </tbody></table></div>
+        )}
+      </section>
+    </Page>
+  );
+}
+
+type QuizQuestionDraft = {
+  questionType: "SELF_CHECK" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE";
+  points: number;
+  questionAm: string;
+  questionEn: string;
+  explanationAm: string;
+  explanationEn: string;
+  options: Array<{ key: string; am: string; en: string }>;
+  correctOptionKeys: string[];
+};
+type QuizRecord = {
+  id: string;
+  lessonId: string;
+  title: string;
+  version: number;
+  passingScore: number;
+  maxAttempts: number | null;
+  status: string;
+  _count: { attempts: number };
+  lesson: LessonResource;
+  questions: Array<{
+    questionType: QuizQuestionDraft["questionType"];
+    order: number;
+    points: number;
+    translations: Array<{ locale: string; questionText: string; explanation: string | null }>;
+    options: Array<{ optionKey: string; isCorrect: boolean; order: number; translations: Array<{ locale: string; label: string }> }>;
+  }>;
+};
+
+const blankQuizQuestion = (): QuizQuestionDraft => ({
+  questionType: "SELF_CHECK",
+  points: 1,
+  questionAm: "",
+  questionEn: "",
+  explanationAm: "",
+  explanationEn: "",
+  options: [{ key: "a", am: "", en: "" }, { key: "b", am: "", en: "" }],
+  correctOptionKeys: ["a"],
+});
+
+export function QuizzesPage() {
+  const [quizzes, setQuizzes] = useState<QuizRecord[]>([]);
+  const [lessons, setLessons] = useState<LessonResource[]>([]);
+  const [lessonId, setLessonId] = useState("");
+  const [title, setTitle] = useState("");
+  const [passingScore, setPassingScore] = useState(70);
+  const [maxAttempts, setMaxAttempts] = useState("");
+  const [questions, setQuestions] = useState<QuizQuestionDraft[]>([blankQuizQuestion()]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [quizList, lessonList] = await Promise.all([
+        adminApi<QuizRecord[]>("/api/v1/admin/quizzes"),
+        adminApi<LessonResource[]>("/api/v1/admin/lessons"),
+      ]);
+      setQuizzes(quizList);
+      setLessons(lessonList);
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load quizzes."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const reset = () => {
+    setEditingId(null);
+    setLessonId("");
+    setTitle("");
+    setPassingScore(70);
+    setMaxAttempts("");
+    setQuestions([blankQuizQuestion()]);
+  };
+
+  const startEdit = (quiz: QuizRecord) => {
+    setEditingId(quiz.id);
+    setLessonId(quiz.lessonId);
+    setTitle(quiz.title);
+    setPassingScore(quiz.passingScore);
+    setMaxAttempts(quiz.maxAttempts?.toString() ?? "");
+    setQuestions(quiz.questions.map((question) => {
+      const am = question.translations.find((item) => item.locale === "am");
+      const en = question.translations.find((item) => item.locale === "en");
+      return {
+        questionType: question.questionType,
+        points: question.points,
+        questionAm: am?.questionText ?? "",
+        questionEn: en?.questionText ?? "",
+        explanationAm: am?.explanation ?? "",
+        explanationEn: en?.explanation ?? "",
+        options: question.options.map((option) => ({
+          key: option.optionKey,
+          am: option.translations.find((item) => item.locale === "am")?.label ?? "",
+          en: option.translations.find((item) => item.locale === "en")?.label ?? "",
+        })),
+        correctOptionKeys: question.options.filter((option) => option.isCorrect).map((option) => option.optionKey),
+      };
+    }));
+  };
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const body = {
+      ...(!editingId ? { lessonId } : {}),
+      title,
+      passingScore,
+      maxAttempts: maxAttempts ? Number(maxAttempts) : null,
+      questions: questions.map((question, index) => ({
+        questionType: question.questionType,
+        order: index + 1,
+        points: question.points,
+        translations: [
+          { locale: "am", questionText: question.questionAm, explanation: question.explanationAm || null },
+          { locale: "en", questionText: question.questionEn, explanation: question.explanationEn || null },
+        ].filter((translation) => translation.questionText.trim()),
+        options: question.questionType === "SELF_CHECK" ? [] : question.options.map((option, optionIndex) => ({
+          optionKey: option.key,
+          isCorrect: question.correctOptionKeys.includes(option.key),
+          order: optionIndex + 1,
+          translations: [
+            { locale: "am", label: option.am },
+            { locale: "en", label: option.en },
+          ].filter((translation) => translation.label.trim()),
+        })),
+      })),
+    };
+    setWorking("save");
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(editingId ? `/api/v1/admin/quizzes/${editingId}` : "/api/v1/admin/quizzes", {
+        method: editingId ? "PATCH" : "POST",
+        body: JSON.stringify(body),
+      });
+      setNotice(editingId ? "Quiz draft updated." : "Quiz draft created.");
+      reset();
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not save this quiz."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const publish = async (quiz: QuizRecord) => {
+    setWorking(quiz.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/quizzes/${quiz.id}/publish`, { method: "POST" });
+      setNotice(`Quiz version ${quiz.version} published.`);
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not publish this quiz."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const updateQuestion = (index: number, patch: Partial<QuizQuestionDraft>) =>
+    setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+
+  const updateOption = (questionIndex: number, optionKey: string, patch: Partial<{ am: string; en: string }>) =>
+    setQuestions((current) => current.map((question, index) => index === questionIndex
+      ? { ...question, options: question.options.map((option) => option.key === optionKey ? { ...option, ...patch } : option) }
+      : question));
+
+  const addOption = (questionIndex: number) => setQuestions((current) => current.map((question, index) => {
+    if (index !== questionIndex || question.options.length >= 20) return question;
+    const key = "abcdefghijklmnopqrst".split("").find((candidate) => !question.options.some((option) => option.key === candidate));
+    return key ? { ...question, options: [...question.options, { key, am: "", en: "" }] } : question;
+  }));
+
+  const removeOption = (questionIndex: number, optionKey: string) => setQuestions((current) => current.map((question, index) => {
+    if (index !== questionIndex || question.options.length <= 2) return question;
+    const options = question.options.filter((option) => option.key !== optionKey);
+    let correctOptionKeys = question.correctOptionKeys.filter((key) => key !== optionKey);
+    if (!correctOptionKeys.length && question.questionType !== "MULTIPLE_CHOICE") correctOptionKeys = [options[0].key];
+    return { ...question, options, correctOptionKeys };
+  }));
+
+  const toggleCorrectOption = (questionIndex: number, optionKey: string, multiple: boolean) =>
+    setQuestions((current) => current.map((question, index) => {
+      if (index !== questionIndex) return question;
+      const selected = question.correctOptionKeys.includes(optionKey);
+      return {
+        ...question,
+        correctOptionKeys: multiple
+          ? selected ? question.correctOptionKeys.filter((key) => key !== optionKey) : [...question.correctOptionKeys, optionKey]
+          : [optionKey],
+      };
+    }));
+
+  return (
+    <Page eyebrow="Learning checks" title="Quizzes" description="Build localized knowledge checks with question types, answer choices, explanations, scoring, and draft-to-published versioning.">
+      <Feedback error={error} notice={notice} />
+      <div className="cmsStack">
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">{editingId ? "Draft editor" : "Quiz builder"}</p><h2>{editingId ? "Edit draft quiz" : "Create quiz version"}</h2></div>{editingId && <button className="cmsSecondary" type="button" onClick={reset}>Cancel edit</button>}</div>
+          <form className="cmsForm" onSubmit={(event) => void save(event)}>
+            {!editingId && <label className="cmsField">Lesson<select required value={lessonId} onChange={(event) => setLessonId(event.target.value)}><option value="">Select a lesson</option>{lessons.map((lesson) => <option key={lesson.id} value={lesson.id}>{titleOf(lesson.translations)} · {lesson.slug}</option>)}</select></label>}
+            <label className="cmsField">Quiz title<input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+            <label className="cmsField">Passing score (%)<input type="number" min="0" max="100" required value={passingScore} onChange={(event) => setPassingScore(Number(event.target.value))} /></label>
+            <label className="cmsField">Attempt limit (optional)<input type="number" min="1" max="100" value={maxAttempts} onChange={(event) => setMaxAttempts(event.target.value)} /></label>
+            {questions.map((question, index) => (
+              <div className="cmsQuestion full" key={index}>
+                <div className="cmsCardHeader"><h3>Question {index + 1}</h3>{questions.length > 1 && <button className="cmsDanger" type="button" onClick={() => setQuestions((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>}</div>
+                <div className="cmsForm">
+                  <label className="cmsField">Type<select value={question.questionType} onChange={(event) => {
+                    const questionType = event.target.value as QuizQuestionDraft["questionType"];
+                    const options = questionType === "TRUE_FALSE"
+                      ? question.options.slice(0, 2)
+                      : question.questionType !== "SELF_CHECK" && question.options.length >= 2
+                        ? question.options
+                        : [{ key: "a", am: "", en: "" }, { key: "b", am: "", en: "" }];
+                    updateQuestion(index, {
+                      questionType,
+                      options,
+                      correctOptionKeys: questionType === "MULTIPLE_CHOICE"
+                        ? question.correctOptionKeys.length ? question.correctOptionKeys : [options[0].key]
+                        : [question.correctOptionKeys[0] ?? options[0].key],
+                    });
+                  }}><option value="SELF_CHECK">Self reflection</option><option value="SINGLE_CHOICE">Single choice</option><option value="MULTIPLE_CHOICE">Multiple choice</option><option value="TRUE_FALSE">True / false</option></select></label>
+                  <label className="cmsField">Points<input type="number" min="0" max="100" value={question.points} onChange={(event) => updateQuestion(index, { points: Number(event.target.value) })} /></label>
+                  <label className="cmsField">Question · Amharic<input value={question.questionAm} onChange={(event) => updateQuestion(index, { questionAm: event.target.value })} required /></label>
+                  <label className="cmsField">Question · English<input value={question.questionEn} onChange={(event) => updateQuestion(index, { questionEn: event.target.value })} /></label>
+                  <label className="cmsField full">Explanation · Amharic<input value={question.explanationAm} onChange={(event) => updateQuestion(index, { explanationAm: event.target.value })} /></label>
+                  <label className="cmsField full">Explanation · English<input value={question.explanationEn} onChange={(event) => updateQuestion(index, { explanationEn: event.target.value })} /></label>
+                  {question.questionType !== "SELF_CHECK" && <>
+                    {question.options.map((option, optionIndex) => <Fragment key={option.key}>
+                      <label className="cmsField">Option {optionIndex + 1} · Amharic<input value={option.am} onChange={(event) => updateOption(index, option.key, { am: event.target.value })} required /></label>
+                      <label className="cmsField">Option {optionIndex + 1} · English<input value={option.en} onChange={(event) => updateOption(index, option.key, { en: event.target.value })} /></label>
+                      <label className="cmsCheck"><input
+                        type={question.questionType === "MULTIPLE_CHOICE" ? "checkbox" : "radio"}
+                        name={`correct-option-${index}`}
+                        checked={question.correctOptionKeys.includes(option.key)}
+                        onChange={() => toggleCorrectOption(index, option.key, question.questionType === "MULTIPLE_CHOICE")}
+                      />Correct answer</label>
+                      {question.questionType !== "TRUE_FALSE" && question.options.length > 2 && <button className="cmsDanger" type="button" onClick={() => removeOption(index, option.key)}>Remove option</button>}
+                    </Fragment>)}
+                    {question.questionType !== "TRUE_FALSE" && <button className="cmsSecondary" type="button" disabled={question.options.length >= 20} onClick={() => addOption(index)}>Add answer option</button>}
+                  </>}
+                </div>
+              </div>
+            ))}
+            <div className="cmsActions"><button type="button" className="cmsSecondary" onClick={() => setQuestions((current) => [...current, blankQuizQuestion()])}>Add question</button><button className="cmsPrimary" disabled={working !== null || lessons.length === 0}>{working === "save" ? "Saving…" : editingId ? "Save quiz draft" : "Create quiz draft"}</button></div>
+          </form>
+        </section>
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Knowledge checks</p><h2>{quizzes.length} quiz versions</h2></div><button className="cmsSecondary" onClick={() => void load()}>Refresh</button></div>
+          {loading ? <p className="cmsMuted">Loading quizzes…</p> : quizzes.length === 0 ? <p className="cmsMuted">No quiz versions found.</p> : <div className="cmsTableWrap"><table className="cmsTable"><thead><tr><th>Quiz</th><th>Lesson</th><th>Questions</th><th>Pass mark</th><th>Attempts</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+            {quizzes.map((quiz) => <tr key={quiz.id}>
+              <td><strong>{quiz.title}</strong><small>Version {quiz.version}</small></td>
+              <td>{titleOf(quiz.lesson.translations)}</td>
+              <td>{quiz.questions.length}</td>
+              <td>{quiz.passingScore}%</td>
+              <td>{quiz._count.attempts}</td>
+              <td><span className="cmsStatus" data-status={quiz.status}>{quiz.status}</span></td>
+              <td><div className="cmsActions">{quiz.status === "DRAFT" && <><button className="cmsSecondary" onClick={() => startEdit(quiz)}>Edit</button><button className="cmsPrimary" disabled={working === quiz.id} onClick={() => void publish(quiz)}>Publish</button></>}</div></td>
+            </tr>)}
+          </tbody></table></div>}
+        </section>
+      </div>
+    </Page>
+  );
+}
+
+type AssessmentRecord = {
+  id: string;
+  assessmentType: string;
+  title: string;
+  description: string;
+  version: number;
+  status: string;
+  scoringConfiguration: unknown;
+  _count: { attempts: number };
+  sections: Array<{ title: string; description: string | null; order: number; questions: Array<{ questionKey: string; questionType: string; isRequired: boolean; order: number; scoringWeight: number; configuration: unknown; translations: Array<{ locale: string; questionText: string; helpText: string | null }>; options: Array<{ optionKey: string; score: number; order: number; translations: Array<{ locale: string; label: string }> }> }> }>;
+};
+
+const defaultAssessmentSections = JSON.stringify([{
+  title: "Reflection",
+  description: "",
+  order: 1,
+  questions: [{
+    questionKey: "reflection-1",
+    questionType: "SCALE",
+    isRequired: true,
+    order: 1,
+    scoringWeight: 1,
+    configuration: { scale: [0, 1, 2, 3] },
+    translations: [
+      { locale: "am", questionText: "", helpText: "" },
+      { locale: "en", questionText: "", helpText: "" },
+    ],
+    options: [],
+  }],
+}], null, 2);
+
+export function AssessmentsPage() {
+  const [assessments, setAssessments] = useState<AssessmentRecord[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [assessmentType, setAssessmentType] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [scoringConfiguration, setScoringConfiguration] = useState('{\n  "method": "weighted_sum"\n}');
+  const [sections, setSections] = useState(defaultAssessmentSections);
+  const [working, setWorking] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setAssessments(await adminApi<AssessmentRecord[]>("/api/v1/admin/assessments"));
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load assessments."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const reset = () => {
+    setEditingId(null);
+    setAssessmentType("");
+    setTitle("");
+    setDescription("");
+    setScoringConfiguration('{\n  "method": "weighted_sum"\n}');
+    setSections(defaultAssessmentSections);
+  };
+
+  const edit = (assessment: AssessmentRecord) => {
+    setEditingId(assessment.id);
+    setAssessmentType(assessment.assessmentType);
+    setTitle(assessment.title);
+    setDescription(assessment.description);
+    setScoringConfiguration(JSON.stringify(assessment.scoringConfiguration, null, 2));
+    setSections(JSON.stringify(assessment.sections, null, 2));
+  };
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    let scoring: unknown;
+    let sectionData: unknown;
+    try {
+      scoring = JSON.parse(scoringConfiguration);
+      sectionData = JSON.parse(sections);
+    } catch {
+      setError("Scoring configuration and section structure must be valid JSON.");
+      return;
+    }
+    setWorking("save");
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(editingId ? `/api/v1/admin/assessments/${editingId}` : "/api/v1/admin/assessments", {
+        method: editingId ? "PATCH" : "POST",
+        body: JSON.stringify({ assessmentType, title, description, scoringConfiguration: scoring, sections: sectionData }),
+      });
+      setNotice(editingId ? "Assessment draft updated." : "New assessment version created.");
+      reset();
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not save this assessment."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const publish = async (assessment: AssessmentRecord) => {
+    setWorking(assessment.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/assessments/${assessment.id}/publish`, { method: "POST" });
+      setNotice(`Assessment version ${assessment.version} published.`);
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not publish the assessment."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  return (
+    <Page eyebrow="Self-reflection" title="Assessments" description="Manage versioned reflection assessments and scoring definitions. Editing is permission-restricted; learner-used versions are immutable.">
+      <Feedback error={error} notice={notice} />
+      <div className="cmsStack">
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Elevated permission required</p><h2>{editingId ? "Edit draft version" : "Create assessment version"}</h2></div>{editingId && <button className="cmsSecondary" onClick={reset}>Cancel</button>}</div>
+          <p className="cmsMuted">Questions and sections use structured JSON so question types, localized prompts, options, weights, and scoring configuration remain explicit.</p>
+          <form className="cmsForm" onSubmit={(event) => void save(event)}>
+            <label className="cmsField">Assessment type<input required pattern="[a-z0-9_-]+" value={assessmentType} onChange={(event) => setAssessmentType(event.target.value)} placeholder="wellbeing_reflection" /></label>
+            <label className="cmsField">Title<input required value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+            <label className="cmsField full">Description<textarea required value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+            <label className="cmsField full">Scoring configuration · JSON<textarea required spellCheck={false} value={scoringConfiguration} onChange={(event) => setScoringConfiguration(event.target.value)} /></label>
+            <label className="cmsField full">Sections and questions · JSON<textarea required spellCheck={false} value={sections} onChange={(event) => setSections(event.target.value)} /></label>
+            <div className="cmsActions"><button className="cmsPrimary" disabled={working !== null}>{working === "save" ? "Saving…" : editingId ? "Save draft" : "Create version"}</button></div>
+          </form>
+        </section>
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Version registry</p><h2>{assessments.length} assessment versions</h2></div><button className="cmsSecondary" onClick={() => void load()}>Refresh</button></div>
+          {loading ? <p className="cmsMuted">Loading assessments…</p> : assessments.length === 0 ? <p className="cmsMuted">No assessment definitions are configured.</p> : <div className="cmsTableWrap"><table className="cmsTable"><thead><tr><th>Assessment</th><th>Version</th><th>Questions</th><th>Attempts</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+            {assessments.map((assessment) => <tr key={assessment.id}>
+              <td><strong>{assessment.title}</strong><small>{assessment.assessmentType}</small></td>
+              <td>v{assessment.version}</td>
+              <td>{assessment.sections.reduce((total, section) => total + section.questions.length, 0)}</td>
+              <td>{assessment._count.attempts}</td>
+              <td><span className="cmsStatus" data-status={assessment.status}>{assessment.status}</span></td>
+              <td><div className="cmsActions">{assessment.status === "DRAFT" && <><button className="cmsSecondary" onClick={() => edit(assessment)}>Edit</button><button className="cmsPrimary" disabled={working === assessment.id} onClick={() => void publish(assessment)}>Publish</button></>}</div></td>
+            </tr>)}
+          </tbody></table></div>}
+        </section>
+      </div>
+    </Page>
+  );
+}
+
+type TranslationTarget = {
+  id: string;
+  type: "course" | "module" | "lesson";
+  slug: string;
+  title: string;
+  parent: string;
+  translations: Translation[];
+};
+
+function contentText(translation: Translation | undefined) {
+  if (!Array.isArray(translation?.contentBlocks)) return "";
+  return (translation.contentBlocks as Array<{ text?: string }>)
+    .map((block) => block.text ?? "")
+    .join("\n\n");
+}
+
+function TranslationEditor({
+  target,
+  locale,
+  onSaved,
+}: {
+  target: TranslationTarget;
+  locale: "am" | "en";
+  onSaved: () => void;
+}) {
+  const translation = target.translations.find((item) => item.locale === locale);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setWorking(true);
+    setError(null);
+    setNotice(null);
+    const common = {
+      locale,
+      title: String(data.get("title")),
+    };
+    const payload = target.type === "course"
+      ? { ...common, description: String(data.get("description")) }
+      : target.type === "module"
+        ? {
+          ...common,
+          description: String(data.get("description")),
+          objectives: String(data.get("objectives")).split("\n").map((item) => item.trim()).filter(Boolean),
+        }
+        : {
+          ...common,
+          introduction: String(data.get("introduction")) || null,
+          contentBlocks: [{ type: "text", text: String(data.get("content")) }],
+          keyTakeaway: String(data.get("keyTakeaway")) || null,
+        };
+    try {
+      await adminApi(`/api/v1/admin/${target.type === "course" ? "courses" : target.type === "module" ? "modules" : "lessons"}/${target.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      setNotice("Draft revision created. It is not live until it is approved and published.");
+      onSaved();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not save this translation."));
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <details className="cmsDetails">
+      <summary>{locale === "am" ? "Amharic" : "English"} · {translation ? "Edit translation" : "Missing translation"}</summary>
+      <form className="cmsForm" onSubmit={(event) => void save(event)}>
+        <label className="cmsField full">Title<input name="title" required defaultValue={translation?.title ?? ""} /></label>
+        {target.type !== "lesson" && <label className="cmsField full">Description<textarea name="description" required defaultValue={translation?.description ?? ""} /></label>}
+        {target.type === "module" && <label className="cmsField full">Objectives, one per line<textarea name="objectives" defaultValue={Array.isArray(translation?.objectives) ? (translation.objectives as string[]).join("\n") : ""} /></label>}
+        {target.type === "lesson" && <>
+          <label className="cmsField full">Introduction<input name="introduction" defaultValue={translation?.introduction ?? ""} /></label>
+          <label className="cmsField full">Lesson content<textarea name="content" required defaultValue={contentText(translation)} /></label>
+          <label className="cmsField full">Key takeaway<input name="keyTakeaway" defaultValue={translation?.keyTakeaway ?? ""} /></label>
+        </>}
+        <div className="cmsActions"><button className="cmsPrimary" disabled={working}>{working ? "Saving…" : `Save ${locale.toUpperCase()} draft`}</button></div>
+        {error && <p className="cmsError" role="alert">{error}</p>}
+        {notice && <p className="cmsNotice" role="status">{notice}</p>}
+      </form>
+    </details>
+  );
+}
+
+export function TranslationsPage() {
+  const [targets, setTargets] = useState<TranslationTarget[]>([]);
+  const [filter, setFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [courses, modules, lessons] = await Promise.all([
+        adminApi<Course[]>("/api/v1/admin/courses"),
+        adminApi<ModuleResource[]>("/api/v1/admin/modules"),
+        adminApi<LessonResource[]>("/api/v1/admin/lessons"),
+      ]);
+      const targets: TranslationTarget[] = [
+        ...courses.map((course) => ({
+          id: course.id, type: "course" as const, slug: course.slug, title: titleOf(course.translations),
+          parent: "Course", translations: course.translations,
+        })),
+        ...modules.map((module) => ({
+          id: module.id, type: "module" as const, slug: module.slug, title: titleOf(module.translations),
+          parent: module.course?.slug ?? "Course", translations: module.translations,
+        })),
+        ...lessons.map((lesson) => ({
+          id: lesson.id, type: "lesson" as const, slug: lesson.slug, title: titleOf(lesson.translations),
+          parent: lesson.module?.slug ?? "Module", translations: lesson.translations,
+        })),
+      ];
+      setTargets(targets);
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load translations."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const missingEnglish = targets.filter((target) => !target.translations.some((item) => item.locale === "en")).length;
+  const visible = targets.filter((target) =>
+    !filter || target.type === filter || target.slug.toLowerCase().includes(filter.toLowerCase()) || target.title.toLowerCase().includes(filter.toLowerCase()),
+  );
+
+  return (
+    <Page eyebrow="Localization" title="Translations" description="Compare Amharic and English coverage, fill missing translations, and route each change through the editorial workflow.">
+      <Feedback error={error} notice={null} />
+      <section className="cmsCard">
+        <div className="cmsCardHeader"><div><p className="cmsEyebrow">Coverage</p><h2>{missingEnglish} missing English translations</h2></div>
+          <label className="cmsField">Filter<select className="cmsSelect" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All content</option><option value="course">Courses</option><option value="module">Modules</option><option value="lesson">Lessons</option></select></label>
+        </div>
+        {loading ? <p className="cmsMuted">Loading translation coverage…</p> : visible.length === 0 ? <p className="cmsMuted">No content matches this filter.</p> : <div className="cmsStack">
+          {visible.map((target) => <article className="cmsCard" key={`${target.type}-${target.id}`}>
+            <div className="cmsCardHeader"><div><p className="cmsEyebrow">{target.parent} · {target.type}</p><h3>{target.title}</h3><p className="cmsMuted">{target.slug}</p></div><div className="cmsActions">{["am", "en"].map((locale) => <span className="cmsStatus" data-status={target.translations.some((item) => item.locale === locale) ? "PUBLISHED" : "DRAFT"} key={locale}>{locale.toUpperCase()} {target.translations.some((item) => item.locale === locale) ? "READY" : "MISSING"}</span>)}</div></div>
+            <div className="cmsGrid">
+              <TranslationEditor target={target} locale="am" onSaved={() => void load()} />
+              <TranslationEditor target={target} locale="en" onSaved={() => void load()} />
+            </div>
+          </article>)}
+        </div>}
+      </section>
+    </Page>
+  );
+}
+
+type MediaAsset = {
+  id: string;
+  fileName: string;
+  mediaType: string;
+  mimeType: string;
+  url: string;
+  altText: string | null;
+  sizeBytes: number | null;
+  createdAt: string;
+};
+
+export function MediaPage() {
+  const [assets, setAssets] = useState<MediaAsset[]>([]);
+  const [filter, setFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setAssets(await adminApi<MediaAsset[]>(`/api/v1/admin/media${filter ? `?type=${encodeURIComponent(filter)}` : ""}`));
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load the media library."));
+    } finally {
+      setLoading(false);
+    }
+  }, [filter]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const add = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setWorking("add");
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi("/api/v1/admin/media", {
+        method: "POST",
+        body: JSON.stringify({
+          fileName: String(data.get("fileName")),
+          mediaType: String(data.get("mediaType")),
+          mimeType: String(data.get("mimeType")),
+          url: String(data.get("url")),
+          altText: String(data.get("altText")) || null,
+          sizeBytes: data.get("sizeBytes") ? Number(data.get("sizeBytes")) : null,
+        }),
+      });
+      form.reset();
+      setNotice("Media reference added.");
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not add this media reference."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const remove = async (asset: MediaAsset) => {
+    if (!window.confirm(`Remove "${asset.fileName}" from the library? This does not delete the object from storage.`)) return;
+    setWorking(asset.id);
+    setError(null);
+    try {
+      await adminApi(`/api/v1/admin/media/${asset.id}`, { method: "DELETE" });
+      setNotice("Media reference removed.");
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not remove this media reference."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  return (
+    <Page eyebrow="Assets" title="Media library" description="Catalog image, audio, video, document, and illustration objects by URL. The API validates category, MIME type, and size; object storage uploads are not configured in this workspace.">
+      <Feedback error={error} notice={notice} />
+      <div className="cmsStack">
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Add existing object</p><h2>Register a media asset</h2></div></div>
+          <form className="cmsForm" onSubmit={(event) => void add(event)}>
+            <label className="cmsField">File name<input name="fileName" required maxLength={255} /></label>
+            <label className="cmsField">Category<select name="mediaType" defaultValue="image"><option value="image">Image</option><option value="audio">Audio</option><option value="video">Video</option><option value="document">Document</option><option value="illustration">Illustration</option></select></label>
+            <label className="cmsField">MIME type<input name="mimeType" required placeholder="image/webp" /></label>
+            <label className="cmsField">File size (bytes)<input name="sizeBytes" type="number" min="1" max={50 * 1024 * 1024} /></label>
+            <label className="cmsField full">Object URL<input name="url" type="url" required placeholder="https://storage.example.com/…" /></label>
+            <label className="cmsField full">Alternative text<input name="altText" maxLength={500} /></label>
+            <div className="cmsActions"><button className="cmsPrimary" disabled={working !== null}>{working === "add" ? "Adding…" : "Add to library"}</button></div>
+          </form>
+        </section>
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Stored references</p><h2>{assets.length} media assets</h2></div>
+            <label className="cmsField">Category filter<select className="cmsSelect" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All media</option>{["image", "audio", "video", "document", "illustration"].map((item) => <option key={item}>{item}</option>)}</select></label>
+          </div>
+          {loading ? <p className="cmsMuted">Loading assets…</p> : assets.length === 0 ? <p className="cmsMuted">No media references found.</p> : <div className="cmsTableWrap"><table className="cmsTable"><thead><tr><th>Asset</th><th>Category</th><th>Format</th><th>Size</th><th>Added</th><th /></tr></thead><tbody>
+            {assets.map((asset) => <tr key={asset.id}>
+              <td><strong>{asset.fileName}</strong>{asset.altText && <small>{asset.altText}</small>}<small><a href={asset.url} target="_blank" rel="noreferrer">Open object</a></small></td>
+              <td>{asset.mediaType}</td><td>{asset.mimeType}</td><td>{asset.sizeBytes ? `${(asset.sizeBytes / 1024).toFixed(0)} KB` : "—"}</td><td>{new Date(asset.createdAt).toLocaleDateString()}</td>
+              <td><button className="cmsDanger" disabled={working === asset.id} onClick={() => void remove(asset)}>{working === asset.id ? "Removing…" : "Remove"}</button></td>
+            </tr>)}
+          </tbody></table></div>}
+        </section>
+      </div>
+    </Page>
+  );
+}
+
+type EditorRole = { id: string; name: string; description: string | null; userCount: number; permissions: Array<{ key: string; description: string | null }> };
+type EditorUser = { id: string; email: string; status: string; profile: { displayName: string | null } | null; roles: Array<{ role: { id: string; name: string } }> };
+type EditorsData = { users: EditorUser[]; roles: EditorRole[]; permissions: Array<{ key: string; description: string | null }> };
+
+export function EditorsPage() {
+  const [data, setData] = useState<EditorsData>({ users: [], roles: [], permissions: [] });
+  const [selectedRoles, setSelectedRoles] = useState<Record<string, string[]>>({});
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await adminApi<EditorsData>("/api/v1/admin/editors");
+      setData(result);
+      setSelectedRoles(Object.fromEntries(result.users.map((user) => [user.id, user.roles.map((assignment) => assignment.role.id)])));
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load editors and roles."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const saveUserRoles = async (user: EditorUser) => {
+    setWorking(user.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/users/${user.id}/roles`, {
+        method: "PUT",
+        body: JSON.stringify({ roleIds: selectedRoles[user.id] ?? [] }),
+      });
+      setNotice(`Roles updated for ${user.email}.`);
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not update this user's roles."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const saveRole = async (event: FormEvent<HTMLFormElement>, role?: EditorRole) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const permissionKeys = formData.getAll("permissionKeys").map(String);
+    setWorking(role?.id ?? "new-role");
+    setError(null);
+    setNotice(null);
+    try {
+      if (role) {
+        await adminApi(`/api/v1/admin/roles/${role.id}`, { method: "PATCH", body: JSON.stringify({ description: String(formData.get("description")) || null, permissionKeys }) });
+      } else {
+        await adminApi("/api/v1/admin/roles", { method: "POST", body: JSON.stringify({ name: String(formData.get("name")), description: String(formData.get("description")) || null, permissionKeys }) });
+        form.reset();
+      }
+      setNotice(role ? "Role permissions updated." : "Role created.");
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not save this role."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const removeRole = async (role: EditorRole) => {
+    if (!window.confirm(`Delete the ${role.name} role?`)) return;
+    setWorking(role.id);
+    setError(null);
+    try {
+      await adminApi(`/api/v1/admin/roles/${role.id}`, { method: "DELETE" });
+      setNotice("Role deleted.");
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not delete this role."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const toggleRole = (userId: string, roleId: string) => setSelectedRoles((current) => {
+    const existing = current[userId] ?? [];
+    return { ...current, [userId]: existing.includes(roleId) ? existing.filter((id) => id !== roleId) : [...existing, roleId] };
+  });
+
+  return (
+    <Page eyebrow="Access control" title="Editors & roles" description="Assign existing user accounts to CMS roles and manage role permissions. The API enforces permissions for every privileged action.">
+      <Feedback error={error} notice={notice} />
+      {loading ? <p className="cmsMuted">Loading users and roles…</p> : <div className="cmsStack">
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Access assignments</p><h2>{data.users.length} accounts</h2></div></div>
+          {data.users.length === 0 ? <p className="cmsMuted">No user accounts found.</p> : <div className="cmsTableWrap"><table className="cmsTable"><thead><tr><th>Editor</th><th>Account</th><th>Assign roles</th><th /></tr></thead><tbody>
+            {data.users.map((user) => <tr key={user.id}>
+              <td><strong>{user.profile?.displayName || user.email}</strong><small>{user.email}</small></td>
+              <td><span className="cmsStatus" data-status={user.status}>{user.status}</span></td>
+              <td><div className="cmsCheckRow">{data.roles.map((role) => <label className="cmsCheck" key={role.id}><input type="checkbox" checked={(selectedRoles[user.id] ?? []).includes(role.id)} onChange={() => toggleRole(user.id, role.id)} />{role.name}</label>)}</div></td>
+              <td><button className="cmsSecondary" disabled={working === user.id} onClick={() => void saveUserRoles(user)}>{working === user.id ? "Saving…" : "Save roles"}</button></td>
+            </tr>)}
+          </tbody></table></div>}
+        </section>
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Permission catalog</p><h2>{data.roles.length} roles</h2></div></div>
+          <div className="cmsGrid">
+            {data.roles.map((role) => <article className="cmsCard" key={role.id}>
+              <div className="cmsCardHeader"><div><h3>{role.name}</h3><p className="cmsMuted">{role.userCount} assigned · {role.description}</p></div><span className="cmsStatus">{role.permissions.length} permissions</span></div>
+              <p className="cmsMuted">{role.permissions.map((permission) => permission.key).join(" · ") || "No permissions assigned"}</p>
+              {role.name !== "ADMIN" && <details className="cmsDetails"><summary>Edit role permissions</summary>
+                <form onSubmit={(event) => void saveRole(event, role)}>
+                  <label className="cmsField">Description<input name="description" defaultValue={role.description ?? ""} /></label>
+                  <div className="cmsCheckRow" style={{ margin: "12px 0" }}>{data.permissions.map((permission) => <label className="cmsCheck" key={permission.key}><input type="checkbox" name="permissionKeys" value={permission.key} defaultChecked={role.permissions.some((item) => item.key === permission.key)} />{permission.key}</label>)}</div>
+                  <div className="cmsActions"><button className="cmsPrimary" disabled={working === role.id}>Save role</button>{role.userCount === 0 && <button className="cmsDanger" type="button" disabled={working === role.id} onClick={() => void removeRole(role)}>Delete role</button>}</div>
+                </form>
+              </details>}
+            </article>)}
+          </div>
+        </section>
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Custom roles</p><h2>Create a role</h2></div></div>
+          <form className="cmsForm" onSubmit={(event) => void saveRole(event)}>
+            <label className="cmsField">Role key<input name="name" required pattern="[A-Z][A-Z0-9_]+" placeholder="CONTENT_EDITOR" /></label>
+            <label className="cmsField">Description<input name="description" /></label>
+            <div className="cmsField full"><span>Permissions</span><div className="cmsCheckRow">{data.permissions.map((permission) => <label className="cmsCheck" key={permission.key}><input type="checkbox" name="permissionKeys" value={permission.key} />{permission.key}</label>)}</div></div>
+            <div className="cmsActions"><button className="cmsPrimary" disabled={working === "new-role"}>{working === "new-role" ? "Creating…" : "Create role"}</button></div>
+          </form>
+        </section>
+      </div>}
+    </Page>
+  );
+}

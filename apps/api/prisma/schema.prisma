@@ -668,3 +668,18 @@ model ContentRevision {
   @@index([status, updatedAt])
   @@index([contentType, contentId])
 }
+
+model MediaAsset {
+  id        String   @id @default(uuid())
+  fileName  String
+  mediaType String
+  mimeType  String
+  url       String
+  altText   String?
+  sizeBytes Int?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([mediaType, createdAt])
+}

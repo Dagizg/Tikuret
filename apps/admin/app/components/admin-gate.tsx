@@ -1,16 +1,65 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Activity,
+  BookOpen,
+  ClipboardCheck,
+  FileClock,
+  Files,
+  Languages,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Shield,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { AdminApiError, adminApi, adminLogin, clearAdminSession } from "../../lib/api";
 
+const navigationGroups: Array<{
+  label: string;
+  items: Array<{ label: string; href: string; icon: LucideIcon }>;
+}> = [
+  {
+    label: "Workspace",
+    items: [{ label: "Dashboard", href: "/", icon: LayoutDashboard }],
+  },
+  {
+    label: "Learning",
+    items: [
+      { label: "Courses", href: "/courses", icon: BookOpen },
+      { label: "Modules", href: "/modules", icon: Files },
+      { label: "Lessons", href: "/lessons", icon: Activity },
+      { label: "Quizzes", href: "/quizzes", icon: ClipboardCheck },
+      { label: "Assessments", href: "/assessments", icon: ClipboardCheck },
+      { label: "Translations", href: "/translations", icon: Languages },
+    ],
+  },
+  {
+    label: "Management",
+    items: [
+      { label: "Media library", href: "/media", icon: Files },
+      { label: "Editors & roles", href: "/editors", icon: Shield },
+      { label: "Revision history", href: "/revisions", icon: FileClock },
+    ],
+  },
+];
+
 export function AdminGate({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [authenticated, setAuthenticated] = useState(false);
   const [checking, setChecking] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const validate = async () => {
     try {
@@ -30,6 +79,17 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => { void validate(); }, []);
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    setCollapsed(window.localStorage.getItem("tikuret-cms-sidebar") === "collapsed");
+  }, []);
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    window.localStorage.setItem("tikuret-cms-sidebar", next ? "collapsed" : "expanded");
+    setCollapsed(next);
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -66,18 +126,64 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const activePage = navigationGroups.flatMap((group) => group.items).find((item) => item.href === pathname);
+
   return (
-    <>
-      <header className="adminNav">
-        <Link href="/" className="adminBrand"><img src="/tikuret-logo.svg" alt="" width="34" height="34" />Tikuret CMS</Link>
-        <nav><Link href="/">Dashboard</Link><Link href="/courses">Courses</Link></nav>
-        <button type="button" onClick={() => { clearAdminSession(); setAuthenticated(false); }}>Sign out</button>
-      </header>
-      {children}
-      <style>{`
-        .adminNav{height:64px;background:#173d32;color:white;display:flex;align-items:center;gap:24px;padding:0 28px}.adminBrand{display:flex;align-items:center;gap:10px;color:white;text-decoration:none;font-weight:800}.adminNav nav{display:flex;gap:18px;flex:1}.adminNav nav a{color:#dfe9e4;text-decoration:none}.adminNav button{border:1px solid #ffffff66;background:transparent;color:white;padding:8px 12px;border-radius:10px;cursor:pointer}
-        @media(max-width:600px){.adminNav{padding:0 14px;gap:12px}.adminNav nav{gap:10px}.adminNav nav a{font-size:13px}}
-      `}</style>
-    </>
+    <div className={`adminShell${collapsed ? " sidebarCollapsed" : ""}`}>
+      {mobileOpen && <button className="sidebarBackdrop" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
+      <aside className={`adminSidebar${mobileOpen ? " mobileOpen" : ""}`} aria-label="CMS sidebar">
+        <div className="sidebarHeader">
+          <Link href="/" className="adminBrand" aria-label="Tikuret CMS home">
+            <img src="/tikuret-logo.svg" alt="" width="34" height="34" />
+            <span>Tikuret CMS</span>
+          </Link>
+          <button className="sidebarIconButton desktopSidebarToggle" type="button" onClick={toggleCollapsed} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
+          <button className="sidebarIconButton mobileSidebarClose" type="button" onClick={() => setMobileOpen(false)} aria-label="Close navigation">
+            <X size={18} />
+          </button>
+        </div>
+        <nav className="sidebarNavigation" aria-label="CMS navigation">
+          {navigationGroups.map((group) => (
+            <div className="sidebarGroup" key={group.label}>
+              <p className="sidebarGroupLabel">{group.label}</p>
+              {group.items.map(({ label, href, icon: Icon }) => {
+                const active = pathname === href;
+                return (
+                  <Link
+                    className={`sidebarLink${active ? " active" : ""}`}
+                    href={href}
+                    key={href}
+                    title={collapsed ? label : undefined}
+                    aria-label={label}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>{label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+        <div className="sidebarFooter">
+          <button className="sidebarLink signOutButton" type="button" aria-label="Sign out" title={collapsed ? "Sign out" : undefined} onClick={() => { clearAdminSession(); setAuthenticated(false); }}>
+            <LogOut size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>Sign out</span>
+          </button>
+        </div>
+      </aside>
+      <div className="adminMain">
+        <header className="adminTopbar">
+          <button className="sidebarIconButton mobileSidebarOpen" type="button" onClick={() => setMobileOpen(true)} aria-label="Open navigation" aria-expanded={mobileOpen}>
+            <Menu size={19} />
+          </button>
+          <div className="adminBreadcrumb"><span>CMS</span><span aria-hidden="true">/</span><strong>{activePage?.label ?? "Dashboard"}</strong></div>
+        </header>
+        {children}
+      </div>
+    </div>
   );
 }

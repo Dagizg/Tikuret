@@ -60,10 +60,6 @@ export default function ProgressScreen() {
               </View>
             ))}
             {progress.modules.length === 0 && <Text style={styles.label}>Your module progress will appear as you learn.</Text>}
-            <Text style={styles.sectionTitle}>This week</Text>
-            {progress.weeklyActivity.length === 0
-              ? <Text style={styles.label}>Your learning activity will appear here.</Text>
-              : progress.weeklyActivity.map((item, index) => <Text key={`${item.occurredAt}-${index}`} style={styles.activity}>• {new Date(item.occurredAt).toLocaleDateString()} · {item.activityType.replaceAll("_", " ").toLowerCase()}</Text>)}
           </>
         )}
       </ScrollView>

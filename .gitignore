@@ -3,6 +3,7 @@ node_modules
 .env.local
 .expo
 .next
+.next-dev
 dist
 coverage
 *.log

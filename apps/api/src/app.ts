@@ -15,9 +15,15 @@ type Variables = {
 
 const app = new Hono<{ Variables: Variables }>();
 
+const configuredCorsOrigins = process.env.CORS_ORIGIN?.split(",").map((origin) => origin.trim()).filter(Boolean)
+  ?? ["http://localhost:3000"];
+const corsOrigins = process.env.NODE_ENV === "production"
+  ? configuredCorsOrigins
+  : [...new Set([...configuredCorsOrigins, "http://localhost:3000", "http://127.0.0.1:3000"])];
+
 app.use("*", secureHeaders());
 app.use("*", cors({
-  origin: process.env.CORS_ORIGIN?.split(",") ?? ["http://localhost:3000"],
+  origin: corsOrigins,
   allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
   allowHeaders: ["Authorization", "Content-Type"],
 }));
@@ -1207,6 +1213,92 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
     }));
   });
 
+  app.get("/api/v1/admin/modules", async (c) => {
+    const auth = await requirePermission(c, "content.view");
+    if ("denied" in auth) return auth.denied;
+    return c.json(await prisma.learningModule.findMany({
+      where: c.req.query("courseId") ? { courseId: c.req.query("courseId") } : undefined,
+      orderBy: [{ course: { order: "asc" } }, { order: "asc" }],
+      include: {
+        translations: true,
+        course: { select: { id: true, slug: true, translations: true } },
+        _count: { select: { lessons: true } },
+      },
+    }));
+  });
+
+  app.get("/api/v1/admin/lessons", async (c) => {
+    const auth = await requirePermission(c, "content.view");
+    if ("denied" in auth) return auth.denied;
+    return c.json(await prisma.lesson.findMany({
+      where: c.req.query("moduleId") ? { moduleId: c.req.query("moduleId") } : undefined,
+      orderBy: [{ module: { order: "asc" } }, { order: "asc" }],
+      include: {
+        translations: true,
+        module: {
+          select: {
+            id: true,
+            slug: true,
+            order: true,
+            translations: true,
+            course: { select: { id: true, slug: true, translations: true } },
+          },
+        },
+        quizzes: { select: { id: true, title: true, version: true, status: true } },
+      },
+    }));
+  });
+
+  const courseRevisionInput = z.object({
+    locale: z.enum(["am", "en"]),
+    title: z.string().trim().min(1).max(160),
+    description: z.string().trim().min(1).max(3000),
+  });
+  app.patch("/api/v1/admin/courses/:id", async (c) => {
+    const auth = await requirePermission(c, "content.edit");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, courseRevisionInput);
+    if ("denied" in body) return body.denied;
+    const course = await prisma.course.findUnique({ where: { id: c.req.param("id") } });
+    if (!course) return c.json({ error: "NOT_FOUND", message: "Course not found." }, 404);
+    const latestRevision = await prisma.contentRevision.findFirst({
+      where: { contentType: "course", contentId: course.id, locale: body.input.locale },
+      orderBy: { version: "desc" },
+      select: { version: true },
+    });
+    const revision = await prisma.contentRevision.create({
+      data: {
+        contentType: "course",
+        contentId: course.id,
+        version: Math.max(course.contentVersion, (latestRevision?.version ?? 0) + 1),
+        locale: body.input.locale,
+        authorId: auth.userId,
+        payload: body.input,
+      },
+    });
+    return c.json(revision, 201);
+  });
+
+  app.patch("/api/v1/admin/courses/:id/settings", async (c) => {
+    const auth = await requirePermission(c, "content.edit");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, z.object({
+      order: z.number().int().min(0).max(10000),
+      status: z.enum(["DRAFT", "ARCHIVED"]).optional(),
+    }));
+    if ("denied" in body) return body.denied;
+    const course = await prisma.course.findUnique({ where: { id: c.req.param("id") } });
+    if (!course) return c.json({ error: "NOT_FOUND", message: "Course not found." }, 404);
+    const updated = await prisma.course.update({
+      where: { id: course.id },
+      data: { order: body.input.order, ...(body.input.status ? { status: body.input.status } : {}) },
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "COURSE_SETTINGS_UPDATED", resourceType: "course", resourceId: course.id },
+    });
+    return c.json(updated);
+  });
+
   const createCourseInput = z.object({
     slug: z.string().trim().min(1).max(100).regex(/^[a-z0-9-]+$/),
     locale: z.enum(["am", "en"]).default("am"),
@@ -1237,6 +1329,7 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
     courseId: z.string().uuid(),
     slug: z.string().trim().min(1).max(100).regex(/^[a-z0-9-]+$/),
     order: z.number().int().min(1),
+    estimatedDuration: z.number().int().min(1).max(180).nullable().optional(),
     locale: z.enum(["am", "en"]).default("am"),
     title: z.string().trim().min(1).max(160),
     description: z.string().trim().max(3000).default(""),
@@ -1253,6 +1346,7 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
         courseId: input.courseId,
         slug: input.slug,
         order: input.order,
+        estimatedDuration: input.estimatedDuration ?? null,
         status: "DRAFT",
         translations: {
           create: {
@@ -1293,11 +1387,16 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
     const input = body.input;
     const module = await prisma.learningModule.findUnique({ where: { id: c.req.param("id") } });
     if (!module) return c.json({ error: "NOT_FOUND", message: "Module not found." }, 404);
+    const latestRevision = await prisma.contentRevision.findFirst({
+      where: { contentType: "module", contentId: module.id, locale: input.locale },
+      orderBy: { version: "desc" },
+      select: { version: true },
+    });
     const revision = await prisma.contentRevision.create({
       data: {
         contentType: "module",
         contentId: module.id,
-        version: module.status === "PUBLISHED" ? module.contentVersion + 1 : module.contentVersion,
+        version: Math.max(module.contentVersion, (latestRevision?.version ?? 0) + 1),
         locale: input.locale,
         authorId: auth.userId,
         payload: input,
@@ -1307,6 +1406,36 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
       data: { actorId: auth.userId, action: "MODULE_REVISION_CREATED", resourceType: "revision", resourceId: revision.id },
     });
     return c.json(revision, 201);
+  });
+
+  app.patch("/api/v1/admin/modules/:id/settings", async (c) => {
+    const auth = await requirePermission(c, "content.edit");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, z.object({
+      order: z.number().int().min(1).max(10000),
+      estimatedDuration: z.number().int().min(1).max(180).nullable(),
+      status: z.enum(["DRAFT", "ARCHIVED"]).optional(),
+    }));
+    if ("denied" in body) return body.denied;
+    const module = await prisma.learningModule.findUnique({ where: { id: c.req.param("id") } });
+    if (!module) return c.json({ error: "NOT_FOUND", message: "Module not found." }, 404);
+    const conflict = await prisma.learningModule.findFirst({
+      where: { courseId: module.courseId, order: body.input.order, id: { not: module.id } },
+      select: { id: true },
+    });
+    if (conflict) return c.json({ error: "ORDER_IN_USE", message: "Another module already uses that order in this course." }, 409);
+    const updated = await prisma.learningModule.update({
+      where: { id: module.id },
+      data: {
+        order: body.input.order,
+        estimatedDuration: body.input.estimatedDuration,
+        ...(body.input.status ? { status: body.input.status } : {}),
+      },
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "MODULE_SETTINGS_UPDATED", resourceType: "module", resourceId: module.id },
+    });
+    return c.json(updated);
   });
 
   const createLessonInput = z.object({
@@ -1370,11 +1499,16 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
     const input = body.input;
     const lesson = await prisma.lesson.findUnique({ where: { id: c.req.param("id") } });
     if (!lesson) return c.json({ error: "NOT_FOUND", message: "Lesson not found." }, 404);
+    const latestRevision = await prisma.contentRevision.findFirst({
+      where: { contentType: "lesson", contentId: lesson.id, locale: input.locale },
+      orderBy: { version: "desc" },
+      select: { version: true },
+    });
     const revision = await prisma.contentRevision.create({
       data: {
         contentType: "lesson",
         contentId: lesson.id,
-        version: lesson.status === "PUBLISHED" ? lesson.contentVersion + 1 : lesson.contentVersion,
+        version: Math.max(lesson.contentVersion, (latestRevision?.version ?? 0) + 1),
         locale: input.locale,
         authorId: auth.userId,
         payload: input,
@@ -1384,6 +1518,636 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
       data: { actorId: auth.userId, action: "LESSON_REVISION_CREATED", resourceType: "revision", resourceId: revision.id },
     });
     return c.json(revision, 201);
+  });
+
+  app.patch("/api/v1/admin/lessons/:id/settings", async (c) => {
+    const auth = await requirePermission(c, "content.edit");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, z.object({
+      order: z.number().int().min(1).max(10000),
+      estimatedDuration: z.number().int().min(1).max(180),
+      status: z.enum(["DRAFT", "ARCHIVED"]).optional(),
+    }));
+    if ("denied" in body) return body.denied;
+    const lesson = await prisma.lesson.findUnique({ where: { id: c.req.param("id") } });
+    if (!lesson) return c.json({ error: "NOT_FOUND", message: "Lesson not found." }, 404);
+    const conflict = await prisma.lesson.findFirst({
+      where: { moduleId: lesson.moduleId, order: body.input.order, id: { not: lesson.id } },
+      select: { id: true },
+    });
+    if (conflict) return c.json({ error: "ORDER_IN_USE", message: "Another lesson already uses that order in this module." }, 409);
+    const updated = await prisma.lesson.update({
+      where: { id: lesson.id },
+      data: {
+        order: body.input.order,
+        estimatedDuration: body.input.estimatedDuration,
+        ...(body.input.status ? { status: body.input.status } : {}),
+      },
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "LESSON_SETTINGS_UPDATED", resourceType: "lesson", resourceId: lesson.id },
+    });
+    return c.json(updated);
+  });
+
+  const quizOptionInput = z.object({
+    optionKey: z.string().trim().min(1).max(80),
+    isCorrect: z.boolean(),
+    order: z.number().int().min(1),
+    translations: z.array(z.object({
+      locale: z.enum(["am", "en"]),
+      label: z.string().trim().min(1).max(500),
+    })).min(1).max(2),
+  });
+  const quizQuestionInput = z.object({
+    questionType: z.enum(["SELF_CHECK", "SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"]),
+    order: z.number().int().min(1),
+    points: z.number().int().min(0).max(100),
+    configuration: z.record(z.string(), z.json()).optional(),
+    translations: z.array(z.object({
+      locale: z.enum(["am", "en"]),
+      questionText: z.string().trim().min(1).max(2000),
+      explanation: z.string().trim().max(2000).nullable().optional(),
+    })).min(1).max(2),
+    options: z.array(quizOptionInput).max(20).default([]),
+  });
+  const quizInput = z.object({
+    lessonId: z.string().uuid(),
+    title: z.string().trim().min(1).max(200),
+    passingScore: z.number().int().min(0).max(100),
+    maxAttempts: z.number().int().min(1).max(100).nullable(),
+    questions: z.array(quizQuestionInput).min(1).max(100),
+  }).superRefine(({ questions }, context) => {
+    if (new Set(questions.map((question) => question.order)).size !== questions.length) {
+      context.addIssue({ code: "custom", message: "Question orders must be unique.", path: ["questions"] });
+    }
+    questions.forEach((question, index) => {
+      if (question.questionType !== "SELF_CHECK" && question.options.length < 2) {
+        context.addIssue({ code: "custom", message: "Choice questions need at least two options.", path: ["questions", index, "options"] });
+      }
+      if (question.questionType === "TRUE_FALSE" && question.options.length !== 2) {
+        context.addIssue({ code: "custom", message: "True/false questions need exactly two options.", path: ["questions", index, "options"] });
+      }
+      if (question.questionType === "MULTIPLE_CHOICE" && !question.options.some((option) => option.isCorrect)) {
+        context.addIssue({ code: "custom", message: "Multiple-choice questions need at least one correct option.", path: ["questions", index, "options"] });
+      }
+      if (
+        ["SINGLE_CHOICE", "TRUE_FALSE"].includes(question.questionType)
+        && question.options.filter((option) => option.isCorrect).length !== 1
+      ) {
+        context.addIssue({ code: "custom", message: "Single-answer questions need exactly one correct option.", path: ["questions", index, "options"] });
+      }
+      if (
+        new Set(question.options.map((option) => option.optionKey)).size !== question.options.length
+        || new Set(question.options.map((option) => option.order)).size !== question.options.length
+      ) {
+        context.addIssue({ code: "custom", message: "Option keys and orders must be unique within a question.", path: ["questions", index, "options"] });
+      }
+      if (
+        new Set(question.translations.map((translation) => translation.locale)).size !== question.translations.length
+        || question.options.some((option) => new Set(option.translations.map((translation) => translation.locale)).size !== option.translations.length)
+      ) {
+        context.addIssue({ code: "custom", message: "A locale may only be entered once per question or option.", path: ["questions", index, "translations"] });
+      }
+    });
+  });
+
+  app.get("/api/v1/admin/quizzes", async (c) => {
+    const auth = await requirePermission(c, "content.view");
+    if ("denied" in auth) return auth.denied;
+    return c.json(await prisma.quiz.findMany({
+      orderBy: [{ lesson: { order: "asc" } }, { version: "desc" }],
+      include: {
+        _count: { select: { attempts: true } },
+        lesson: {
+          select: {
+            id: true,
+            slug: true,
+            translations: true,
+            module: { select: { id: true, slug: true, translations: true, course: { select: { id: true, slug: true } } } },
+          },
+        },
+        questions: {
+          orderBy: { order: "asc" },
+          include: {
+            translations: true,
+            options: { orderBy: { order: "asc" }, include: { translations: true } },
+          },
+        },
+      },
+    }));
+  });
+
+  const createQuizQuestions = (questions: z.output<typeof quizQuestionInput>[]) => questions.map((question) => ({
+    questionType: question.questionType,
+    order: question.order,
+    points: question.points,
+    configuration: question.configuration,
+    translations: { create: question.translations.map((translation) => ({
+      locale: translation.locale,
+      questionText: translation.questionText,
+      explanation: translation.explanation ?? null,
+    })) },
+    options: { create: question.options.map((option) => ({
+      optionKey: option.optionKey,
+      isCorrect: option.isCorrect,
+      order: option.order,
+      translations: { create: option.translations },
+    })) },
+  }));
+
+  app.post("/api/v1/admin/quizzes", async (c) => {
+    const auth = await requirePermission(c, "content.edit");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, quizInput);
+    if ("denied" in body) return body.denied;
+    const lesson = await prisma.lesson.findUnique({ where: { id: body.input.lessonId } });
+    if (!lesson) return c.json({ error: "NOT_FOUND", message: "Lesson not found." }, 404);
+    const latest = await prisma.quiz.findFirst({
+      where: { lessonId: lesson.id },
+      orderBy: { version: "desc" },
+      select: { version: true },
+    });
+    const quiz = await prisma.quiz.create({
+      data: {
+        lessonId: lesson.id,
+        title: body.input.title,
+        version: (latest?.version ?? 0) + 1,
+        passingScore: body.input.passingScore,
+        maxAttempts: body.input.maxAttempts,
+        status: "DRAFT",
+        questions: { create: createQuizQuestions(body.input.questions) },
+      },
+      include: { questions: { include: { translations: true, options: { include: { translations: true } } } } },
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "QUIZ_CREATED", resourceType: "quiz", resourceId: quiz.id },
+    });
+    return c.json(quiz, 201);
+  });
+
+  app.patch("/api/v1/admin/quizzes/:id", async (c) => {
+    const auth = await requirePermission(c, "content.edit");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, quizInput.omit({ lessonId: true }));
+    if ("denied" in body) return body.denied;
+    const quiz = await prisma.quiz.findUnique({ where: { id: c.req.param("id") } });
+    if (!quiz) return c.json({ error: "NOT_FOUND", message: "Quiz not found." }, 404);
+    const attempts = await prisma.quizAttempt.count({ where: { quizId: quiz.id } });
+    if (quiz.status !== "DRAFT" || attempts > 0) {
+      return c.json({ error: "IMMUTABLE_VERSION", message: "Published or attempted quizzes are immutable. Create a new version instead." }, 409);
+    }
+    const updated = await prisma.$transaction(async (transaction) => {
+      await transaction.quizQuestion.deleteMany({ where: { quizId: quiz.id } });
+      return transaction.quiz.update({
+        where: { id: quiz.id },
+        data: {
+          title: body.input.title,
+          passingScore: body.input.passingScore,
+          maxAttempts: body.input.maxAttempts,
+          questions: { create: createQuizQuestions(body.input.questions) },
+        },
+        include: { questions: { orderBy: { order: "asc" }, include: { translations: true, options: { orderBy: { order: "asc" }, include: { translations: true } } } } },
+      });
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "QUIZ_UPDATED", resourceType: "quiz", resourceId: quiz.id },
+    });
+    return c.json(updated);
+  });
+
+  app.post("/api/v1/admin/quizzes/:id/publish", async (c) => {
+    const auth = await requirePermission(c, "content.publish");
+    if ("denied" in auth) return auth.denied;
+    const quiz = await prisma.quiz.findUnique({
+      where: { id: c.req.param("id") },
+      include: { questions: { include: { translations: true, options: true } } },
+    });
+    if (!quiz) return c.json({ error: "NOT_FOUND", message: "Quiz not found." }, 404);
+    if (quiz.status !== "DRAFT") return c.json({ error: "INVALID_STATE", message: "Only draft quizzes can be published." }, 409);
+    if (quiz.questions.length === 0 || quiz.questions.some((question) =>
+      question.translations.length === 0
+      || (question.questionType !== "SELF_CHECK" && (
+        question.options.length < 2
+        || !question.options.some((option) => option.isCorrect)
+        || (["SINGLE_CHOICE", "TRUE_FALSE"].includes(question.questionType)
+          && question.options.filter((option) => option.isCorrect).length !== 1)
+        || (question.questionType === "TRUE_FALSE" && question.options.length !== 2)
+      ))
+    )) {
+      return c.json({ error: "INCOMPLETE_CONTENT", message: "Add at least one question and a translation for each question before publishing." }, 400);
+    }
+    const updated = await prisma.quiz.update({ where: { id: quiz.id }, data: { status: "PUBLISHED" } });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "QUIZ_PUBLISHED", resourceType: "quiz", resourceId: quiz.id },
+    });
+    return c.json(updated);
+  });
+
+  const assessmentInput = z.object({
+    assessmentType: z.string().trim().min(1).max(80).regex(/^[a-z0-9_-]+$/),
+    title: z.string().trim().min(1).max(200),
+    description: z.string().trim().min(1).max(3000),
+    scoringConfiguration: z.record(z.string(), z.json()),
+    sections: z.array(z.object({
+      title: z.string().trim().min(1).max(200),
+      description: z.string().trim().max(1000).nullable().optional(),
+      order: z.number().int().min(1),
+      questions: z.array(z.object({
+        questionKey: z.string().trim().min(1).max(100),
+        questionType: z.string().trim().min(1).max(80),
+        isRequired: z.boolean().default(true),
+        order: z.number().int().min(1),
+        scoringWeight: z.number().int().min(0).max(100),
+        configuration: z.record(z.string(), z.json()).optional(),
+        translations: z.array(z.object({
+          locale: z.enum(["am", "en"]),
+          questionText: z.string().trim().min(1).max(2000),
+          helpText: z.string().trim().max(1000).nullable().optional(),
+        })).min(1).max(2),
+        options: z.array(z.object({
+          optionKey: z.string().trim().min(1).max(80),
+          score: z.number().int().min(0).max(100),
+          order: z.number().int().min(1),
+          translations: z.array(z.object({
+            locale: z.enum(["am", "en"]),
+            label: z.string().trim().min(1).max(500),
+          })).min(1).max(2),
+        })).max(30).default([]),
+      })).min(1).max(100),
+    })).min(1).max(50),
+  }).superRefine(({ sections }, context) => {
+    if (new Set(sections.map((section) => section.order)).size !== sections.length) {
+      context.addIssue({ code: "custom", message: "Section orders must be unique.", path: ["sections"] });
+    }
+    sections.forEach((section, sectionIndex) => {
+      if (new Set(section.questions.map((question) => question.order)).size !== section.questions.length) {
+        context.addIssue({ code: "custom", message: "Question orders must be unique within a section.", path: ["sections", sectionIndex, "questions"] });
+      }
+    });
+  });
+
+  const createAssessmentSections = (sections: z.output<typeof assessmentInput>["sections"]) => sections.map((section) => ({
+    title: section.title,
+    description: section.description ?? null,
+    order: section.order,
+    questions: {
+      create: section.questions.map((question) => ({
+        questionKey: question.questionKey,
+        questionType: question.questionType,
+        isRequired: question.isRequired,
+        order: question.order,
+        scoringWeight: question.scoringWeight,
+        configuration: question.configuration,
+        translations: { create: question.translations.map((translation) => ({
+          locale: translation.locale,
+          questionText: translation.questionText,
+          helpText: translation.helpText ?? null,
+        })) },
+        options: { create: question.options.map((option) => ({
+          optionKey: option.optionKey,
+          score: option.score,
+          order: option.order,
+          translations: { create: option.translations },
+        })) },
+      })),
+    },
+  }));
+
+  app.get("/api/v1/admin/assessments", async (c) => {
+    const auth = await requirePermission(c, "content.view");
+    if ("denied" in auth) return auth.denied;
+    return c.json(await prisma.assessmentDefinition.findMany({
+      orderBy: [{ assessmentType: "asc" }, { version: "desc" }],
+      include: {
+        _count: { select: { attempts: true } },
+        sections: {
+          orderBy: { order: "asc" },
+          include: {
+            questions: {
+              orderBy: { order: "asc" },
+              include: { translations: true, options: { orderBy: { order: "asc" }, include: { translations: true } } },
+            },
+          },
+        },
+      },
+    }));
+  });
+
+  app.post("/api/v1/admin/assessments", async (c) => {
+    const auth = await requirePermission(c, "assessment.manage");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, assessmentInput);
+    if ("denied" in body) return body.denied;
+    const latest = await prisma.assessmentDefinition.findFirst({
+      where: { assessmentType: body.input.assessmentType },
+      orderBy: { version: "desc" },
+      select: { version: true },
+    });
+    const assessment = await prisma.assessmentDefinition.create({
+      data: {
+        assessmentType: body.input.assessmentType,
+        version: (latest?.version ?? 0) + 1,
+        title: body.input.title,
+        description: body.input.description,
+        scoringConfiguration: body.input.scoringConfiguration,
+        status: "DRAFT",
+        sections: { create: createAssessmentSections(body.input.sections) },
+      },
+      include: { sections: { orderBy: { order: "asc" }, include: { questions: { orderBy: { order: "asc" }, include: { translations: true, options: { include: { translations: true } } } } } } },
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "ASSESSMENT_VERSION_CREATED", resourceType: "assessment", resourceId: assessment.id, metadata: { version: assessment.version } },
+    });
+    return c.json(assessment, 201);
+  });
+
+  app.patch("/api/v1/admin/assessments/:id", async (c) => {
+    const auth = await requirePermission(c, "assessment.manage");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, assessmentInput);
+    if ("denied" in body) return body.denied;
+    const assessment = await prisma.assessmentDefinition.findUnique({ where: { id: c.req.param("id") } });
+    if (!assessment) return c.json({ error: "NOT_FOUND", message: "Assessment not found." }, 404);
+    if (assessment.status !== "DRAFT" || assessment.assessmentType !== body.input.assessmentType) {
+      return c.json({ error: "IMMUTABLE_VERSION", message: "Only draft versions can be edited. Create a new version to change a published assessment." }, 409);
+    }
+    const attempts = await prisma.assessmentAttempt.count({ where: { assessmentId: assessment.id } });
+    if (attempts > 0) {
+      return c.json({ error: "IMMUTABLE_VERSION", message: "This assessment version has learner attempts and cannot be changed." }, 409);
+    }
+    const updated = await prisma.$transaction(async (transaction) => {
+      await transaction.assessmentSection.deleteMany({ where: { assessmentId: assessment.id } });
+      return transaction.assessmentDefinition.update({
+        where: { id: assessment.id },
+        data: {
+          title: body.input.title,
+          description: body.input.description,
+          scoringConfiguration: body.input.scoringConfiguration,
+          sections: { create: createAssessmentSections(body.input.sections) },
+        },
+        include: { sections: { orderBy: { order: "asc" }, include: { questions: { orderBy: { order: "asc" }, include: { translations: true, options: { include: { translations: true } } } } } } },
+      });
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "ASSESSMENT_DRAFT_UPDATED", resourceType: "assessment", resourceId: assessment.id },
+    });
+    return c.json(updated);
+  });
+
+  app.post("/api/v1/admin/assessments/:id/publish", async (c) => {
+    const auth = await requirePermission(c, "assessment.manage");
+    if ("denied" in auth) return auth.denied;
+    const publishing = await requirePermission(c, "content.publish");
+    if ("denied" in publishing) return publishing.denied;
+    const assessment = await prisma.assessmentDefinition.findUnique({
+      where: { id: c.req.param("id") },
+      include: { sections: { include: { questions: { include: { translations: true } } } } },
+    });
+    if (!assessment) return c.json({ error: "NOT_FOUND", message: "Assessment not found." }, 404);
+    if (assessment.status !== "DRAFT") return c.json({ error: "INVALID_STATE", message: "Only draft assessments can be published." }, 409);
+    if (assessment.sections.length === 0 || assessment.sections.some((section) => section.questions.length === 0 || section.questions.some((question) => question.translations.length === 0))) {
+      return c.json({ error: "INCOMPLETE_CONTENT", message: "Add translated questions to every assessment section before publishing." }, 400);
+    }
+    const updated = await prisma.assessmentDefinition.update({
+      where: { id: assessment.id },
+      data: { status: "PUBLISHED", publishedAt: new Date() },
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "ASSESSMENT_PUBLISHED", resourceType: "assessment", resourceId: assessment.id, metadata: { version: assessment.version } },
+    });
+    return c.json(updated);
+  });
+
+  app.get("/api/v1/admin/editors", async (c) => {
+    const auth = await requirePermission(c, "users.manage");
+    if ("denied" in auth) return auth.denied;
+    const [users, roles, permissions] = await Promise.all([
+      prisma.user.findMany({
+        where: { deletedAt: null },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          email: true,
+          status: true,
+          createdAt: true,
+          profile: { select: { displayName: true } },
+          roles: { include: { role: { select: { id: true, name: true } } } },
+        },
+      }),
+      prisma.role.findMany({
+        orderBy: { name: "asc" },
+        include: {
+          _count: { select: { users: true } },
+          permissions: { include: { permission: true } },
+        },
+      }),
+      prisma.permission.findMany({ orderBy: { key: "asc" } }),
+    ]);
+    return c.json({
+      users,
+      roles: roles.map((role) => ({
+        id: role.id,
+        name: role.name,
+        description: role.description,
+        userCount: role._count.users,
+        permissions: role.permissions.map((item) => item.permission),
+      })),
+      permissions,
+    });
+  });
+
+  const roleInput = z.object({
+    name: z.string().trim().min(2).max(60).regex(/^[A-Z][A-Z0-9_]+$/),
+    description: z.string().trim().max(500).nullable().optional(),
+    permissionKeys: z.array(z.string().trim().min(1).max(100)).max(50),
+  }).superRefine(({ permissionKeys }, context) => {
+    if (new Set(permissionKeys).size !== permissionKeys.length) {
+      context.addIssue({ code: "custom", message: "Permission keys must be unique.", path: ["permissionKeys"] });
+    }
+  });
+
+  app.post("/api/v1/admin/roles", async (c) => {
+    const auth = await requirePermission(c, "users.manage");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, roleInput);
+    if ("denied" in body) return body.denied;
+    const permissions = await prisma.permission.findMany({ where: { key: { in: body.input.permissionKeys } } });
+    if (permissions.length !== body.input.permissionKeys.length) {
+      return c.json({ error: "INVALID_PERMISSION", message: "One or more permission keys are not recognized." }, 400);
+    }
+    const role = await prisma.role.create({
+      data: {
+        name: body.input.name,
+        description: body.input.description ?? null,
+        permissions: { create: permissions.map((permission) => ({ permissionId: permission.id })) },
+      },
+      include: { permissions: { include: { permission: true } } },
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "CMS_ROLE_CREATED", resourceType: "role", resourceId: role.id },
+    });
+    return c.json(role, 201);
+  });
+
+  app.patch("/api/v1/admin/roles/:id", async (c) => {
+    const auth = await requirePermission(c, "users.manage");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, roleInput.omit({ name: true }));
+    if ("denied" in body) return body.denied;
+    const role = await prisma.role.findUnique({ where: { id: c.req.param("id") } });
+    if (!role) return c.json({ error: "NOT_FOUND", message: "Role not found." }, 404);
+    if (role.name === "ADMIN") return c.json({ error: "IMMUTABLE_ROLE", message: "The ADMIN role cannot be changed." }, 409);
+    const permissions = await prisma.permission.findMany({ where: { key: { in: body.input.permissionKeys } } });
+    if (permissions.length !== body.input.permissionKeys.length) {
+      return c.json({ error: "INVALID_PERMISSION", message: "One or more permission keys are not recognized." }, 400);
+    }
+    const updated = await prisma.$transaction(async (transaction) => {
+      await transaction.rolePermission.deleteMany({ where: { roleId: role.id } });
+      return transaction.role.update({
+        where: { id: role.id },
+        data: {
+          description: body.input.description ?? null,
+          permissions: { create: permissions.map((permission) => ({ permissionId: permission.id })) },
+        },
+        include: { permissions: { include: { permission: true } } },
+      });
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "CMS_ROLE_UPDATED", resourceType: "role", resourceId: role.id },
+    });
+    return c.json(updated);
+  });
+
+  app.put("/api/v1/admin/users/:id/roles", async (c) => {
+    const auth = await requirePermission(c, "users.manage");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, z.object({ roleIds: z.array(z.string().uuid()).max(20) }));
+    if ("denied" in body) return body.denied;
+    if (new Set(body.input.roleIds).size !== body.input.roleIds.length) {
+      return c.json({ error: "VALIDATION_ERROR", message: "Role assignments must be unique." }, 400);
+    }
+    const user = await prisma.user.findFirst({
+      where: { id: c.req.param("id"), deletedAt: null },
+      select: { id: true },
+    });
+    if (!user) return c.json({ error: "NOT_FOUND", message: "User not found." }, 404);
+    const roles = await prisma.role.findMany({ where: { id: { in: body.input.roleIds } }, select: { id: true, name: true } });
+    if (roles.length !== body.input.roleIds.length) {
+      return c.json({ error: "INVALID_ROLE", message: "One or more selected roles do not exist." }, 400);
+    }
+    const adminRole = roles.find((role) => role.name === "ADMIN");
+    if (adminRole) {
+      const actorIsAdmin = await prisma.userRole.findUnique({
+        where: { userId_roleId: { userId: auth.userId, roleId: adminRole.id } },
+        select: { roleId: true },
+      });
+      if (!actorIsAdmin) {
+        return c.json({ error: "FORBIDDEN", message: "Only an ADMIN can assign the ADMIN role." }, 403);
+      }
+    }
+    const assignments = await prisma.$transaction(async (transaction) => {
+      await transaction.userRole.deleteMany({ where: { userId: user.id } });
+      if (body.input.roleIds.length) {
+        await transaction.userRole.createMany({
+          data: body.input.roleIds.map((roleId) => ({ userId: user.id, roleId })),
+        });
+      }
+      return transaction.userRole.findMany({
+        where: { userId: user.id },
+        include: { role: { select: { id: true, name: true } } },
+      });
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "CMS_USER_ROLES_UPDATED", resourceType: "user", resourceId: user.id, metadata: { roleIds: body.input.roleIds } },
+    });
+    return c.json(assignments);
+  });
+
+  app.delete("/api/v1/admin/roles/:id", async (c) => {
+    const auth = await requirePermission(c, "users.manage");
+    if ("denied" in auth) return auth.denied;
+    const role = await prisma.role.findUnique({
+      where: { id: c.req.param("id") },
+      include: { _count: { select: { users: true } } },
+    });
+    if (!role) return c.json({ error: "NOT_FOUND", message: "Role not found." }, 404);
+    if (role.name === "ADMIN" || role._count.users > 0) {
+      return c.json({ error: "ROLE_IN_USE", message: "The ADMIN role and roles assigned to users cannot be deleted." }, 409);
+    }
+    await prisma.role.delete({ where: { id: role.id } });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "CMS_ROLE_DELETED", resourceType: "role", resourceId: role.id },
+    });
+    return c.body(null, 204);
+  });
+
+  const mediaTypes = {
+    image: ["image/jpeg", "image/png", "image/webp", "image/gif"],
+    audio: ["audio/mpeg", "audio/mp4", "audio/wav", "audio/ogg"],
+    video: ["video/mp4", "video/webm", "video/quicktime"],
+    document: ["application/pdf"],
+    illustration: ["image/svg+xml", "image/png", "image/webp"],
+  } as const;
+  const mediaInput = z.object({
+    fileName: z.string().trim().min(1).max(255),
+    mediaType: z.enum(["image", "audio", "video", "document", "illustration"]),
+    mimeType: z.string().trim().min(1).max(120),
+    url: z.string().url().max(2000),
+    altText: z.string().trim().max(500).nullable().optional(),
+    sizeBytes: z.number().int().positive().max(50 * 1024 * 1024).nullable().optional(),
+    metadata: z.record(z.string(), z.json()).optional(),
+  }).superRefine((media, context) => {
+    const allowed = mediaTypes[media.mediaType];
+    if (!(allowed as readonly string[]).includes(media.mimeType.toLowerCase())) {
+      context.addIssue({ code: "custom", message: "The file type does not match the selected media category.", path: ["mimeType"] });
+    }
+    if (!["http:", "https:"].includes(new URL(media.url).protocol)) {
+      context.addIssue({ code: "custom", message: "Media URLs must use HTTP or HTTPS.", path: ["url"] });
+    }
+  });
+
+  app.get("/api/v1/admin/media", async (c) => {
+    const auth = await requirePermission(c, "content.view");
+    if ("denied" in auth) return auth.denied;
+    const mediaType = c.req.query("type");
+    if (mediaType && !Object.hasOwn(mediaTypes, mediaType)) {
+      return c.json({ error: "VALIDATION_ERROR", message: "Invalid media category." }, 400);
+    }
+    return c.json(await prisma.mediaAsset.findMany({
+      where: mediaType ? { mediaType } : undefined,
+      orderBy: { createdAt: "desc" },
+    }));
+  });
+
+  app.post("/api/v1/admin/media", async (c) => {
+    const auth = await requirePermission(c, "media.manage");
+    if ("denied" in auth) return auth.denied;
+    const body = await validatedJson(c, mediaInput);
+    if ("denied" in body) return body.denied;
+    const asset = await prisma.mediaAsset.create({
+      data: {
+        ...body.input,
+        altText: body.input.altText ?? null,
+        sizeBytes: body.input.sizeBytes ?? null,
+      },
+    });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "MEDIA_ASSET_ADDED", resourceType: "media", resourceId: asset.id },
+    });
+    return c.json(asset, 201);
+  });
+
+  app.delete("/api/v1/admin/media/:id", async (c) => {
+    const auth = await requirePermission(c, "media.manage");
+    if ("denied" in auth) return auth.denied;
+    const asset = await prisma.mediaAsset.findUnique({ where: { id: c.req.param("id") } });
+    if (!asset) return c.json({ error: "NOT_FOUND", message: "Media asset not found." }, 404);
+    await prisma.mediaAsset.delete({ where: { id: asset.id } });
+    await prisma.auditLog.create({
+      data: { actorId: auth.userId, action: "MEDIA_ASSET_REMOVED", resourceType: "media", resourceId: asset.id },
+    });
+    return c.body(null, 204);
   });
 
   app.post("/api/v1/admin/content/:id/submit-review", async (c) => {
@@ -1426,54 +2190,75 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
     if (!revision) return c.json({ error: "NOT_FOUND", message: "Approved content revision was not found." }, 404);
     const now = new Date();
     await prisma.$transaction(async (transaction) => {
-      const payload = revision.contentType === "lesson"
-        ? lessonRevisionInput.parse(revision.payload)
-        : revision.contentType === "module"
-          ? moduleRevisionInput.parse(revision.payload)
-          : null;
-      if (!payload) throw new Error(`Unsupported content type: ${revision.contentType}`);
-      if (revision.contentType === "lesson" && "contentBlocks" in payload) {
-        await transaction.lessonTranslation.upsert({
-          where: { lessonId_locale: { lessonId: revision.contentId, locale: payload.locale } },
-          create: {
-            lessonId: revision.contentId,
-            locale: payload.locale,
-            title: payload.title,
-            introduction: payload.introduction ?? null,
-            contentBlocks: payload.contentBlocks,
-            keyTakeaway: payload.keyTakeaway ?? null,
-          },
-          update: {
-            title: payload.title,
-            introduction: payload.introduction ?? null,
-            contentBlocks: payload.contentBlocks,
-            keyTakeaway: payload.keyTakeaway ?? null,
-          },
-        });
-        await transaction.lesson.update({
-          where: { id: revision.contentId },
-          data: { contentVersion: revision.version, status: "PUBLISHED" },
-        });
-      } else if (revision.contentType === "module" && "objectives" in payload) {
-        await transaction.moduleTranslation.upsert({
-          where: { moduleId_locale: { moduleId: revision.contentId, locale: payload.locale } },
-          create: {
-            moduleId: revision.contentId,
-            locale: payload.locale,
-            title: payload.title,
-            description: payload.description,
-            objectives: payload.objectives,
-          },
-          update: {
-            title: payload.title,
-            description: payload.description,
-            objectives: payload.objectives,
-          },
-        });
-        await transaction.learningModule.update({
-          where: { id: revision.contentId },
-          data: { contentVersion: revision.version, status: "PUBLISHED" },
-        });
+      switch (revision.contentType) {
+        case "lesson": {
+          const payload = lessonRevisionInput.parse(revision.payload);
+          await transaction.lessonTranslation.upsert({
+            where: { lessonId_locale: { lessonId: revision.contentId, locale: payload.locale } },
+            create: {
+              lessonId: revision.contentId,
+              locale: payload.locale,
+              title: payload.title,
+              introduction: payload.introduction ?? null,
+              contentBlocks: payload.contentBlocks,
+              keyTakeaway: payload.keyTakeaway ?? null,
+            },
+            update: {
+              title: payload.title,
+              introduction: payload.introduction ?? null,
+              contentBlocks: payload.contentBlocks,
+              keyTakeaway: payload.keyTakeaway ?? null,
+            },
+          });
+          await transaction.lesson.update({
+            where: { id: revision.contentId },
+            data: { contentVersion: revision.version, status: "PUBLISHED" },
+          });
+          break;
+        }
+        case "module": {
+          const payload = moduleRevisionInput.parse(revision.payload);
+          await transaction.moduleTranslation.upsert({
+            where: { moduleId_locale: { moduleId: revision.contentId, locale: payload.locale } },
+            create: {
+              moduleId: revision.contentId,
+              locale: payload.locale,
+              title: payload.title,
+              description: payload.description,
+              objectives: payload.objectives,
+            },
+            update: {
+              title: payload.title,
+              description: payload.description,
+              objectives: payload.objectives,
+            },
+          });
+          await transaction.learningModule.update({
+            where: { id: revision.contentId },
+            data: { contentVersion: revision.version, status: "PUBLISHED" },
+          });
+          break;
+        }
+        case "course": {
+          const payload = courseRevisionInput.parse(revision.payload);
+          await transaction.courseTranslation.upsert({
+            where: { courseId_locale: { courseId: revision.contentId, locale: payload.locale } },
+            create: {
+              courseId: revision.contentId,
+              locale: payload.locale,
+              title: payload.title,
+              description: payload.description,
+            },
+            update: { title: payload.title, description: payload.description },
+          });
+          await transaction.course.update({
+            where: { id: revision.contentId },
+            data: { contentVersion: revision.version, status: "PUBLISHED" },
+          });
+          break;
+        }
+        default:
+          throw new Error(`Unsupported content type: ${revision.contentType}`);
       }
       await transaction.contentRevision.update({
         where: { id: revision.id },
