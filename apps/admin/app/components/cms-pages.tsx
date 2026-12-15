@@ -1344,3 +1344,348 @@ export function EditorsPage() {
     </Page>
   );
 }
+
+type LearningPathRecord = {
+  id: string;
+  name: string;
+  description: string;
+  status: string;
+  order: number;
+  createdAt: string;
+  modules: Array<{
+    id: string;
+    slug: string;
+    order: number;
+    title: string;
+    description?: string | null;
+  }>;
+};
+
+export function LearningPathsPage() {
+  const [paths, setPaths] = useState<LearningPathRecord[]>([]);
+  const [modules, setModules] = useState<ModuleResource[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [order, setOrder] = useState(0);
+  const [status, setStatus] = useState("DRAFT");
+  const [selectedModuleIds, setSelectedModuleIds] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [pathData, moduleData] = await Promise.all([
+        adminApi<LearningPathRecord[]>("/api/v1/admin/learning-paths"),
+        adminApi<ModuleResource[]>("/api/v1/admin/modules"),
+      ]);
+      setPaths(pathData);
+      setModules(moduleData);
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load learning paths."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const reset = () => {
+    setEditingId(null);
+    setName("");
+    setDescription("");
+    setOrder(0);
+    setStatus("DRAFT");
+    setSelectedModuleIds([]);
+  };
+
+  const edit = (path: LearningPathRecord) => {
+    setEditingId(path.id);
+    setName(path.name);
+    setDescription(path.description);
+    setOrder(path.order);
+    setStatus(path.status);
+    setSelectedModuleIds(path.modules.map((module) => module.id));
+  };
+
+  const toggleModule = (id: string) => {
+    setSelectedModuleIds((current) => current.includes(id)
+      ? current.filter((item) => item !== id)
+      : [...current, id]);
+  };
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setWorking("save");
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(editingId ? `/api/v1/admin/learning-paths/${editingId}` : "/api/v1/admin/learning-paths", {
+        method: editingId ? "PATCH" : "POST",
+        body: JSON.stringify({ name, description, status, order, moduleIds: selectedModuleIds }),
+      });
+      setNotice(editingId ? "Learning path updated." : "Learning path created.");
+      reset();
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not save this learning path."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const setPathStatus = async (path: LearningPathRecord, nextStatus: string) => {
+    setWorking(path.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/learning-paths/${path.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setNotice(`“${path.name}” is now ${nextStatus.toLowerCase()}.`);
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not update this learning path."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const remove = async (path: LearningPathRecord) => {
+    if (!window.confirm(`Delete “${path.name}”? This cannot be undone.`)) return;
+    setWorking(path.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/learning-paths/${path.id}`, { method: "DELETE" });
+      setNotice("Learning path deleted.");
+      if (editingId === path.id) reset();
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not delete this learning path."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  return (
+    <Page eyebrow="Learning design" title="Learning paths" description="Curate ordered journeys through existing modules. Paths are built from published modules and can be reused across programmes.">
+      <Feedback error={error} notice={notice} />
+      <div className="cmsStack">
+        <section className="cmsCard">
+          <div className="cmsCardHeader">
+            <div>
+              <p className="cmsEyebrow">Ordered journeys</p>
+              <h2>{editingId ? "Edit learning path" : "Create learning path"}</h2>
+            </div>
+            {editingId && <button className="cmsSecondary" onClick={reset}>Cancel</button>}
+          </div>
+          <form className="cmsForm" onSubmit={(event) => void save(event)}>
+            <label className="cmsField">Name<input required minLength={2} value={name} onChange={(event) => setName(event.target.value)} placeholder="Foundations of focus" /></label>
+            <label className="cmsField">Order<input type="number" min={0} value={order} onChange={(event) => setOrder(Number(event.target.value))} /></label>
+            <label className="cmsField">Status<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
+            <label className="cmsField full">Description<textarea required value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Who this path is for and what it covers." /></label>
+            <div className="cmsField full">
+              <span>Modules, in the order you add them</span>
+              {selectedModuleIds.length > 0 && (
+                <ol className="cmsMuted" style={{ margin: "8px 0 12px", paddingLeft: 20 }}>
+                  {selectedModuleIds.map((id) => {
+                    const module = modules.find((item) => item.id === id);
+                    return <li key={id}>{module ? titleOf(module.translations) : id}</li>;
+                  })}
+                </ol>
+              )}
+              <div className="cmsCheckRow">
+                {modules.map((module) => (
+                  <label className="cmsCheck" key={module.id}>
+                    <input
+                      type="checkbox"
+                      checked={selectedModuleIds.includes(module.id)}
+                      onChange={() => toggleModule(module.id)}
+                    />
+                    {module.order}. {titleOf(module.translations)}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="cmsActions">
+              <button className="cmsPrimary" disabled={working !== null}>{working === "save" ? "Saving…" : editingId ? "Save path" : "Create path"}</button>
+            </div>
+          </form>
+        </section>
+
+        <section className="cmsCard">
+          <div className="cmsCardHeader">
+            <div><p className="cmsEyebrow">Catalogue</p><h2>{paths.length} learning paths</h2></div>
+            <button className="cmsSecondary" onClick={() => void load()}>Refresh</button>
+          </div>
+          {loading ? <p className="cmsMuted">Loading learning paths…</p> : paths.length === 0 ? <p className="cmsMuted">No learning paths are configured yet.</p> : (
+            <div className="cmsTableWrap">
+              <table className="cmsTable">
+                <thead><tr><th>Path</th><th>Modules</th><th>Order</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {paths.map((path) => (
+                    <tr key={path.id}>
+                      <td><strong>{path.name}</strong><small>{path.description}</small></td>
+                      <td>{path.modules.length}</td>
+                      <td>{path.order}</td>
+                      <td><span className="cmsStatus" data-status={path.status}>{path.status}</span></td>
+                      <td>
+                        <div className="cmsActions">
+                          <button className="cmsSecondary" onClick={() => edit(path)}>Edit</button>
+                          {path.status !== "PUBLISHED" && <button className="cmsPrimary" disabled={working === path.id} onClick={() => void setPathStatus(path, "PUBLISHED")}>Publish</button>}
+                          {path.status === "PUBLISHED" && <button className="cmsSecondary" disabled={working === path.id} onClick={() => void setPathStatus(path, "ARCHIVED")}>Archive</button>}
+                          <button className="cmsDanger" disabled={working === path.id} onClick={() => void remove(path)}>Delete</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </Page>
+  );
+}
+
+type AnalyticsData = {
+  totals: {
+    users: number;
+    activeLearners: number;
+    enrollments: number;
+    lessonCompletions: number;
+    assessmentAttempts: number;
+    quizAttempts: number;
+    focusSessions: number;
+    reflections: number;
+    habits: number;
+    modules: number;
+    lessons: number;
+  };
+  translationCompleteness: {
+    modules: Array<{ id: string; slug: string; order: number; title: string; lessons: number; am: boolean; en: boolean; complete: boolean }>;
+    completeModules: number;
+    completeLessons: number;
+    totalLessons: number;
+  };
+  weeklyActivity: Array<{ date: string; lessons: number; quizzes: number; assessments: number; focusSessions: number; total: number }>;
+  recentAudit: Array<{ id: string; action: string; resourceType: string | null; resourceId: string | null; actor: string; createdAt: string }>;
+};
+
+export function AnalyticsPage() {
+  const [data, setData] = useState<AnalyticsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setData(await adminApi<AnalyticsData>("/api/v1/admin/analytics"));
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load analytics."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const peak = data ? Math.max(1, ...data.weeklyActivity.map((day) => day.total)) : 1;
+
+  return (
+    <Page eyebrow="Insight" title="Analytics" description="An operational view of learner activity, content coverage and recent editorial actions. Figures are aggregate and do not expose individual reflections.">
+      {error && <p className="cmsError" role="alert">{error}</p>}
+      <div className="cmsActions" style={{ marginBottom: 18 }}>
+        <button className="cmsSecondary" onClick={() => void load()} disabled={loading}>{loading ? "Refreshing…" : "Refresh"}</button>
+      </div>
+      {loading && !data ? <p className="cmsMuted">Loading analytics…</p> : data && (
+        <div className="cmsStack">
+          <section className="cmsMetricGrid">
+            {[
+              ["Learners", data.totals.users, `${data.totals.activeLearners} active`],
+              ["Completions", data.totals.lessonCompletions, `${data.totals.modules} modules · ${data.totals.lessons} lessons`],
+              ["Knowledge checks", data.totals.quizAttempts, `${data.totals.assessmentAttempts} reflections`],
+              ["Practice", data.totals.focusSessions, `${data.totals.habits} active habits`],
+              ["Reflections", data.totals.reflections, "Private to learners"],
+              ["Enrollments", data.totals.enrollments, "All time"],
+            ].map(([label, value, detail]) => (
+              <article className="cmsMetric" key={String(label)}>
+                <p className="cmsEyebrow">{label}</p>
+                <strong>{value}</strong>
+                <small>{detail}</small>
+              </article>
+            ))}
+          </section>
+
+          <section className="cmsCard">
+            <div className="cmsCardHeader"><div><p className="cmsEyebrow">Last 14 days</p><h2>Learning activity</h2></div></div>
+            <div className="cmsBarChart" role="img" aria-label="Activity over the last 14 days">
+              {data.weeklyActivity.map((day) => (
+                <div className="cmsBarColumn" key={day.date} title={`${day.date}: ${day.total} activities`}>
+                  <div className="cmsBarTrack">
+                    <div className="cmsBarFill" style={{ height: `${Math.round((day.total / peak) * 100)}%` }} />
+                  </div>
+                  <small>{day.date.slice(5)}</small>
+                </div>
+              ))}
+            </div>
+            <p className="cmsMuted">
+              {data.weeklyActivity.reduce((total, day) => total + day.lessons, 0)} lessons completed,
+              {" "}{data.weeklyActivity.reduce((total, day) => total + day.quizzes, 0)} knowledge checks,
+              {" "}{data.weeklyActivity.reduce((total, day) => total + day.focusSessions, 0)} focus sessions in this window.
+            </p>
+          </section>
+
+          <section className="cmsCard">
+            <div className="cmsCardHeader">
+              <div>
+                <p className="cmsEyebrow">Bilingual coverage</p>
+                <h2>{data.translationCompleteness.completeModules} of {data.translationCompleteness.modules.length} modules fully translated</h2>
+              </div>
+            </div>
+            <p className="cmsMuted">{data.translationCompleteness.completeLessons} of {data.translationCompleteness.totalLessons} lessons have both Amharic and English content.</p>
+            <div className="cmsTableWrap">
+              <table className="cmsTable">
+                <thead><tr><th>Module</th><th>Lessons</th><th>Amharic</th><th>English</th><th>Status</th></tr></thead>
+                <tbody>
+                  {data.translationCompleteness.modules.map((module) => (
+                    <tr key={module.id}>
+                      <td><strong>{module.title}</strong><small>{module.slug}</small></td>
+                      <td>{module.lessons}</td>
+                      <td>{module.am ? "Yes" : "Missing"}</td>
+                      <td>{module.en ? "Yes" : "Missing"}</td>
+                      <td><span className="cmsStatus" data-status={module.complete ? "PUBLISHED" : "DRAFT"}>{module.complete ? "Complete" : "Incomplete"}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="cmsCard">
+            <div className="cmsCardHeader"><div><p className="cmsEyebrow">Audit trail</p><h2>Recent editorial actions</h2></div></div>
+            {data.recentAudit.length === 0 ? <p className="cmsMuted">No audit entries yet.</p> : (
+              <ul className="cmsAuditList">
+                {data.recentAudit.map((entry) => (
+                  <li key={entry.id}>
+                    <strong>{entry.action.replaceAll("_", " ")}</strong>
+                    <span>{entry.actor} · {entry.resourceType ?? "resource"}</span>
+                    <small>{new Date(entry.createdAt).toLocaleString()}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+    </Page>
+  );
+}

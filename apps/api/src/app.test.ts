@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { registerSchema } from "@tikuret/contracts";
-import { app } from "./app";
+import { app } from "./app.js";
 
 describe("shared registration validation", () => {
   it("accepts valid registration data", () => {

@@ -1,11 +1,98 @@
-# Database
+# Database schema
 
-Prisma is the only application data schema. The schema includes identity and RBAC, consent, goals, onboarding, educational assessments, learning content, quizzes, progress, focus sessions, reflections, and synchronization.
+Prisma is the only application data schema. The generated client is written to
+`apps/api/src/generated/prisma` and migrations live in
+`apps/api/prisma/migrations`.
 
-Sensitive assessment responses must remain private and are never modeled as diagnoses.
+## Identity and access
 
-Run migrations with:
+| Model | Purpose |
+| --- | --- |
+| `User` | Account, email verification, status, soft deletion. |
+| `UserProfile` | Display name, language, timezone, date of birth, learning preferences. |
+| `Session` | Hashed refresh tokens, expiry, revocation. |
+| `AuthToken` | Single-use hashed codes for password reset, email verification, guardian consent. |
+| `Role`, `Permission`, `RolePermission`, `UserRole` | RBAC used by the CMS. |
+| `AuditLog` | Actor, action, resource, timestamp for editorial and consent events. |
+
+## Consent and assessment
+
+| Model | Purpose |
+| --- | --- |
+| `ConsentRecord` | Consent type, document version, granted/withdrawn timestamps, metadata (for example guardian email and verification state). |
+| `AssessmentDefinition` | Versioned reflection definition, status, scoring configuration. |
+| `AssessmentSection` | Ordered section with an optional stable `key` and translated title/description. |
+| `AssessmentSectionTranslation` | Localized section title and description. |
+| `AssessmentQuestion` | Question key, type, order, required flag, scoring weight. |
+| `AssessmentQuestionTranslation` | Localized question text and help text. |
+| `AssessmentOption` | Option key, order, numeric score for frequency/custom scales. |
+| `AssessmentOptionTranslation` | Localized option label. |
+| `AssessmentAttempt` | Learner attempt, status, start/completion timestamps. |
+| `AssessmentResponse` | Per-question option, score, and skip state. |
+| `AssessmentDimensionResult` | Persisted dimension score, band, and summary. |
+| `FunctionalImpact` | Learner-reported daily impact per domain. |
+| `UserStrength` | Strengths surfaced from the learner's reflection. |
+
+Sensitive assessment data is private to the learner and is never rendered in the
+CMS. The schema stores descriptive scores and bands, not diagnoses.
+
+## Learning content
+
+| Model | Purpose |
+| --- | --- |
+| `Course`, `CourseTranslation` | Course structure and localized text. |
+| `LearningModule`, `ModuleTranslation` | Modules, objectives, localized text. |
+| `Lesson`, `LessonTranslation` | Lesson content blocks, key takeaways, localized text. |
+| `LearningPath`, `LearningPathModule` | Curated ordered journeys through existing modules. |
+| `ContentRevision` | Submit-review/approve/publish workflow and revision history. |
+| `MediaAsset` | Registered media metadata. |
+| `Quiz`, `QuizQuestion`, `QuizOption` | Versioned knowledge checks. |
+| `QuizQuestionTranslation`, `QuizOptionTranslation` | Localized prompts, labels, explanations. |
+| `QuizAttempt`, `QuizAnswer` | Attempt state, randomized order, per-answer correctness and points. |
+
+`Quiz.configuration` stores feedback mode, explanation visibility, and
+randomization flags. `QuizAttempt.questionOrder` preserves the order shown to
+the learner so resumes are consistent.
+
+## Progress and practice
+
+| Model | Purpose |
+| --- | --- |
+| `UserEnrollment` | Course enrollment. |
+| `LessonProgress`, `ModuleProgress` | Completion and position. |
+| `Bookmark` | Saved lessons. |
+| `FocusSession`, `FocusDistraction` | Focus timer, pauses, elapsed seconds, distractions. |
+| `DailyReflection` | Mood and private daily reflection fields. |
+| `Habit`, `HabitEntry` | Habit definitions, weekday frequency, check-ins. |
+| `UserActivity` | Activity events used for progress and analytics. |
+| `Recommendation` | Generated module suggestions and reasons. |
+| `SyncOperation` | Idempotent offline operations with status and payload. |
+
+## Notifications
+
+| Model | Purpose |
+| --- | --- |
+| `NotificationPreference` | Per-category enabled flag, preferred time, quiet hours. |
+| `DeviceToken` | Expo push token per platform, active flag. |
+| `Notification` | In-app message, read state. |
+
+## Migrations
+
+Current migrations:
+
+- `20261215130000_assessment_notifications_learning_paths`
+- `20261215140000_quiz_attempt_question_order`
+- `20261215150000_assessment_section_translations`
+
+Commands:
 
 ```bash
+pnpm --filter @tikuret/api prisma:generate
 pnpm --filter @tikuret/api prisma:migrate
+pnpm --filter @tikuret/api prisma:deploy
+pnpm --filter @tikuret/api prisma:seed
 ```
+
+The seed is idempotent for curriculum content, the published reflection
+assessment, sample quizzes, and the admin account. It does not overwrite learner
+data.

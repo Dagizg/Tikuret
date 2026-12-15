@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   BookOpen,
+  BarChart3,
   ClipboardCheck,
   FileClock,
   Files,
@@ -27,7 +28,10 @@ const navigationGroups: Array<{
 }> = [
   {
     label: "Workspace",
-    items: [{ label: "Dashboard", href: "/", icon: LayoutDashboard }],
+    items: [
+      { label: "Dashboard", href: "/", icon: LayoutDashboard },
+      { label: "Analytics", href: "/analytics", icon: BarChart3 },
+    ],
   },
   {
     label: "Learning",
@@ -37,6 +41,7 @@ const navigationGroups: Array<{
       { label: "Lessons", href: "/lessons", icon: Activity },
       { label: "Quizzes", href: "/quizzes", icon: ClipboardCheck },
       { label: "Assessments", href: "/assessments", icon: ClipboardCheck },
+      { label: "Learning paths", href: "/learning-paths", icon: BookOpen },
       { label: "Translations", href: "/translations", icon: Languages },
     ],
   },

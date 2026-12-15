@@ -9,7 +9,7 @@ import { colors } from "@tikuret/design-tokens";
 import { ApiError, apiRequest, saveSession } from "../services/api";
 
 type FormFields = { email: string; password: string; displayName: string };
-type SessionResponse = { accessToken: string; refreshToken: string };
+type SessionResponse = { accessToken: string; refreshToken: string; emailVerificationSent?: boolean };
 
 export default function AccountScreen() {
   const { t, i18n } = useTranslation();
@@ -44,7 +44,7 @@ export default function AccountScreen() {
         body: JSON.stringify(input.data),
       });
       await saveSession(session.accessToken, session.refreshToken);
-      router.replace("/(tabs)");
+      router.replace(session.emailVerificationSent ? "/verify-email" : "/(tabs)");
     } catch (requestError) {
       setError(requestError instanceof ApiError ? requestError.message : t("errorGeneric"));
     } finally {
@@ -69,6 +69,14 @@ export default function AccountScreen() {
           </Pressable>
           <Pressable style={styles.switch} onPress={() => { setError(null); setRegistering(!registering); }}>
             <Text style={styles.switchText}>{registering ? t("switchToLogin") : t("switchToRegister")}</Text>
+          </Pressable>
+          {!registering && (
+            <Pressable style={styles.secondaryLink} onPress={() => router.push("/forgot-password")}>
+              <Text style={styles.secondaryLinkText}>Forgot your password?</Text>
+            </Pressable>
+          )}
+          <Pressable style={styles.secondaryLink} onPress={() => router.push("/privacy")}>
+            <Text style={styles.secondaryLinkText}>{t("privacy")}</Text>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -130,4 +138,6 @@ const styles = StyleSheet.create({
   buttonText: { color: colors.parchmentCard, fontWeight: "800", fontSize: 16 },
   switch: { alignItems: "center", padding: 18 },
   switchText: { color: colors.forest, fontWeight: "700" },
+  secondaryLink: { alignItems: "center", paddingVertical: 6 },
+  secondaryLinkText: { color: colors.inkMuted, fontWeight: "700", fontSize: 13 },
 });

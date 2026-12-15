@@ -182,10 +182,18 @@ export default function HomeScreen() {
               )}
             </View>
             <SabaeanDivider />
+            <View style={styles.reflectionCard}>
+              <Text style={styles.reflectionEyebrow}>OPTIONAL SELF-REFLECTION</Text>
+              <Text style={styles.reflectionTitle}>Notice your attention patterns</Text>
+              <Text style={styles.heroText}>{t("assessmentNotice")}</Text>
+              <Pressable style={styles.secondaryButton} onPress={() => router.push("/assessment")}>
+                <Text style={styles.secondaryButtonText}>Open self-reflection</Text>
+              </Pressable>
+            </View>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>For you</Text>
-              <Pressable onPress={() => router.push("/reflection")}>
-                <Text style={styles.link}>Daily reflection</Text>
+              <Pressable onPress={() => router.push("/habits")}>
+                <Text style={styles.link}>{t("habits")}</Text>
               </Pressable>
             </View>
             {data.recommendations.length > 0 ? (
@@ -260,6 +268,31 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   card: { backgroundColor: colors.forest, borderRadius: 24, padding: 22 },
+  reflectionCard: {
+    backgroundColor: colors.parchmentCard,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.parchmentBorder,
+    padding: 18,
+    marginTop: 20,
+  },
+  reflectionEyebrow: {
+    color: colors.terracotta,
+    fontWeight: "800",
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  reflectionTitle: { color: colors.ink, fontSize: 20, fontWeight: "800", marginTop: 8 },
+  secondaryButton: {
+    borderWidth: 1,
+    borderColor: colors.forest,
+    borderRadius: 13,
+    padding: 12,
+    marginTop: 14,
+    alignItems: "center",
+  },
+  secondaryButtonText: { color: colors.forest, fontWeight: "800" },
   eyebrow: {
     color: colors.antiqueGold,
     fontWeight: "800",

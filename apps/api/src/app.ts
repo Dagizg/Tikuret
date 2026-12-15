@@ -7,11 +7,32 @@ import { SignJWT, jwtVerify } from "jose";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { registerSchema, loginSchema } from "@tikuret/contracts";
-import { prisma } from "./db";
-
-type Variables = {
-  userId?: string;
-};
+import { prisma } from "./db.js";
+import {
+  accessTokenSecret,
+  authenticate,
+  hasPermission,
+  requirePermission,
+  requireUser,
+} from "./middleware/auth.js";
+import type { Variables } from "./types.js";
+import { translationFor } from "./shared/translations.js";
+import { assessmentRoutes } from "./modules/assessments/routes.js";
+import { buildRecommendations } from "./modules/assessments/scoring.js";
+import { notificationRoutes } from "./modules/notifications/routes.js";
+import { learningPathRoutes } from "./modules/learning-paths/routes.js";
+import { analyticsRoutes } from "./modules/analytics/routes.js";
+import { authRecoveryRoutes } from "./modules/auth/recovery-routes.js";
+import { issueAuthToken, sendTransactionalEmail } from "./modules/auth/tokens.js";
+import {
+  gradeQuiz,
+  gradeQuizAnswer,
+  type QuizAnswerInput,
+  type QuizQuestionRecord,
+} from "./modules/quizzes/scoring.js";
+import { parseQuizConfiguration, shuffle } from "./modules/quizzes/configuration.js";
+import { rateLimit } from "./middleware/rate-limit.js";
+import { openapiDocument } from "./openapi.js";
 
 const app = new Hono<{ Variables: Variables }>();
 
@@ -45,19 +66,8 @@ app.get("/health", async (c) => {
   }
 });
 
-app.get("/api/v1/openapi.json", (c) => c.json({
-  openapi: "3.1.0",
-  info: { title: "Tikuret API", version: "1.0.0" },
-  paths: {
-    "/api/v1/auth/register": { post: { summary: "Register a user", operationId: "register" } },
-    "/api/v1/auth/login": { post: { summary: "Log in", operationId: "login" } },
-    "/api/v1/goals": { get: { summary: "List active goals", operationId: "listGoals" } },
-  },
-}));
+app.get("/api/v1/openapi.json", (c) => c.json(openapiDocument));
 
-const secret = () => new TextEncoder().encode(
-  process.env.JWT_SECRET ?? "development-only-secret-change-before-production",
-);
 const refreshSecret = () => new TextEncoder().encode(
   process.env.JWT_REFRESH_SECRET ?? "development-only-refresh-secret-change-before-production",
 );
@@ -67,7 +77,7 @@ async function signAccessToken(userId: string) {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("15m")
-    .sign(secret());
+    .sign(accessTokenSecret());
 }
 
 function hashToken(token: string) {
@@ -112,9 +122,20 @@ app.post("/api/v1/auth/register", zValidator("json", registerSchema), async (c) 
     },
     include: { profile: true },
   });
+  const verificationToken = await issueAuthToken(user.id, "VERIFY_EMAIL", 24 * 60);
+  sendTransactionalEmail({
+    to: user.email,
+    subject: "Welcome to Tikuret · እንኳን ወደ ትኩረት በደህና መጡ",
+    text: `Verify your email with this code. It expires in 24 hours.\n\n${verificationToken}`,
+  });
+  await prisma.auditLog.create({
+    data: { actorId: user.id, action: "USER_REGISTERED", resourceType: "user", resourceId: user.id },
+  });
   const tokens = await createSession(user.id);
   return c.json({
     user: { id: user.id, email: user.email, profile: user.profile },
+    emailVerificationSent: true,
+    ...(process.env.NODE_ENV !== "production" ? { verificationDevToken: verificationToken } : {}),
     ...tokens,
   }, 201);
 });
@@ -133,41 +154,6 @@ app.post("/api/v1/auth/login", zValidator("json", loginSchema), async (c) => {
     ...await createSession(user.id),
   });
 });
-
-async function authenticate(c: Context<{ Variables: Variables }>) {
-  const authorization = c.req.header("authorization");
-  if (!authorization?.startsWith("Bearer ")) return null;
-  let userId: string;
-  try {
-    const { payload } = await jwtVerify(authorization.slice(7), secret());
-    if (typeof payload.sub !== "string") return null;
-    userId = payload.sub;
-  } catch {
-    return null;
-  }
-  const user = await prisma.user.findFirst({
-    where: { id: userId, status: "ACTIVE", deletedAt: null },
-    select: { id: true },
-  });
-  return user?.id ?? null;
-}
-
-function translationFor<T extends { locale: string }>(translations: T[], locale: string) {
-  const translation = translations.find((item) => item.locale === locale)
-    ?? translations.find((item) => item.locale === "am")
-    ?? translations[0]
-    ?? null;
-  return {
-    translation,
-    contentLocale: translation?.locale ?? null,
-    translationFallback: translation !== null && translation.locale !== locale,
-  };
-}
-
-async function requireUser(c: Context<{ Variables: Variables }>) {
-  const userId = await authenticate(c);
-  return userId;
-}
 
 const localeQuery = z.object({ locale: z.enum(["am", "en"]).default("am") });
 const goalsInput = z.object({
@@ -207,9 +193,177 @@ const habitInput = z.object({
 const quizAnswerInput = z.object({
   answers: z.array(z.object({
     questionId: z.string().uuid(),
-    selfAssessment: z.enum(["understood", "review"]),
+    selectedOptionIds: z.array(z.string().uuid()).max(20).optional(),
+    selfAssessment: z.enum(["understood", "review"]).optional(),
   })).min(1),
 });
+
+type QuizQuestionWithContent = {
+  id: string;
+  questionType: string;
+  order: number;
+  points: number;
+  configuration: unknown;
+  translations: Array<{ locale: string; questionText: string; explanation: string | null }>;
+  options: Array<{
+    id: string;
+    optionKey: string;
+    isCorrect: boolean;
+    order: number;
+    translations: Array<{ locale: string; label: string }>;
+  }>;
+};
+
+type QuizWithContent = {
+  id: string;
+  title: string;
+  version: number;
+  passingScore: number;
+  maxAttempts: number | null;
+  configuration: unknown;
+  questions: QuizQuestionWithContent[];
+};
+
+function orderedQuizQuestions(quiz: QuizWithContent, questionOrder: unknown) {
+  if (!Array.isArray(questionOrder)) return [...quiz.questions].sort((left, right) => left.order - right.order);
+  const byId = new Map(quiz.questions.map((question) => [question.id, question]));
+  const ordered = questionOrder.flatMap((id) => {
+    if (typeof id !== "string") return [];
+    const question = byId.get(id);
+    return question ? [question] : [];
+  });
+  for (const question of quiz.questions) {
+    if (!ordered.includes(question)) ordered.push(question);
+  }
+  return ordered;
+}
+
+function quizPayload(
+  quiz: QuizWithContent,
+  locale: "am" | "en",
+  questionOrder: unknown,
+  includeCorrectAnswers: boolean,
+) {
+  const configuration = parseQuizConfiguration(quiz.configuration);
+  return {
+    id: quiz.id,
+    title: quiz.title,
+    version: quiz.version,
+    passingScore: quiz.passingScore,
+    maxAttempts: quiz.maxAttempts,
+    configuration,
+    questions: orderedQuizQuestions(quiz, questionOrder).map((question) => ({
+      id: question.id,
+      order: question.order,
+      questionType: question.questionType,
+      points: question.points,
+      difficulty: typeof question.configuration === "object"
+        && question.configuration !== null
+        && !Array.isArray(question.configuration)
+        && typeof (question.configuration as Record<string, unknown>).difficulty === "string"
+        ? (question.configuration as Record<string, string>).difficulty
+        : null,
+      ...translationFor(question.translations, locale),
+      options: question.options
+        .slice()
+        .sort((left, right) => left.order - right.order)
+        .map((option) => ({
+          id: option.id,
+          order: option.order,
+          ...translationFor(option.translations, locale),
+          ...(includeCorrectAnswers ? { isCorrect: option.isCorrect } : {}),
+        })),
+    })),
+  };
+}
+
+function quizQuestionRecords(questions: QuizQuestionWithContent[]): QuizQuestionRecord[] {
+  return questions.map((question) => ({
+    id: question.id,
+    questionType: question.questionType,
+    points: question.points,
+    options: question.options.map((option) => ({
+      id: option.id,
+      optionKey: option.optionKey,
+      isCorrect: option.isCorrect,
+    })),
+  }));
+}
+
+function storedQuizAnswer(question: QuizQuestionWithContent, selectedOptions: unknown): QuizAnswerInput {
+  const values = Array.isArray(selectedOptions)
+    ? selectedOptions.filter((value): value is string => typeof value === "string")
+    : [];
+  if (question.questionType === "SELF_CHECK") {
+    return {
+      questionId: question.id,
+      selfAssessment: values[0] === "understood" ? "understood" : "review",
+    };
+  }
+  return { questionId: question.id, selectedOptionIds: values };
+}
+
+function quizResultPayload(
+  attempt: {
+    id: string;
+    quizId: string;
+    quizVersion: number;
+    score: number | null;
+    completedAt: Date | null;
+    questionOrder: unknown;
+    quiz: QuizWithContent;
+    answers: Array<{
+      questionId: string;
+      selectedOptions: unknown;
+      isCorrect: boolean;
+      pointsAwarded: number;
+    }>;
+  },
+  locale: "am" | "en",
+) {
+  const configuration = parseQuizConfiguration(attempt.quiz.configuration);
+  const questions = orderedQuizQuestions(attempt.quiz, attempt.questionOrder);
+  const answers = new Map(attempt.answers.map((answer) => [answer.questionId, answer]));
+  const score = attempt.score ?? 0;
+  return {
+    id: attempt.id,
+    quizId: attempt.quizId,
+    quizVersion: attempt.quizVersion,
+    score,
+    passingScore: attempt.quiz.passingScore,
+    passed: score >= attempt.quiz.passingScore,
+    completedAt: attempt.completedAt,
+    feedback: configuration,
+    questions: questions.map((question) => {
+      const answer = answers.get(question.id);
+      const selectedOptions = Array.isArray(answer?.selectedOptions)
+        ? answer.selectedOptions.filter((value): value is string => typeof value === "string")
+        : [];
+      return {
+        id: question.id,
+        order: question.order,
+        questionType: question.questionType,
+        points: question.points,
+        ...translationFor(question.translations, locale),
+        options: question.options
+          .slice()
+          .sort((left, right) => left.order - right.order)
+          .map((option) => ({
+            id: option.id,
+            order: option.order,
+            isCorrect: configuration.showExplanations ? option.isCorrect : undefined,
+            ...translationFor(option.translations, locale),
+          })),
+        selectedOptionIds: selectedOptions,
+        isCorrect: answer?.isCorrect ?? false,
+        pointsAwarded: answer?.pointsAwarded ?? 0,
+        explanation: configuration.showExplanations
+          ? translationFor(question.translations, locale).translation?.explanation ?? null
+          : null,
+      };
+    }),
+  };
+}
 
 app.get("/api/v1/goals", async (c) => {
   const goals = await prisma.goal.findMany({
@@ -234,19 +388,27 @@ app.get("/api/v1/users/me", async (c) => {
     displayName: z.string().trim().min(1).max(80).optional(),
     preferredLanguage: z.enum(["am", "en"]).optional(),
     timezone: z.string().trim().min(1).max(100).optional(),
+    dateOfBirth: z.string().date().nullable().optional(),
+    learningPreferences: z.record(z.string(), z.json()).optional(),
   })), async (c) => {
     const userId = await requireUser(c);
     if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
     const input = c.req.valid("json");
+    const { dateOfBirth, ...profileInput } = input;
     return c.json(await prisma.userProfile.upsert({
       where: { userId },
       create: {
         userId,
-        displayName: input.displayName ?? "Tikuret learner",
-        preferredLanguage: input.preferredLanguage ?? "am",
-        timezone: input.timezone ?? "Africa/Addis_Ababa",
+        displayName: profileInput.displayName ?? "Tikuret learner",
+        preferredLanguage: profileInput.preferredLanguage ?? "am",
+        timezone: profileInput.timezone ?? "Africa/Addis_Ababa",
+        dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
+        learningPreferences: profileInput.learningPreferences,
       },
-      update: input,
+      update: {
+        ...profileInput,
+        ...(dateOfBirth !== undefined ? { dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null } : {}),
+      },
     }));
   });
 
@@ -306,14 +468,58 @@ app.get("/api/v1/users/me", async (c) => {
   });
 
   app.post("/api/v1/consents", zValidator("json", z.object({
-    consentType: z.enum(["privacy", "terms", "sensitive_assessment"]),
+    consentType: z.enum(["privacy", "terms", "sensitive_assessment", "guardian_assessment"]),
     documentVersion: z.string().trim().min(1).max(40),
     granted: z.boolean(),
+    metadata: z.record(z.string(), z.json()).optional(),
   })), async (c) => {
     const userId = await requireUser(c);
     if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
     const input = c.req.valid("json");
     const now = new Date();
+    if (input.consentType === "guardian_assessment" && input.granted) {
+      const guardianEmail = input.metadata?.guardianEmail;
+      if (typeof guardianEmail !== "string" || !z.email().safeParse(guardianEmail).success) {
+        return c.json({
+          error: "GUARDIAN_EMAIL_REQUIRED",
+          message: "A guardian email address is required for guardian consent.",
+        }, 400);
+      }
+      const token = await issueAuthToken(userId, "GUARDIAN_CONSENT", 7 * 24 * 60);
+      sendTransactionalEmail({
+        to: guardianEmail,
+        subject: "Guardian consent for Tikuret self-reflection · የአሳዳጊ ፈቃድ",
+        text: [
+          "A learner has asked to use Tikuret's optional attention self-reflection.",
+          "The reflection is educational and is not a diagnosis.",
+          "If you are the learner's parent or guardian and you consent, use this code:",
+          token,
+          "The code expires in 7 days. If you do not consent, no action is needed.",
+        ].join("\n\n"),
+      });
+      const consent = await prisma.consentRecord.create({
+        data: {
+          userId,
+          consentType: input.consentType,
+          documentVersion: input.documentVersion,
+          granted: false,
+          metadata: { ...input.metadata, verificationPending: true },
+        },
+      });
+      await prisma.auditLog.create({
+        data: {
+          actorId: userId,
+          action: "GUARDIAN_CONSENT_REQUESTED",
+          resourceType: "consent",
+          resourceId: consent.id,
+        },
+      });
+      return c.json({
+        consent,
+        status: "guardian_verification_sent",
+        ...(process.env.NODE_ENV !== "production" ? { guardianDevToken: token } : {}),
+      }, 202);
+    }
     return c.json(await prisma.consentRecord.create({
       data: {
         userId,
@@ -565,27 +771,18 @@ app.get("/api/v1/lessons/:id/quiz", async (c) => {
       },
     },
     orderBy: { version: "desc" },
-    include: { questions: { orderBy: { order: "asc" }, include: { translations: true, options: { include: { translations: true }, orderBy: { order: "asc" } } } } },
+    include: {
+      questions: {
+        orderBy: { order: "asc" },
+        include: {
+          translations: true,
+          options: { include: { translations: true }, orderBy: { order: "asc" } },
+        },
+      },
+    },
   });
   if (!quiz) return c.json({ error: "NOT_FOUND", message: "No published knowledge check for this lesson." }, 404);
-  return c.json({
-    id: quiz.id,
-    title: quiz.title,
-    version: quiz.version,
-    passingScore: quiz.passingScore,
-    questions: quiz.questions.map((question) => ({
-      id: question.id,
-      order: question.order,
-      questionType: question.questionType,
-      points: question.points,
-      ...translationFor(question.translations, locale),
-      options: question.options.map((option) => ({
-        id: option.id,
-        order: option.order,
-        ...translationFor(option.translations, locale),
-      })),
-    })),
-  });
+  return c.json(quizPayload(quiz, locale, null, false));
 });
 
 app.post("/api/v1/quizzes/:id/attempts", async (c) => {
@@ -598,6 +795,7 @@ app.post("/api/v1/quizzes/:id/attempts", async (c) => {
       lesson: { status: "PUBLISHED", module: { status: "PUBLISHED", course: { status: "PUBLISHED" } } },
     },
     orderBy: { version: "desc" },
+    include: { questions: { select: { id: true, order: true } } },
   });
   if (!quiz) return c.json({ error: "NOT_FOUND", message: "Published quiz not found." }, 404);
   if (quiz.maxAttempts !== null) {
@@ -606,9 +804,49 @@ app.post("/api/v1/quizzes/:id/attempts", async (c) => {
       return c.json({ error: "ATTEMPTS_EXHAUSTED", message: "No attempts remain for this knowledge check." }, 409);
     }
   }
-  return c.json(await prisma.quizAttempt.create({
-    data: { userId, quizId: quiz.id, quizVersion: quiz.version, status: "IN_PROGRESS" },
-  }), 201);
+  const configuration = parseQuizConfiguration(quiz.configuration);
+  const questionIds = quiz.questions
+    .slice()
+    .sort((left, right) => left.order - right.order)
+    .map((question) => question.id);
+  const questionOrder = configuration.randomizeQuestions ? shuffle(questionIds) : questionIds;
+  const attempt = await prisma.quizAttempt.create({
+    data: {
+      userId,
+      quizId: quiz.id,
+      quizVersion: quiz.version,
+      status: "IN_PROGRESS",
+      questionOrder,
+    },
+  });
+  return c.json({ ...attempt, configuration }, 201);
+});
+
+app.get("/api/v1/quiz-attempts/:id", async (c) => {
+  const userId = await requireUser(c);
+  if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+  const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
+  const attempt = await prisma.quizAttempt.findFirst({
+    where: { id: c.req.param("id"), userId },
+    include: {
+      quiz: {
+        include: {
+          questions: {
+            orderBy: { order: "asc" },
+            include: { translations: true, options: { include: { translations: true }, orderBy: { order: "asc" } } },
+          },
+        },
+      },
+      answers: { select: { questionId: true } },
+    },
+  });
+  if (!attempt) return c.json({ error: "NOT_FOUND", message: "Quiz attempt not found." }, 404);
+  return c.json({
+    ...quizPayload(attempt.quiz, locale, attempt.questionOrder, false),
+    attemptId: attempt.id,
+    status: attempt.status,
+    answeredQuestionIds: attempt.answers.map((answer) => answer.questionId),
+  });
 });
 
 app.post("/api/v1/quiz-attempts/:id/answers", zValidator("json", quizAnswerInput), async (c) => {
@@ -616,63 +854,155 @@ app.post("/api/v1/quiz-attempts/:id/answers", zValidator("json", quizAnswerInput
   if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
   const attempt = await prisma.quizAttempt.findFirst({
     where: { id: c.req.param("id"), userId, status: "IN_PROGRESS" },
-    include: { quiz: { include: { questions: { select: { id: true } } } } },
+    include: {
+      quiz: {
+        include: {
+          questions: {
+            include: { translations: true, options: { include: { translations: true } } },
+          },
+        },
+      },
+    },
   });
   if (!attempt) return c.json({ error: "NOT_FOUND", message: "Active quiz attempt not found." }, 404);
   const { answers } = c.req.valid("json");
   if (new Set(answers.map((answer) => answer.questionId)).size !== answers.length) {
     return c.json({ error: "DUPLICATE_ANSWERS", message: "Each question may be answered once per submission." }, 400);
   }
-  const allowedQuestions = new Set(attempt.quiz.questions.map((question) => question.id));
-  if (answers.some((answer) => !allowedQuestions.has(answer.questionId))) {
-    return c.json({ error: "INVALID_QUESTION", message: "An answer does not belong to this quiz." }, 400);
+  const questionById = new Map(attempt.quiz.questions.map((question) => [question.id, question]));
+  const gradedAnswers: Array<{
+    questionId: string;
+    selectedOptions: string[];
+    isCorrect: boolean;
+    pointsAwarded: number;
+  }> = [];
+  for (const answer of answers) {
+    const question = questionById.get(answer.questionId);
+    if (!question) {
+      return c.json({ error: "INVALID_QUESTION", message: "An answer does not belong to this quiz." }, 400);
+    }
+    if (question.questionType === "SELF_CHECK" && !answer.selfAssessment) {
+      return c.json({ error: "INVALID_ANSWER", message: "Choose whether you understood this self-check question." }, 400);
+    }
+    if (question.questionType !== "SELF_CHECK" && !answer.selectedOptionIds?.length) {
+      return c.json({ error: "INVALID_ANSWER", message: "Select an answer option before saving." }, 400);
+    }
+    const graded = gradeQuizAnswer(quizQuestionRecords([question])[0], answer);
+    if (!graded.valid) {
+      return c.json({ error: "INVALID_ANSWER", message: graded.reason }, 400);
+    }
+    const selectedOptions = question.questionType === "SELF_CHECK"
+      ? [answer.selfAssessment ?? "review"]
+      : graded.graded.selectedOptionIds;
+    gradedAnswers.push({
+      questionId: question.id,
+      selectedOptions,
+      isCorrect: graded.graded.isCorrect,
+      pointsAwarded: graded.graded.pointsAwarded,
+    });
   }
-  const savedAnswers = await prisma.$transaction(answers.map((answer) => prisma.quizAnswer.upsert({
+
+  await prisma.$transaction(gradedAnswers.map((answer) => prisma.quizAnswer.upsert({
     where: { attemptId_questionId: { attemptId: attempt.id, questionId: answer.questionId } },
     create: {
       attemptId: attempt.id,
       questionId: answer.questionId,
-      selectedOptions: [answer.selfAssessment],
-      isCorrect: answer.selfAssessment === "understood",
-      pointsAwarded: answer.selfAssessment === "understood" ? 1 : 0,
+      selectedOptions: answer.selectedOptions,
+      isCorrect: answer.isCorrect,
+      pointsAwarded: answer.pointsAwarded,
     },
     update: {
-      selectedOptions: [answer.selfAssessment],
-      isCorrect: answer.selfAssessment === "understood",
-      pointsAwarded: answer.selfAssessment === "understood" ? 1 : 0,
+      selectedOptions: answer.selectedOptions,
+      isCorrect: answer.isCorrect,
+      pointsAwarded: answer.pointsAwarded,
     },
   })));
-  return c.json(savedAnswers.map(({ id, questionId, isCorrect }) => ({ id, questionId, selfAssessment: isCorrect ? "understood" : "review" })));
+
+  const configuration = parseQuizConfiguration(attempt.quiz.configuration);
+  return c.json({
+    attemptId: attempt.id,
+    saved: gradedAnswers.length,
+    feedback: configuration.feedback === "immediate"
+      ? gradedAnswers.map((answer) => {
+        const question = questionById.get(answer.questionId);
+        return {
+          questionId: answer.questionId,
+          isCorrect: answer.isCorrect,
+          pointsAwarded: answer.pointsAwarded,
+          explanation: configuration.showExplanations && question
+            ? translationFor(question.translations, "am").translation?.explanation ?? null
+            : null,
+        };
+      })
+      : null,
+  });
 });
 
 app.post("/api/v1/quiz-attempts/:id/submit", async (c) => {
   const userId = await requireUser(c);
   if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+  const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
   const attempt = await prisma.quizAttempt.findFirst({
     where: { id: c.req.param("id"), userId, status: "IN_PROGRESS" },
-    include: { quiz: { include: { questions: true } }, answers: true },
+    include: {
+      quiz: {
+        include: {
+          questions: {
+            orderBy: { order: "asc" },
+            include: { translations: true, options: { include: { translations: true }, orderBy: { order: "asc" } } },
+          },
+        },
+      },
+      answers: true,
+    },
   });
   if (!attempt) return c.json({ error: "NOT_FOUND", message: "Active quiz attempt not found." }, 404);
   if (attempt.answers.length !== attempt.quiz.questions.length) {
-    return c.json({ error: "ANSWERS_INCOMPLETE", message: "Answer every self-check question before submitting." }, 400);
+    return c.json({ error: "ANSWERS_INCOMPLETE", message: "Answer every knowledge-check question before submitting." }, 400);
   }
-  const possiblePoints = attempt.quiz.questions.reduce((total, question) => total + question.points, 0);
-  const awardedPoints = attempt.answers.reduce((total, answer) => total + answer.pointsAwarded, 0);
-  const score = possiblePoints === 0 ? 0 : Math.round((awardedPoints / possiblePoints) * 100);
+  const answersByQuestion = new Map(attempt.answers.map((answer) => [answer.questionId, answer]));
+  const answerInputs = attempt.quiz.questions.map((question) => {
+    const stored = answersByQuestion.get(question.id);
+    return storedQuizAnswer(question, stored?.selectedOptions);
+  });
+  const graded = gradeQuiz(
+    quizQuestionRecords(attempt.quiz.questions),
+    answerInputs,
+    attempt.quiz.passingScore,
+  );
+  if (!graded.ok) {
+    return c.json({ error: "INVALID_ANSWER", message: graded.reason }, 400);
+  }
   const now = new Date();
-  const [updated] = await prisma.$transaction([
+  await prisma.$transaction([
     prisma.quizAttempt.update({
       where: { id: attempt.id },
-      data: { status: "COMPLETED", score, completedAt: now },
+      data: { status: "COMPLETED", score: graded.grade.score, completedAt: now },
     }),
-    prisma.userActivity.create({ data: { userId, activityType: "QUIZ_COMPLETED", entityId: attempt.quizId } }),
+    prisma.userActivity.create({
+      data: {
+        userId,
+        activityType: "QUIZ_COMPLETED",
+        entityId: attempt.quizId,
+        metadata: {
+          score: graded.grade.score,
+          passed: graded.grade.passed,
+          quizVersion: attempt.quizVersion,
+        },
+      },
+    }),
   ]);
-  return c.json({ id: updated.id, score, passingScore: attempt.quiz.passingScore, selfAssessed: true });
+  return c.json(quizResultPayload({
+    ...attempt,
+    score: graded.grade.score,
+    completedAt: now,
+  }, locale));
 });
 
 app.get("/api/v1/quiz-attempts/:id/results", async (c) => {
   const userId = await requireUser(c);
   if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+  const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
   const attempt = await prisma.quizAttempt.findFirst({
     where: { id: c.req.param("id"), userId, status: "COMPLETED" },
     include: {
@@ -680,7 +1010,7 @@ app.get("/api/v1/quiz-attempts/:id/results", async (c) => {
         include: {
           questions: {
             orderBy: { order: "asc" },
-            include: { translations: true },
+            include: { translations: true, options: { include: { translations: true }, orderBy: { order: "asc" } } },
           },
         },
       },
@@ -688,20 +1018,7 @@ app.get("/api/v1/quiz-attempts/:id/results", async (c) => {
     },
   });
   if (!attempt) return c.json({ error: "NOT_FOUND", message: "Quiz result not found." }, 404);
-  return c.json({
-    id: attempt.id,
-    score: attempt.score,
-    quizVersion: attempt.quizVersion,
-    selfAssessed: true,
-    answers: attempt.quiz.questions.map((question) => {
-      const answer = attempt.answers.find((item) => item.questionId === question.id);
-      return {
-        questionId: question.id,
-        selfAssessment: answer?.isCorrect ? "understood" : "review",
-        ...translationFor(question.translations, "am"),
-      };
-    }),
-  });
+  return c.json(quizResultPayload(attempt, locale));
 });
 
 app.post("/api/v1/progress/lessons/:id/complete", async (c) => {
@@ -1114,36 +1431,59 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
   }), 201);
 });
 
+app.patch("/api/v1/habits/:id", zValidator("json", z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  description: z.string().trim().max(500).nullable().optional(),
+  frequency: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
+  status: z.enum(["ACTIVE", "PAUSED", "ARCHIVED"]).optional(),
+})), async (c) => {
+  const userId = await requireUser(c);
+  if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+  const habit = await prisma.habit.findFirst({ where: { id: c.req.param("id"), userId } });
+  if (!habit) return c.json({ error: "NOT_FOUND", message: "Habit not found." }, 404);
+  return c.json(await prisma.habit.update({
+    where: { id: habit.id },
+    data: c.req.valid("json"),
+  }));
+});
+
+app.delete("/api/v1/habits/:id", async (c) => {
+  const userId = await requireUser(c);
+  if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+  const habit = await prisma.habit.findFirst({ where: { id: c.req.param("id"), userId }, select: { id: true } });
+  if (!habit) return c.json({ error: "NOT_FOUND", message: "Habit not found." }, 404);
+  await prisma.habit.delete({ where: { id: habit.id } });
+  return c.body(null, 204);
+});
+
+app.delete("/api/v1/habits/:id/entries/:entryId", async (c) => {
+  const userId = await requireUser(c);
+  if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+  const entry = await prisma.habitEntry.findFirst({
+    where: { id: c.req.param("entryId"), habitId: c.req.param("id"), userId },
+    select: { id: true },
+  });
+  if (!entry) return c.json({ error: "NOT_FOUND", message: "Habit check-in not found." }, 404);
+  await prisma.habitEntry.delete({ where: { id: entry.id } });
+  return c.body(null, 204);
+});
+
   const syncInput = z.object({
     operations: z.array(z.object({
       operationId: z.string().uuid(),
-      entityType: z.literal("lesson_progress"),
+      entityType: z.enum(["lesson_progress", "reflection", "focus_session", "habit_entry", "quiz_attempt"]),
       entityId: z.string().uuid(),
-      operationType: z.literal("complete"),
+      operationType: z.string().trim().min(1).max(40),
       payload: z.record(z.string(), z.json()).default({}),
       createdAt: z.string().datetime(),
     })).max(50),
   });
 
-  async function hasPermission(userId: string, permissionKey: string) {
-    const assignment = await prisma.userRole.findFirst({
-      where: {
-        userId,
-        role: { permissions: { some: { permission: { key: permissionKey } } } },
-      },
-      select: { userId: true },
-    });
-    return assignment !== null;
-  }
-
-  async function requirePermission(c: Context<{ Variables: Variables }>, permission: string) {
-    const userId = await requireUser(c);
-    if (!userId) return { userId: null, denied: c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401) };
-    if (!(await hasPermission(userId, permission))) {
-      return { userId: null, denied: c.json({ error: "FORBIDDEN", message: "You do not have permission to perform this action." }, 403) };
-    }
-    return { userId };
-  }
+  const syncQuizAnswerInput = z.object({
+    questionId: z.string().uuid(),
+    selectedOptionIds: z.array(z.string().uuid()).max(20).optional(),
+    selfAssessment: z.enum(["understood", "review"]).optional(),
+  });
 
   async function validatedJson<T extends z.ZodType>(
     c: Context<{ Variables: Variables }>,
@@ -1571,11 +1911,18 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
     })).min(1).max(2),
     options: z.array(quizOptionInput).max(20).default([]),
   });
+  const quizConfigurationInput = z.object({
+    feedback: z.enum(["immediate", "after_submission"]).optional(),
+    showExplanations: z.boolean().optional(),
+    randomizeQuestions: z.boolean().optional(),
+    randomizeOptions: z.boolean().optional(),
+  });
   const quizInput = z.object({
     lessonId: z.string().uuid(),
     title: z.string().trim().min(1).max(200),
     passingScore: z.number().int().min(0).max(100),
     maxAttempts: z.number().int().min(1).max(100).nullable(),
+    configuration: quizConfigurationInput.optional(),
     questions: z.array(quizQuestionInput).min(1).max(100),
   }).superRefine(({ questions }, context) => {
     if (new Set(questions.map((question) => question.order)).size !== questions.length) {
@@ -1675,6 +2022,7 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
         version: (latest?.version ?? 0) + 1,
         passingScore: body.input.passingScore,
         maxAttempts: body.input.maxAttempts,
+        configuration: body.input.configuration ?? {},
         status: "DRAFT",
         questions: { create: createQuizQuestions(body.input.questions) },
       },
@@ -1705,6 +2053,7 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
           title: body.input.title,
           passingScore: body.input.passingScore,
           maxAttempts: body.input.maxAttempts,
+          configuration: body.input.configuration ?? {},
           questions: { create: createQuizQuestions(body.input.questions) },
         },
         include: { questions: { orderBy: { order: "asc" }, include: { translations: true, options: { orderBy: { order: "asc" }, include: { translations: true } } } } },
@@ -2306,62 +2655,264 @@ app.post("/api/v1/habits/:id/entries", zValidator("json", z.object({
           skipDuplicates: true,
         });
         if (inserted.count === 0) return { operationId: operation.operationId, status: "already_processed" };
-        const lesson = await transaction.lesson.findFirst({
-          where: {
-            id: operation.entityId,
-            status: "PUBLISHED",
-            module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
-          },
-          select: { id: true, moduleId: true },
-        });
-        if (!lesson) {
-          await transaction.syncOperation.update({
-            where: { userId_operationId: { userId, operationId: operation.operationId } },
-            data: { status: "FAILED", processedAt: new Date() },
-          });
-          return { operationId: operation.operationId, status: "rejected" };
-        }
 
         const now = new Date();
-        await transaction.lessonProgress.upsert({
-          where: { userId_lessonId: { userId, lessonId: lesson.id } },
-          create: { userId, lessonId: lesson.id, status: "COMPLETED", completedAt: now },
-          update: { userId, status: "COMPLETED", completedAt: now },
-        });
-        const [lessonCount, completedCount] = await Promise.all([
-          transaction.lesson.count({ where: { moduleId: lesson.moduleId, status: "PUBLISHED" } }),
-          transaction.lessonProgress.count({
-            where: { userId, status: "COMPLETED", lesson: { moduleId: lesson.moduleId, status: "PUBLISHED" } },
-          }),
-        ]);
-        await transaction.moduleProgress.upsert({
-          where: { userId_moduleId: { userId, moduleId: lesson.moduleId } },
-          create: {
-            userId,
-            moduleId: lesson.moduleId,
-            status: completedCount >= lessonCount ? "COMPLETED" : "IN_PROGRESS",
-            completionPercentage: Math.round((completedCount / lessonCount) * 100),
-            startedAt: now,
-            completedAt: completedCount >= lessonCount ? now : null,
-          },
-          update: {
-            status: completedCount >= lessonCount ? "COMPLETED" : "IN_PROGRESS",
-            completionPercentage: Math.round((completedCount / lessonCount) * 100),
-            completedAt: completedCount >= lessonCount ? now : null,
-          },
-        });
-        await transaction.syncOperation.update({
-          where: { userId_operationId: { userId, operationId: operation.operationId } },
-          data: { status: "PROCESSED", processedAt: now },
-        });
-        await transaction.userActivity.create({
-          data: { userId, activityType: "LESSON_COMPLETED", entityId: lesson.id, occurredAt: now },
-        });
-        return { operationId: operation.operationId, status: "processed" };
+        const reject = async (reason: string) => {
+          await transaction.syncOperation.update({
+            where: { userId_operationId: { userId, operationId: operation.operationId } },
+            data: { status: "FAILED", processedAt: now, payload: { ...operation.payload, rejectionReason: reason } },
+          });
+          return { operationId: operation.operationId, status: "rejected", reason };
+        };
+        const markProcessed = async () => {
+          await transaction.syncOperation.update({
+            where: { userId_operationId: { userId, operationId: operation.operationId } },
+            data: { status: "PROCESSED", processedAt: now },
+          });
+        };
+
+        if (operation.entityType === "lesson_progress") {
+          if (!["complete", "progress"].includes(operation.operationType)) {
+            return reject("Unsupported lesson progress operation.");
+          }
+          const lesson = await transaction.lesson.findFirst({
+            where: {
+              id: operation.entityId,
+              status: "PUBLISHED",
+              module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
+            },
+            select: { id: true, moduleId: true },
+          });
+          if (!lesson) return reject("The lesson is not available for progress updates.");
+          if (operation.operationType === "progress") {
+            const position = typeof operation.payload.lastPosition === "number"
+              ? Math.max(0, Math.trunc(operation.payload.lastPosition))
+              : 0;
+            await transaction.lessonProgress.upsert({
+              where: { userId_lessonId: { userId, lessonId: lesson.id } },
+              create: { userId, lessonId: lesson.id, status: "IN_PROGRESS", lastPosition: { offset: position } },
+              update: { status: "IN_PROGRESS", lastPosition: { offset: position } },
+            });
+            await markProcessed();
+            return { operationId: operation.operationId, status: "processed" };
+          }
+          await transaction.lessonProgress.upsert({
+            where: { userId_lessonId: { userId, lessonId: lesson.id } },
+            create: { userId, lessonId: lesson.id, status: "COMPLETED", completedAt: now },
+            update: { userId, status: "COMPLETED", completedAt: now },
+          });
+          const [lessonCount, completedCount] = await Promise.all([
+            transaction.lesson.count({ where: { moduleId: lesson.moduleId, status: "PUBLISHED" } }),
+            transaction.lessonProgress.count({
+              where: { userId, status: "COMPLETED", lesson: { moduleId: lesson.moduleId, status: "PUBLISHED" } },
+            }),
+          ]);
+          await transaction.moduleProgress.upsert({
+            where: { userId_moduleId: { userId, moduleId: lesson.moduleId } },
+            create: {
+              userId,
+              moduleId: lesson.moduleId,
+              status: completedCount >= lessonCount ? "COMPLETED" : "IN_PROGRESS",
+              completionPercentage: lessonCount === 0 ? 0 : Math.round((completedCount / lessonCount) * 100),
+              startedAt: now,
+              completedAt: completedCount >= lessonCount ? now : null,
+            },
+            update: {
+              status: completedCount >= lessonCount ? "COMPLETED" : "IN_PROGRESS",
+              completionPercentage: lessonCount === 0 ? 0 : Math.round((completedCount / lessonCount) * 100),
+              completedAt: completedCount >= lessonCount ? now : null,
+            },
+          });
+          await markProcessed();
+          await transaction.userActivity.create({
+            data: { userId, activityType: "LESSON_COMPLETED", entityId: lesson.id, occurredAt: now },
+          });
+          return { operationId: operation.operationId, status: "processed" };
+        }
+
+        if (operation.entityType === "reflection") {
+          const reflectionDate = typeof operation.payload.reflectionDate === "string"
+            ? operation.payload.reflectionDate
+            : null;
+          if (!reflectionDate || !/^\d{4}-\d{2}-\d{2}$/.test(reflectionDate)) {
+            return reject("A reflection date in YYYY-MM-DD format is required.");
+          }
+          const date = new Date(`${reflectionDate}T00:00:00.000Z`);
+          if (Number.isNaN(date.getTime())) return reject("The reflection date is invalid.");
+          const text = (value: unknown) => typeof value === "string" ? value.slice(0, 2000) : null;
+          const mood = typeof operation.payload.mood === "number"
+            ? Math.min(5, Math.max(1, Math.trunc(operation.payload.mood)))
+            : null;
+          await transaction.dailyReflection.upsert({
+            where: { userId_reflectionDate: { userId, reflectionDate: date } },
+            create: {
+              userId,
+              reflectionDate: date,
+              mood,
+              proudOf: text(operation.payload.proudOf),
+              challenges: text(operation.payload.challenges),
+              tomorrowIntention: text(operation.payload.tomorrowIntention)?.slice(0, 1000) ?? null,
+            },
+            update: {
+              mood,
+              proudOf: text(operation.payload.proudOf),
+              challenges: text(operation.payload.challenges),
+              tomorrowIntention: text(operation.payload.tomorrowIntention)?.slice(0, 1000) ?? null,
+            },
+          });
+          await markProcessed();
+          return { operationId: operation.operationId, status: "processed" };
+        }
+
+        if (operation.entityType === "focus_session") {
+          if (operation.operationType !== "complete") return reject("Only completed focus sessions can be synced.");
+          const parsed = z.object({
+            plannedDuration: z.number().int().min(1).max(180),
+            elapsedSeconds: z.number().int().min(0).max(10800),
+            taskDescription: z.string().trim().max(240).nullable().optional(),
+            startedAt: z.string().datetime(),
+          }).safeParse(operation.payload);
+          if (!parsed.success) return reject("Focus session details are invalid.");
+          const existing = await transaction.focusSession.findUnique({
+            where: { id: operation.entityId },
+            select: { userId: true },
+          });
+          if (existing && existing.userId !== userId) return reject("A focus session with this identifier is unavailable.");
+          const elapsedSeconds = parsed.data.elapsedSeconds;
+          await transaction.focusSession.upsert({
+            where: { id: operation.entityId },
+            create: {
+              id: operation.entityId,
+              userId,
+              plannedDuration: parsed.data.plannedDuration,
+              taskDescription: parsed.data.taskDescription ?? null,
+              actualDuration: Math.round(elapsedSeconds / 60),
+              status: "COMPLETED",
+              startedAt: new Date(parsed.data.startedAt),
+              elapsedSeconds,
+              completedAt: now,
+            },
+            update: {
+              status: "COMPLETED",
+              actualDuration: Math.round(elapsedSeconds / 60),
+              elapsedSeconds,
+              completedAt: now,
+              lastResumedAt: null,
+            },
+          });
+          await transaction.userActivity.create({
+            data: { userId, activityType: "FOCUS_SESSION_COMPLETED", entityId: operation.entityId, occurredAt: now },
+          });
+          await markProcessed();
+          return { operationId: operation.operationId, status: "processed" };
+        }
+
+        if (operation.entityType === "habit_entry") {
+          if (operation.operationType !== "complete") return reject("Unsupported habit operation.");
+          const entryDate = typeof operation.payload.entryDate === "string" ? operation.payload.entryDate : null;
+          if (!entryDate || !/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) {
+            return reject("A habit check-in date in YYYY-MM-DD format is required.");
+          }
+          const habit = await transaction.habit.findFirst({
+            where: { id: operation.entityId, userId, status: "ACTIVE" },
+            select: { id: true },
+          });
+          if (!habit) return reject("The active habit could not be found.");
+          const notes = typeof operation.payload.notes === "string" ? operation.payload.notes.slice(0, 500) : undefined;
+          await transaction.habitEntry.upsert({
+            where: { habitId_entryDate: { habitId: habit.id, entryDate: new Date(`${entryDate}T00:00:00.000Z`) } },
+            create: { habitId: habit.id, userId, entryDate: new Date(`${entryDate}T00:00:00.000Z`), notes },
+            update: { completedAt: now, notes },
+          });
+          await markProcessed();
+          return { operationId: operation.operationId, status: "processed" };
+        }
+
+        if (operation.entityType === "quiz_attempt") {
+          if (operation.operationType !== "complete") return reject("Unsupported quiz attempt operation.");
+          const parsed = z.object({
+            quizId: z.string().uuid(),
+            answers: z.array(syncQuizAnswerInput).min(1).max(100),
+          }).safeParse(operation.payload);
+          if (!parsed.success) return reject("Quiz attempt details are invalid.");
+          const existingAttempt = await transaction.quizAttempt.findUnique({
+            where: { id: operation.entityId },
+            select: { userId: true },
+          });
+          if (existingAttempt) {
+            if (existingAttempt.userId !== userId) return reject("A quiz attempt with this identifier is unavailable.");
+            await markProcessed();
+            return { operationId: operation.operationId, status: "already_processed" };
+          }
+          const quiz = await transaction.quiz.findFirst({
+            where: {
+              id: parsed.data.quizId,
+              status: "PUBLISHED",
+              lesson: { status: "PUBLISHED", module: { status: "PUBLISHED", course: { status: "PUBLISHED" } } },
+            },
+            include: {
+              questions: {
+                orderBy: { order: "asc" },
+                include: { translations: true, options: { include: { translations: true } } },
+              },
+            },
+          });
+          if (!quiz) return reject("The published quiz could not be found.");
+          const graded = gradeQuiz(
+            quizQuestionRecords(quiz.questions),
+            parsed.data.answers,
+            quiz.passingScore,
+          );
+          if (!graded.ok) return reject(graded.reason);
+          const answerInputById = new Map(parsed.data.answers.map((answer) => [answer.questionId, answer]));
+          await transaction.quizAttempt.create({
+            data: {
+              id: operation.entityId,
+              userId,
+              quizId: quiz.id,
+              quizVersion: quiz.version,
+              status: "COMPLETED",
+              score: graded.grade.score,
+              questionOrder: quiz.questions.map((question) => question.id),
+              startedAt: new Date(operation.createdAt),
+              completedAt: now,
+              answers: {
+                create: graded.grade.answers.map((answer) => {
+                  const input = answerInputById.get(answer.questionId);
+                  return {
+                    questionId: answer.questionId,
+                    selectedOptions: input?.selfAssessment ? [input.selfAssessment] : input?.selectedOptionIds ?? [],
+                    isCorrect: answer.isCorrect,
+                    pointsAwarded: answer.pointsAwarded,
+                  };
+                }),
+              },
+            },
+          });
+          await transaction.userActivity.create({
+            data: {
+              userId,
+              activityType: "QUIZ_COMPLETED",
+              entityId: quiz.id,
+              metadata: { score: graded.grade.score, passed: graded.grade.passed, quizVersion: quiz.version, offline: true },
+              occurredAt: now,
+            },
+          });
+          await markProcessed();
+          return { operationId: operation.operationId, status: "processed" };
+        }
+
+        return reject("Unsupported sync operation.");
       });
       results.push(result);
     }
     return c.json({ results });
   });
+
+app.route("/", authRecoveryRoutes);
+app.route("/", assessmentRoutes);
+app.route("/", notificationRoutes);
+app.route("/", learningPathRoutes);
+app.route("/", analyticsRoutes);
 
 export { app };

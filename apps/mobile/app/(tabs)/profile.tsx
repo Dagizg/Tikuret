@@ -88,9 +88,14 @@ export default function ProfileScreen() {
           </View>
         )}
         <Text style={styles.sectionTitle}>Your learning</Text>
-        <SettingRow label="Daily reflection" detail="Review your private check-ins" onPress={() => router.push("/reflection")} />
+        <SettingRow label={t("selfReflection")} detail={t("selfReflectionDetail")} onPress={() => router.push("/assessment")} />
+        <SettingRow label={t("habits")} detail={t("habitsDetail")} onPress={() => router.push("/habits")} />
+        <SettingRow label={t("reflection")} detail="Review your private check-ins" onPress={() => router.push("/reflection")} />
         <SettingRow label="Learning goals" detail="Update your suggested modules" onPress={() => router.push("/onboarding")} />
         <Text style={styles.sectionTitle}>Preferences</Text>
+        <SettingRow label={t("reminders")} detail={t("remindersDetail")} onPress={() => router.push("/notifications")} />
+        <SettingRow label={t("verifyEmail")} detail={t("verifyEmailDetail")} onPress={() => router.push("/verify-email")} />
+        <SettingRow label={t("privacy")} detail={t("privacyDetail")} onPress={() => router.push("/privacy")} />
         <View style={styles.preferenceRow}>
           <View><Text style={styles.rowTitle}>Language</Text><Text style={styles.rowDetail}>Choose your reading language</Text></View>
           <View style={styles.languageButtons}>

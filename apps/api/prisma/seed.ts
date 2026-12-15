@@ -1,14 +1,192 @@
-import { PrismaClient, ContentStatus } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
+import { ContentStatus, PrismaClient } from "../src/generated/prisma/client.js";
 import { config } from "dotenv";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseCurriculum } from "../src/curriculum";
+import { parseCurriculum } from "../src/curriculum.js";
 
 config({ path: resolve(process.cwd(), ".env") });
 config({ path: resolve(process.cwd(), "../../.env"), override: false });
 
-const prisma = new PrismaClient();
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL must be set before running the seed.");
+const adapter = new PrismaPg({ connectionString: databaseUrl, connectionTimeoutMillis: 5000 });
+const prisma = new PrismaClient({ adapter });
+
+const frequencyOptions = [
+  { key: "0", score: 0, en: "Never", am: "በጭራሽ" },
+  { key: "1", score: 1, en: "Rarely", am: "ብዙም አይደለም" },
+  { key: "2", score: 2, en: "Sometimes", am: "አንዳንድ ጊዜ" },
+  { key: "3", score: 3, en: "Often", am: "ብዙ ጊዜ" },
+  { key: "4", score: 4, en: "Very often", am: "በጣም ብዙ ጊዜ" },
+];
+
+const contextOptions = [
+  { key: "yes", en: "Yes", am: "አዎ" },
+  { key: "no", en: "No", am: "አይ" },
+  { key: "not_sure", en: "Not sure", am: "እርግጠኛ አልሆንኩም" },
+];
+
+const durationOptions = [
+  { key: "less_3_months", en: "Less than 3 months", am: "ከ3 ወራት በታች" },
+  { key: "3_to_6_months", en: "3 to 6 months", am: "ከ3 እስከ 6 ወራት" },
+  { key: "more_6_months", en: "More than 6 months", am: "ከ6 ወራት በላይ" },
+  { key: "since_childhood", en: "Since childhood", am: "ከልጅነት ጀምሮ" },
+];
+
+const supportOptions = [
+  { key: "not_discussed", en: "I have not discussed this with a professional", am: "ይህን ከባለሙያ ጋር አልተወያየሁም" },
+  { key: "discussed", en: "I have discussed it with a health or education professional", am: "ከጤና ወይም ከትምህርት ባለሙያ ጋር ተወያይቻለሁ" },
+  { key: "prefer_not_say", en: "Prefer not to say", am: "መናገር አልፈልግም" },
+];
+
+const assessmentSections = [
+  {
+    key: "inattention",
+    order: 1,
+    title: "Attention experiences",
+    titleAm: "የትኩረት ልምዶች",
+    description: "Consider your experiences over the past six months. There are no right or wrong answers.",
+    descriptionAm: "ባለፉት ስድስት ወራት ያጋጠሙዎትን ልምዶች ያስቡ። ትክክል ወይም ስህተት የሆነ መልስ የለም።",
+    options: frequencyOptions,
+    questions: [
+      ["ia_1", "How often did you have difficulty paying close attention to details or make careless mistakes?", "ባለፉት ስድስት ወራት ለዝርዝር ነገሮች ትኩረት መስጠት ሲከብድዎት ወይም በጥንቃቄ ማነስ ሲያጋጥምዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["ia_2", "How often did you find it difficult to sustain attention on tasks or activities?", "በተግባር ወይም በእንቅስቃሴ ላይ ትኩረትዎን ማቆየት ሲከብድዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["ia_3", "How often did you find it hard to listen carefully when someone spoke to you directly?", "አንድ ሰው በቀጥታ ሲናገርዎት በጥንቃቄ ማዳመጥ ሲከብድዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["ia_4", "How often did you start a task but struggle to finish it?", "ተግባር ጀምረው ማጠናቀቅ ሲከብድዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["ia_5", "How often did you have difficulty organising tasks, time, or belongings?", "ተግባራትን፣ ጊዜን ወይም ንብረቶችን ማደራጀት ሲከብድዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["ia_6", "How often did you avoid or delay tasks that required sustained mental effort?", "ቀጣይ የአእምሮ ጥረት የሚፈልጉ ተግባራትን ሲያስወግዱ ወይም ሲያዘገዩ ምን ያህል ተደጋግሞ ነበር?"],
+      ["ia_7", "How often did you lose things you needed for tasks or daily activities?", "ለተግባር ወይም ለዕለታዊ እንቅስቃሴ የሚያስፈልጉ ነገሮችን ሲያጡ ምን ያህል ተደጋግሞ ነበር?"],
+      ["ia_8", "How often were you easily distracted by your surroundings or your own thoughts?", "በአካባቢዎ ወይም በራስዎ ሐሳብ በቀላሉ ሲበተኑ ምን ያህል ተደጋግሞ ነበር?"],
+      ["ia_9", "How often did you forget everyday commitments or responsibilities?", "የዕለት ተዕለት ቃልዎችን ወይም ኃላፊነቶችን ሲረሱ ምን ያህል ተደጋግሞ ነበር?"],
+    ],
+  },
+  {
+    key: "hyperactivity",
+    order: 2,
+    title: "Activity and impulse experiences",
+    titleAm: "የእንቅስቃሴና የፍጥነት ልምዶች",
+    description: "Think about restlessness, activity, and acting or speaking before thinking.",
+    descriptionAm: "ስለ መንቀሳቀስ ፍላጎት፣ እንቅስቃሴ እና ከማሰብ በፊት ስለመናገር ወይም መሥራት ያስቡ።",
+    options: frequencyOptions,
+    questions: [
+      ["hi_1", "How often did you fidget, tap, or find it hard to sit still?", "ሲንቀሳቀሱ፣ ሲነካኩ ወይም በአንድ ቦታ መቀመጥ ሲከብድዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["hi_2", "How often did you leave your seat when you were expected to stay seated?", "መቀመጥ ሲጠበቅብዎት ከመቀመጫዎ ሲነሱ ምን ያህል ተደጋግሞ ነበር?"],
+      ["hi_3", "How often did you feel restless or as if you were driven by a motor?", "እንደሚንቀሳቀሱ ወይም በሞተር እንደሚገፉ ስሜት ሲኖርዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["hi_4", "How often did you find it difficult to take part in activities quietly?", "በእንቅስቃሴዎች ውስጥ በጸጥታ መሳተፍ ሲከብድዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["hi_5", "How often did you talk more than others in a conversation?", "በውይይት ውስጥ ከሌሎች በላይ ሲናገሩ ምን ያህል ተደጋግሞ ነበር?"],
+      ["hi_6", "How often did you speak or act before thinking it through?", "ከማሰብ በፊት ሲናገሩ ወይም ሲሠሩ ምን ያህል ተደጋግሞ ነበር?"],
+      ["hi_7", "How often did you find it hard to wait for your turn?", "ተራዎን መጠበቅ ሲከብድዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["hi_8", "How often did you interrupt or intrude on others while they were busy?", "ሌሎች በሥራ ላይ ሳሉ ሲያቋርጡ ወይም ሲገቡባቸው ምን ያህል ተደጋግሞ ነበር?"],
+      ["hi_9", "How often did you begin something quickly and later realise it needed more planning?", "አንድን ነገር በፍጥነት ጀምረው በኋላ የበለጠ እቅድ እንደሚፈልግ ሲገነዘቡ ምን ያህል ተደጋግሞ ነበር?"],
+    ],
+  },
+  {
+    key: "emotional",
+    order: 3,
+    title: "Emotional regulation",
+    titleAm: "ስሜትን ማስተናገድ",
+    description: "These questions ask about managing feelings and stress, not about diagnosing a condition.",
+    descriptionAm: "እነዚህ ጥያቄዎች ስሜትንና ውጥረትን ስለማስተዳደር ናቸው፤ ሁኔታን ለመመርመር አይደሉም።",
+    options: frequencyOptions,
+    questions: [
+      ["er_1", "How often did you become frustrated easily when a task was difficult?", "ተግባር ሲከብድ በቀላሉ ሲበሳጩ ምን ያህል ተደጋግሞ ነበር?"],
+      ["er_2", "How often did you feel overwhelmed by several demands at once?", "ብዙ ጥያቄዎች በአንድ ጊዜ ሲመጡ ከመጠን በላይ ሲጫኑብዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["er_3", "How often was it hard to calm down after becoming upset?", "ሲናደዱ ወይም ሲጨነቁ በኋላ መረጋጋት ሲከብድዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["er_4", "How often did your mood shift quickly during the day?", "በቀኑ ውስጥ ስሜትዎ በፍጥነት ሲቀያየር ምን ያህል ተደጋግሞ ነበር?"],
+      ["er_5", "How often did fear of failure or criticism keep you from trying something?", "የመውደቅ ወይም የመተቸት ፍርሃት አንድን ነገር ከመሞከር ሲያግድዎት ምን ያህል ተደጋግሞ ነበር?"],
+      ["er_6", "How often was it hard to notice or name what you were feeling in the moment?", "በዚያ ቅጽበት ምን እየተሰማዎት እንደሆነ ማወቅ ወይም መሰየም ሲከብድዎት ምን ያህል ተደጋግሞ ነበር?"],
+    ],
+  },
+  {
+    key: "functional_impact",
+    order: 4,
+    title: "Daily impact",
+    titleAm: "በዕለታዊ ሕይወት ላይ ያለው ተፅዕኖ",
+    description: "How much have these experiences affected different parts of your life over the past six months?",
+    descriptionAm: "ባለፉት ስድስት ወራት እነዚህ ልምዶች በተለያዩ የሕይወትዎ ክፍሎች ላይ ምን ያህል ተፅዕኖ አሳድረዋል?",
+    options: frequencyOptions,
+    questions: [
+      ["fi_work", "Work, education, or training", "ሥራ፣ ትምህርት ወይም ሥልጠና"],
+      ["fi_relationships", "Relationships and communication", "ግንኙነቶችና ውይይት"],
+      ["fi_household", "Household responsibilities and daily routines", "የቤት ኃላፊነቶችና የዕለት ተዕለት ልማዶች"],
+      ["fi_financial", "Money management and organisation", "የገንዘብ አስተዳደርና አደረጃጀት"],
+      ["fi_selfcare", "Sleep, rest, and self-care", "እንቅልፍ፣ እረፍትና ራስን መንከባከብ"],
+      ["fi_wellbeing", "Emotional wellbeing and stress", "የስሜት ደህንነትና ውጥረት"],
+    ],
+  },
+  {
+    key: "context",
+    order: 5,
+    title: "History and context",
+    titleAm: "ታሪክና ዐውደ ጉዳይ",
+    description: "These questions help describe when difficulties began and where they appear. You may skip them.",
+    descriptionAm: "እነዚህ ጥያቄዎች ችግሮቹ መቼ እንደጀመሩና የት እንደሚታዩ ለመግለጽ ይረዳሉ። መዝለል ይችላሉ።",
+    questions: [
+      ["ctx_childhood", "Before age 12, did you experience similar attention or activity difficulties?", "ከ12 ዓመት በፊት ተመሳሳይ የትኩረት ወይም የእንቅስቃሴ ችግሮች አጋጥመውዎት ነበር?", contextOptions],
+      ["ctx_settings", "Do these experiences occur in more than one setting, such as home, school, work, or community?", "እነዚህ ልምዶች በቤት፣ በትምህርት ቤት፣ በሥራ ወይም በማኅበረሰብ እንደ ቤት ባሉ ከአንድ በላይ ቦታዎች ይከሰታሉ?"],
+      ["ctx_duration", "How long have these experiences been present?", "እነዚህ ልምዶች ምን ያህል ጊዜ ሆነው አሉ?", durationOptions],
+      ["ctx_support", "Have you discussed these experiences with a health or education professional?", "እነዚህን ልምዶች ከጤና ወይም ከትምህርት ባለሙያ ጋር ተወያይተዋል?", supportOptions],
+    ],
+  },
+];
+
+const seedQuizzes = [
+  {
+    lessonKey: "1-1",
+    title: "Knowledge check · Understanding ADHD",
+    titleAm: "የእውቀት ማረጋገጫ · ADHDን መረዳት",
+    passingScore: 70,
+    questions: [
+      {
+        type: "SINGLE_CHOICE",
+        points: 1,
+        en: "Which statement best describes ADHD?",
+        am: "ADHDን በተሻለ መንገድ የሚገልጸው የትኛው ነው?",
+        explanationEn: "ADHD can affect attention, organisation, impulse control, and activity regulation. It is not a measure of effort, intelligence, or personal worth.",
+        explanationAm: "ADHD በትኩረት፣ በአደረጃጀት፣ በግፊት መቆጣጠርና በእንቅስቃሴ ላይ ተፅዕኖ ሊያመጣ ይችላል። የጥረት፣ የብልህነት ወይም የግል ዋጋ መለኪያ አይደለም።",
+        options: [
+          ["a", "A difference in attention and self-regulation that can affect daily life", "በትኩረትና በራስ-ቁጥጥር ላይ ተፅዕኖ የሚያመጣና በዕለታዊ ሕይወት ላይ የሚታይ ልዩነት", true],
+          ["b", "A lack of effort or discipline", "የጥረት ወይም የተግሣጽ እጥረት", false],
+          ["c", "A sign of low intelligence", "የዝቅተኛ ብልህነት ምልክት", false],
+        ],
+      },
+      {
+        type: "TRUE_FALSE",
+        points: 1,
+        en: "Using reminders and checklists can be a practical support strategy.",
+        am: "ማስታወሻዎችንና ዝርዝሮችን መጠቀም ተግባራዊ የድጋፍ ስልት ሊሆን ይችላል።",
+        explanationEn: "External reminders reduce the effort needed to hold everything in mind and are a practical accommodation.",
+        explanationAm: "ውጫዊ ማስታወሻዎች ሁሉንም በአእምሮ የመያዝ ጫናን ይቀንሳሉ፤ ተግባራዊ ድጋፍም ናቸው።",
+        options: [["true", "True", "እውነት", true], ["false", "False", "ሐሰት", false]],
+      },
+      {
+        type: "TRUE_FALSE",
+        points: 1,
+        en: "A single quiz result can confirm whether someone has ADHD.",
+        am: "አንድ የእውቀት ማረጋገጫ ውጤት አንድ ሰው ADHD እንዳለው ሊያረጋግጥ ይችላል።",
+        explanationEn: "No educational quiz or self-reflection tool can diagnose ADHD. Only a qualified professional can assess and diagnose it.",
+        explanationAm: "ምንም የትምህርት ማረጋገጫ ወይም የራስ-ነጸብራቅ መሣሪያ ADHDን ሊመረምር አይችልም። ብቁ ባለሙያ ብቻ መገምገምና መመርመር ይችላል።",
+        options: [["true", "True", "እውነት", false], ["false", "False", "ሐሰት", true]],
+      },
+      {
+        type: "MULTIPLE_CHOICE",
+        points: 2,
+        en: "Which of these are examples of external supports? Select all that apply.",
+        am: "ከሚከተሉት ውስጥ ውጫዊ ድጋፎች የትኞቹ ናቸው? የሚመለከቱትን ሁሉ ይምረጡ።",
+        explanationEn: "Visible reminders, scheduled alarms, and a consistent place for important items are external supports.",
+        explanationAm: "የሚታዩ ማስታወሻዎች፣ የተያዙ ማንቂያዎችና አስፈላጊ ነገሮች ቋሚ መገኛ ውጫዊ ድጋፎች ናቸው።",
+        options: [
+          ["a", "A visible checklist", "የሚታይ ዝርዝር", true],
+          ["b", "A scheduled phone alarm", "የተያዘ የስልክ ማንቂያ", true],
+          ["c", "A consistent place for keys", "ለቁልፎች ቋሚ መገኛ", true],
+          ["d", "Ignoring every deadline", "ሁሉንም የመጨረሻ ቀናት ችላ ማለት", false],
+        ],
+      },
+    ],
+  },
+];
 
 async function main() {
   const curriculum = parseCurriculum(
@@ -225,6 +403,198 @@ async function main() {
           });
         }
       }
+    }
+  }
+
+  const assessment = await prisma.assessmentDefinition.upsert({
+    where: { assessmentType_version: { assessmentType: "attention_self_reflection", version: 1 } },
+    update: {
+      title: "Attention and self-regulation reflection",
+      description: "A structured six-month self-reflection about attention, activity, emotional regulation, and daily impact. This is not a diagnostic test.",
+      status: ContentStatus.PUBLISHED,
+      publishedAt: new Date(),
+      scoringConfiguration: {
+        dimensions: [
+          { key: "inattention", sectionKey: "inattention", maxScore: 36, label: "Attention experiences" },
+          { key: "hyperactivity", sectionKey: "hyperactivity", maxScore: 36, label: "Activity and impulse experiences" },
+          { key: "emotional", sectionKey: "emotional", maxScore: 24, label: "Emotional regulation experiences" },
+        ],
+        functionalImpactSectionKey: "functional_impact",
+        contextSectionKey: "context",
+        disclaimer: "This self-reflection is educational and is not a diagnosis. Only a qualified professional can assess and diagnose ADHD.",
+      },
+    },
+    create: {
+      title: "Attention and self-regulation reflection",
+      description: "A structured six-month self-reflection about attention, activity, emotional regulation, and daily impact. This is not a diagnostic test.",
+      assessmentType: "attention_self_reflection",
+      version: 1,
+      status: ContentStatus.PUBLISHED,
+      publishedAt: new Date(),
+      scoringConfiguration: {
+        dimensions: [
+          { key: "inattention", sectionKey: "inattention", maxScore: 36, label: "Attention experiences" },
+          { key: "hyperactivity", sectionKey: "hyperactivity", maxScore: 36, label: "Activity and impulse experiences" },
+          { key: "emotional", sectionKey: "emotional", maxScore: 24, label: "Emotional regulation experiences" },
+        ],
+        functionalImpactSectionKey: "functional_impact",
+        contextSectionKey: "context",
+        disclaimer: "This self-reflection is educational and is not a diagnosis. Only a qualified professional can assess and diagnose ADHD.",
+      },
+    },
+  });
+
+  for (const sectionSeed of assessmentSections) {
+    const sectionData = {
+      assessmentId: assessment.id,
+      key: sectionSeed.key,
+      title: sectionSeed.title,
+      description: sectionSeed.description,
+      order: sectionSeed.order,
+    };
+    await prisma.assessmentSection.upsert({
+      where: { assessmentId_order: { assessmentId: assessment.id, order: sectionSeed.order } },
+      update: {
+        key: sectionSeed.key,
+        title: sectionSeed.title,
+        description: sectionSeed.description,
+      },
+      create: sectionData,
+    });
+    const section = await prisma.assessmentSection.findUniqueOrThrow({
+      where: { assessmentId_order: { assessmentId: assessment.id, order: sectionSeed.order } },
+    });
+    await prisma.assessmentSectionTranslation.deleteMany({ where: { sectionId: section.id } });
+    await prisma.assessmentSectionTranslation.createMany({
+      data: [
+        { sectionId: section.id, locale: "en", title: sectionSeed.title, description: sectionSeed.description },
+        { sectionId: section.id, locale: "am", title: sectionSeed.titleAm, description: sectionSeed.descriptionAm },
+      ],
+    });
+
+    for (const [questionIndex, questionSeed] of sectionSeed.questions.entries()) {
+      const [questionKey, englishText, amharicText, providedOptions] = questionSeed as [
+        string,
+        string,
+        string,
+        Array<{ key: string; en: string; am: string; score?: number }>?,
+      ];
+      const optionSeed = providedOptions ?? frequencyOptions;
+      const question = await prisma.assessmentQuestion.upsert({
+        where: { sectionId_questionKey: { sectionId: section.id, questionKey } },
+        update: {
+          questionType: optionSeed === frequencyOptions ? "FREQUENCY" : "SINGLE_CHOICE",
+          isRequired: sectionSeed.key !== "context",
+          order: questionIndex + 1,
+          scoringWeight: 1,
+        },
+        create: {
+          sectionId: section.id,
+          questionKey,
+          questionType: optionSeed === frequencyOptions ? "FREQUENCY" : "SINGLE_CHOICE",
+          isRequired: sectionSeed.key !== "context",
+          order: questionIndex + 1,
+          scoringWeight: 1,
+        },
+      });
+      await prisma.assessmentQuestionTranslation.deleteMany({ where: { questionId: question.id } });
+      await prisma.assessmentQuestionTranslation.createMany({
+        data: [
+          { questionId: question.id, locale: "en", questionText: englishText },
+          { questionId: question.id, locale: "am", questionText: amharicText },
+        ],
+      });
+      for (const [optionIndex, option] of optionSeed.entries()) {
+        await prisma.assessmentOption.upsert({
+          where: { questionId_optionKey: { questionId: question.id, optionKey: option.key } },
+          update: { score: option.score ?? 0, order: optionIndex + 1 },
+          create: {
+            questionId: question.id,
+            optionKey: option.key,
+            score: option.score ?? 0,
+            order: optionIndex + 1,
+          },
+        });
+        const optionRecord = await prisma.assessmentOption.findUniqueOrThrow({
+          where: { questionId_optionKey: { questionId: question.id, optionKey: option.key } },
+        });
+        await prisma.assessmentOptionTranslation.deleteMany({ where: { optionId: optionRecord.id } });
+        await prisma.assessmentOptionTranslation.createMany({
+          data: [
+            { optionId: optionRecord.id, locale: "en", label: option.en },
+            { optionId: optionRecord.id, locale: "am", label: option.am },
+          ],
+        });
+      }
+    }
+  }
+
+  for (const quizSeed of seedQuizzes) {
+    const lesson = await prisma.lesson.findFirst({
+      where: { slug: quizSeed.lessonKey, module: { courseId: course.id } },
+      select: { id: true },
+    });
+    if (!lesson) continue;
+    const quiz = await prisma.quiz.upsert({
+      where: { lessonId_version: { lessonId: lesson.id, version: 2 } },
+      update: {
+        title: quizSeed.title,
+        passingScore: quizSeed.passingScore,
+        status: ContentStatus.PUBLISHED,
+        configuration: {
+          feedback: "after_submission",
+          showExplanations: true,
+          randomizeQuestions: false,
+          randomizeOptions: false,
+        },
+      },
+      create: {
+        lessonId: lesson.id,
+        title: quizSeed.title,
+        version: 2,
+        passingScore: quizSeed.passingScore,
+        status: ContentStatus.PUBLISHED,
+        configuration: {
+          feedback: "after_submission",
+          showExplanations: true,
+          randomizeQuestions: false,
+          randomizeOptions: false,
+        },
+      },
+    });
+    const attempts = await prisma.quizAttempt.count({ where: { quizId: quiz.id } });
+    if (attempts > 0) continue;
+    await prisma.quizQuestion.deleteMany({ where: { quizId: quiz.id } });
+    for (const [questionIndex, questionSeed] of quizSeed.questions.entries()) {
+      const question = await prisma.quizQuestion.create({
+        data: {
+          quizId: quiz.id,
+          questionType: questionSeed.type,
+          order: questionIndex + 1,
+          points: questionSeed.points,
+          configuration: { difficulty: "foundational" },
+          translations: {
+            create: [
+              { locale: "en", questionText: questionSeed.en, explanation: questionSeed.explanationEn },
+              { locale: "am", questionText: questionSeed.am, explanation: questionSeed.explanationAm },
+            ],
+          },
+          options: {
+            create: questionSeed.options.map(([optionKey, en, am, isCorrect], optionIndex) => ({
+              optionKey,
+              isCorrect,
+              order: optionIndex + 1,
+              translations: {
+                create: [
+                  { locale: "en", label: en },
+                  { locale: "am", label: am },
+                ],
+              },
+            })),
+          },
+        },
+      });
+      void question;
     }
   }
 

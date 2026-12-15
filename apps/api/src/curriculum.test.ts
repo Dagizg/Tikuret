@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseCurriculum } from "./curriculum";
+import { parseCurriculum } from "./curriculum.js";
 
 const curriculum = parseCurriculum(
   readFileSync(resolve(process.cwd(), "../../lesons.md"), "utf8"),

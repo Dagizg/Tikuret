@@ -10,6 +10,20 @@ const REFRESH_TOKEN_KEY = "tikuret.refreshToken";
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | undefined;
 let offline = false;
+const offlineListeners = new Set<(value: boolean) => void>();
+
+function setOffline(value: boolean) {
+  if (offline === value) return;
+  offline = value;
+  for (const listener of offlineListeners) listener(value);
+}
+
+export function subscribeOffline(listener: (value: boolean) => void) {
+  offlineListeners.add(listener);
+  return () => {
+    offlineListeners.delete(listener);
+  };
+}
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code: string) {
@@ -34,6 +48,20 @@ async function database() {
       status TEXT NOT NULL DEFAULT 'PENDING'
     );
   `);
+  const columns = await db.getAllAsync<{ name: string }>("PRAGMA table_info(sync_outbox)");
+  const existing = new Set(columns.map((column) => column.name));
+  const additions: Array<[string, string]> = [
+    ["entity_type", "TEXT NOT NULL DEFAULT 'lesson_progress'"],
+    ["operation_type", "TEXT NOT NULL DEFAULT 'complete'"],
+    ["payload_json", "TEXT NOT NULL DEFAULT '{}'"],
+    ["attempts", "INTEGER NOT NULL DEFAULT 0"],
+    ["last_error", "TEXT"],
+  ];
+  for (const [name, definition] of additions) {
+    if (!existing.has(name)) {
+      await db.execAsync(`ALTER TABLE sync_outbox ADD COLUMN ${name} ${definition}`);
+    }
+  }
   return db;
 }
 
@@ -122,7 +150,7 @@ async function sendRequest<T>(path: string, init: RequestInit, retryAuth: boolea
     if (init.method === undefined || init.method === "GET") {
       const cached = await readCache<T>(path);
       if (cached !== null) {
-        offline = true;
+        setOffline(true);
         return cached;
       }
     }
@@ -143,7 +171,7 @@ async function sendRequest<T>(path: string, init: RequestInit, retryAuth: boolea
     throw new ApiError(message, response.status, code);
   }
 
-  offline = false;
+  setOffline(false);
   const result: T = await response.json();
   if (init.method === undefined || init.method === "GET") await saveCache(path, result);
   return result;
@@ -153,45 +181,224 @@ export function apiRequest<T>(path: string, init: RequestInit = {}) {
   return sendRequest<T>(path, init, true);
 }
 
-export async function queueLessonCompletion(lessonId: string) {
+export type SyncEntityType =
+  | "lesson_progress"
+  | "reflection"
+  | "focus_session"
+  | "habit_entry"
+  | "quiz_attempt";
+
+export async function queueOperation(input: {
+  entityType: SyncEntityType;
+  entityId: string;
+  operationType: string;
+  payload?: Record<string, unknown>;
+}) {
   const db = await database();
+  const existing = await db.getFirstAsync<{ operation_id: string }>(
+    "SELECT operation_id FROM sync_outbox WHERE entity_type = ? AND entity_id = ? AND operation_type = ? AND status = 'PENDING'",
+    input.entityType,
+    input.entityId,
+    input.operationType,
+  );
+  if (existing) {
+    await db.runAsync(
+      "UPDATE sync_outbox SET payload_json = ? WHERE operation_id = ?",
+      JSON.stringify(input.payload ?? {}),
+      existing.operation_id,
+    );
+    return existing.operation_id;
+  }
+  const operationId = Crypto.randomUUID();
   await db.runAsync(
-    "INSERT OR IGNORE INTO sync_outbox (operation_id, entity_id, created_at) VALUES (?, ?, ?)",
-    Crypto.randomUUID(),
-    lessonId,
+    "INSERT INTO sync_outbox (operation_id, entity_type, entity_id, operation_type, payload_json, created_at, status) VALUES (?, ?, ?, ?, ?, ?, 'PENDING')",
+    operationId,
+    input.entityType,
+    input.entityId,
+    input.operationType,
+    JSON.stringify(input.payload ?? {}),
     new Date().toISOString(),
   );
+  return operationId;
+}
+
+export async function queueLessonCompletion(lessonId: string) {
+  return queueOperation({
+    entityType: "lesson_progress",
+    entityId: lessonId,
+    operationType: "complete",
+    payload: {},
+  });
+}
+
+export async function queueLessonProgress(lessonId: string, lastPosition: number) {
+  return queueOperation({
+    entityType: "lesson_progress",
+    entityId: lessonId,
+    operationType: "progress",
+    payload: { lastPosition },
+  });
+}
+
+export async function queueReflection(input: {
+  reflectionDate: string;
+  mood: number | null;
+  proudOf: string | null;
+  challenges: string | null;
+  tomorrowIntention: string | null;
+}) {
+  return queueOperation({
+    entityType: "reflection",
+    entityId: Crypto.randomUUID(),
+    operationType: "upsert",
+    payload: { ...input },
+  });
+}
+
+export async function queueFocusSession(input: {
+  id: string;
+  plannedDuration: number;
+  elapsedSeconds: number;
+  taskDescription: string | null;
+  startedAt: string;
+}) {
+  return queueOperation({
+    entityType: "focus_session",
+    entityId: input.id,
+    operationType: "complete",
+    payload: {
+      plannedDuration: input.plannedDuration,
+      elapsedSeconds: input.elapsedSeconds,
+      taskDescription: input.taskDescription,
+      startedAt: input.startedAt,
+    },
+  });
+}
+
+export async function queueHabitEntry(habitId: string, entryDate: string, notes?: string) {
+  return queueOperation({
+    entityType: "habit_entry",
+    entityId: habitId,
+    operationType: "complete",
+    payload: { entryDate, ...(notes ? { notes } : {}) },
+  });
+}
+
+export async function queueQuizAttempt(input: {
+  attemptId: string;
+  quizId: string;
+  answers: Array<{
+    questionId: string;
+    selectedOptionIds?: string[];
+    selfAssessment?: "understood" | "review";
+  }>;
+  createdAt?: string;
+}) {
+  const operationId = await queueOperation({
+    entityType: "quiz_attempt",
+    entityId: input.attemptId,
+    operationType: "complete",
+    payload: { quizId: input.quizId, answers: input.answers },
+  });
+  if (input.createdAt) {
+    const db = await database();
+    await db.runAsync(
+      "UPDATE sync_outbox SET created_at = ? WHERE operation_id = ?",
+      input.createdAt,
+      operationId,
+    );
+  }
+  return operationId;
+}
+
+export async function getPendingSyncCount() {
+  const db = await database();
+  const row = await db.getFirstAsync<{ count: number }>(
+    "SELECT COUNT(*) AS count FROM sync_outbox WHERE status = 'PENDING'",
+  );
+  return row?.count ?? 0;
 }
 
 export async function syncOfflineChanges() {
   const db = await database();
   const operations = await db.getAllAsync<{
     operation_id: string;
+    entity_type: SyncEntityType;
     entity_id: string;
+    operation_type: string;
+    payload_json: string;
     created_at: string;
-  }>("SELECT operation_id, entity_id, created_at FROM sync_outbox WHERE status = 'PENDING' ORDER BY created_at ASC");
+  }>("SELECT operation_id, entity_type, entity_id, operation_type, payload_json, created_at FROM sync_outbox WHERE status = 'PENDING' ORDER BY created_at ASC");
   if (operations.length === 0) return 0;
-  const result = await apiRequest<{ results: Array<{ operationId: string; status: string }> }>("/api/v1/sync", {
-    method: "POST",
-    body: JSON.stringify({
-      operations: operations.map((operation) => ({
-        operationId: operation.operation_id,
-        entityType: "lesson_progress",
-        entityId: operation.entity_id,
-        operationType: "complete",
-        payload: {},
-        createdAt: operation.created_at,
-      })),
-    }),
-  });
+  let result: { results: Array<{ operationId: string; status: string; reason?: string }> };
+  try {
+    result = await apiRequest("/api/v1/sync", {
+      method: "POST",
+      body: JSON.stringify({
+        operations: operations.map((operation) => ({
+          operationId: operation.operation_id,
+          entityType: operation.entity_type,
+          entityId: operation.entity_id,
+          operationType: operation.operation_type,
+          payload: JSON.parse(operation.payload_json) as Record<string, unknown>,
+          createdAt: operation.created_at,
+        })),
+      }),
+    });
+  } catch (error) {
+    for (const operation of operations) {
+      await db.runAsync(
+        "UPDATE sync_outbox SET attempts = attempts + 1, last_error = ? WHERE operation_id = ?",
+        error instanceof Error ? error.message.slice(0, 300) : "Sync failed.",
+        operation.operation_id,
+      );
+    }
+    throw error;
+  }
   let synced = 0;
   for (const item of result.results) {
     if (item.status === "processed" || item.status === "already_processed") {
       await db.runAsync("DELETE FROM sync_outbox WHERE operation_id = ?", item.operationId);
       synced += 1;
     } else {
-      await db.runAsync("UPDATE sync_outbox SET status = 'FAILED' WHERE operation_id = ?", item.operationId);
+      await db.runAsync(
+        "UPDATE sync_outbox SET status = 'FAILED', attempts = attempts + 1, last_error = ? WHERE operation_id = ?",
+        item.reason ?? "The server rejected this change.",
+        item.operationId,
+      );
     }
   }
   return synced;
+}
+
+export async function retryFailedOperations() {
+  const db = await database();
+  await db.runAsync("UPDATE sync_outbox SET status = 'PENDING' WHERE status = 'FAILED'");
+  return syncOfflineChanges();
+}
+
+export async function downloadLesson(lessonId: string, locale: string) {
+  await apiRequest(`/api/v1/lessons/${lessonId}?locale=${locale}`);
+  await apiRequest(`/api/v1/lessons/${lessonId}/content?locale=${locale}`);
+  try {
+    await apiRequest(`/api/v1/lessons/${lessonId}/quiz?locale=${locale}`);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) throw error;
+  }
+  const db = await database();
+  await db.runAsync(
+    "INSERT OR REPLACE INTO api_cache (cache_key, json_data, updated_at) VALUES (?, ?, ?)",
+    `download:${lessonId}:${locale}`,
+    JSON.stringify({ locale, downloadedAt: new Date().toISOString() }),
+    new Date().toISOString(),
+  );
+}
+
+export async function isLessonDownloaded(lessonId: string, locale: string) {
+  const db = await database();
+  const row = await db.getFirstAsync<{ cache_key: string }>(
+    "SELECT cache_key FROM api_cache WHERE cache_key = ?",
+    `download:${lessonId}:${locale}`,
+  );
+  return row !== null;
 }

@@ -1,10 +1,10 @@
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum UserStatus {
@@ -44,6 +44,11 @@ model User {
   focusSessions  FocusSession[]
   habits         Habit[]
   reflections    DailyReflection[]
+  strengths      UserStrength[]
+  authTokens     AuthToken[]
+  deviceTokens   DeviceToken[]
+  notificationPreferences NotificationPreference[]
+  notifications  Notification[]
   syncOperations SyncOperation[]
   auditLogs      AuditLog[]       @relation("AuditActor")
   activities     UserActivity[]
@@ -123,9 +128,34 @@ model ConsentRecord {
   granted         Boolean
   grantedAt       DateTime?
   withdrawnAt     DateTime?
+  metadata        Json?
   user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, consentType])
+}
+
+model AuthToken {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, expiresAt])
+}
+
+model UserStrength {
+  id          String   @id @default(uuid())
+  userId      String
+  description String
+  category    String?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model AuditLog {
@@ -194,13 +224,27 @@ model AssessmentDefinition {
 model AssessmentSection {
   id           String               @id @default(uuid())
   assessmentId String
+  key          String?
   title        String
   description  String?
   order        Int
   assessment   AssessmentDefinition @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   questions    AssessmentQuestion[]
+  translations AssessmentSectionTranslation[]
 
   @@unique([assessmentId, order])
+  @@unique([assessmentId, key])
+}
+
+model AssessmentSectionTranslation {
+  id          String             @id @default(uuid())
+  sectionId   String
+  locale      String
+  title       String
+  description String?
+  section     AssessmentSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@unique([sectionId, locale])
 }
 
 model AssessmentQuestion {
@@ -266,6 +310,7 @@ model AssessmentAttempt {
   assessment       AssessmentDefinition   @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
   responses        AssessmentResponse[]
   result           AssessmentResult?
+  impacts          FunctionalImpact[]
 
   @@index([userId, startedAt])
 }
@@ -294,6 +339,21 @@ model AssessmentResult {
   recommendationSummary      String
   calculatedAt               DateTime          @default(now())
   attempt                    AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  impacts                    FunctionalImpact[]
+}
+
+model FunctionalImpact {
+  id          String            @id @default(uuid())
+  attemptId   String
+  resultId    String?
+  domain      String
+  impactLevel Int
+  description String?
+  attempt     AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  result      AssessmentResult? @relation(fields: [resultId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, domain])
+  @@index([resultId, domain])
 }
 
 model Course {
@@ -335,6 +395,7 @@ model LearningModule {
   translations     ModuleTranslation[]
   lessons          Lesson[]
   progress         ModuleProgress[]
+  learningPaths    LearningPathModule[]
 
   @@unique([courseId, slug])
   @@unique([courseId, order])
@@ -392,6 +453,7 @@ model Quiz {
   version     Int           @default(1)
   passingScore Int          @default(70)
   maxAttempts Int?
+  configuration Json?
   status      ContentStatus @default(DRAFT)
   lesson      Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   questions   QuizQuestion[]
@@ -455,6 +517,7 @@ model QuizAttempt {
   quizVersion Int          @default(1)
   status     String
   score      Int?
+  questionOrder Json?
   startedAt  DateTime     @default(now())
   completedAt DateTime?
   quiz       Quiz         @relation(fields: [quizId], references: [id], onDelete: Restrict)
@@ -682,4 +745,69 @@ model MediaAsset {
   updatedAt DateTime @updatedAt
 
   @@index([mediaType, createdAt])
+}
+
+model LearningPath {
+  id          String               @id @default(uuid())
+  name        String
+  description String
+  status      ContentStatus        @default(DRAFT)
+  order       Int                  @default(0)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  modules     LearningPathModule[]
+}
+
+model LearningPathModule {
+  id             String         @id @default(uuid())
+  learningPathId String
+  moduleId       String
+  order          Int
+  learningPath   LearningPath   @relation(fields: [learningPathId], references: [id], onDelete: Cascade)
+  module         LearningModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([learningPathId, moduleId])
+  @@unique([learningPathId, order])
+}
+
+model DeviceToken {
+  id        String   @id @default(uuid())
+  userId    String
+  platform  String
+  token     String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+}
+
+model NotificationPreference {
+  id           String   @id @default(uuid())
+  userId       String
+  category     String
+  enabled      Boolean  @default(true)
+  preferredTime String?
+  quietHours   Json?
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+}
+
+model Notification {
+  id          String    @id @default(uuid())
+  userId      String
+  type        String
+  title       String
+  body        String
+  status      String    @default("PENDING")
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status, scheduledAt])
 }

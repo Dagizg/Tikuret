@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import { SabaeanDivider } from "../components/SabaeanDivider";
-import { ApiError, apiRequest } from "../services/api";
+import { ApiError, apiRequest, queueReflection } from "../services/api";
 
 type Reflection = {
   reflectionDate: string;
@@ -30,6 +30,7 @@ export default function ReflectionScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [queued, setQueued] = useState(false);
 
   useEffect(() => {
     apiRequest<Reflection[]>("/api/v1/reflections")
@@ -51,20 +52,32 @@ export default function ReflectionScreen() {
     setSaving(true);
     setError(null);
     setSaved(false);
+    setQueued(false);
+    const payload = {
+      reflectionDate: todayDate(),
+      mood,
+      proudOf: proudOf.trim() || null,
+      challenges: challenges.trim() || null,
+      tomorrowIntention: tomorrowIntention.trim() || null,
+    };
     try {
       await apiRequest("/api/v1/reflections", {
         method: "POST",
-        body: JSON.stringify({
-          reflectionDate: todayDate(),
-          mood,
-          proudOf: proudOf.trim() || null,
-          challenges: challenges.trim() || null,
-          tomorrowIntention: tomorrowIntention.trim() || null,
-        }),
+        body: JSON.stringify(payload),
       });
       setSaved(true);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t("errorGeneric"));
+      if (!(requestError instanceof ApiError)) {
+        try {
+          await queueReflection(payload);
+          setQueued(true);
+          setSaved(true);
+        } catch {
+          setError(t("errorGeneric"));
+        }
+      } else {
+        setError(requestError.message);
+      }
     } finally {
       setSaving(false);
     }
