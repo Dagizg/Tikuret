@@ -90,6 +90,11 @@ button, input, textarea, select { font: inherit; }
 .cmsTable th { color: #777; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 .cmsTable td { line-height: 1.45; }
 .cmsTable small { display: block; margin-top: 4px; color: #777; }
+.cmsRowActions { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cmsIconButton { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; color: #3d5147; background: white; border: 1px solid #dfe5df; border-radius: 9px; cursor: pointer; }
+.cmsIconButton:hover { color: var(--forest); background: #eef3f0; border-color: #c6d0c9; }
+.cmsIconButton:focus-visible { outline: 2px solid #4d806a; outline-offset: 2px; }
+.cmsIconButton:disabled { opacity: .55; cursor: not-allowed; }
 .cmsStatus { display: inline-flex; padding: 5px 9px; color: #49534d; background: #edf0ed; border-radius: 100px; font-size: 11px; font-weight: 800; text-transform: uppercase; white-space: nowrap; }
 .cmsStatus[data-status="PUBLISHED"], .cmsStatus[data-status="APPROVED"] { color: #1d5b3c; background: #e4f2e9; }
 .cmsStatus[data-status="IN_REVIEW"] { color: #805509; background: #fff2d6; }
@@ -99,6 +104,29 @@ button, input, textarea, select { font: inherit; }
 .cmsDetails { padding-top: 12px; border-top: 1px solid #eee; }
 .cmsDetails summary { color: var(--forest); font-weight: 700; cursor: pointer; }
 .cmsDetails form { margin-top: 12px; }
+.cmsDrawerBackdrop { position: fixed; inset: 0; z-index: 80; width: 100%; height: 100%; padding: 0; background: #111a14a6; border: 0; animation: cmsDrawerFadeIn 180ms ease-out both; }
+.cmsDrawerPanel { position: fixed; top: 0; right: 0; z-index: 81; width: min(520px, 100vw); height: 100vh; height: 100dvh; overflow-y: auto; background: white; box-shadow: -16px 0 42px #1114; animation: cmsDrawerSlideIn 220ms cubic-bezier(.2,.8,.2,1) both; }
+.cmsDrawerHeader { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 22px; background: white; border-bottom: 1px solid #e8e4d8; }
+.cmsDrawerHeader h2 { margin: 0; color: var(--forest); }
+.cmsDrawerHeader .cmsMuted { margin: 6px 0 0; }
+.cmsDrawerContent { display: grid; gap: 16px; padding: 20px 22px 32px; }
+.cmsDrawerMeta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.cmsDrawerMeta div { display: grid; gap: 5px; min-width: 0; padding: 12px; background: #f6f5f0; border-radius: 11px; }
+.cmsDrawerMeta span { color: #777; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.cmsDrawerMeta strong { overflow-wrap: anywhere; font-size: 13px; }
+.cmsDrawerSection { min-width: 0; padding: 16px; border: 1px solid #e8e4d8; border-radius: 13px; }
+.cmsDrawerSection h3 { margin: 0; color: var(--forest); font-size: 16px; }
+.cmsDrawerSection ul { margin: 12px 0 0; padding-left: 20px; color: #555; font-size: 13px; line-height: 1.6; }
+.cmsDrawerPayload { max-height: 44vh; overflow: auto; padding: 12px; color: #4a4b46; background: #f6f5f0; border-radius: 9px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmsDrawerSectionHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cmsDrawerText { margin: 12px 0 0; color: #555; font-size: 13px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmsDrawerTakeaway { margin-top: 14px; padding: 12px; color: #4a4b46; background: #f6f5f0; border-left: 3px solid var(--gold); border-radius: 7px; font-size: 13px; }
+.cmsDrawerTakeaway p { margin: 6px 0 0; line-height: 1.55; white-space: pre-wrap; }
+@keyframes cmsDrawerSlideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes cmsDrawerFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@media(prefers-reduced-motion: reduce) {
+  .cmsDrawerBackdrop, .cmsDrawerPanel { animation-duration: .01ms; }
+}
 .cmsCheckRow { display: flex; flex-wrap: wrap; gap: 10px 16px; }
 .cmsCheck { display: flex; align-items: center; gap: 7px; font-size: 13px; }
 .cmsCheck input { width: auto; min-height: auto; accent-color: var(--forest); }
