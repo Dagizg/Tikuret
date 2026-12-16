@@ -7,7 +7,11 @@ import * as Crypto from "expo-crypto";
 import { colors } from "@tikuret/design-tokens";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { OfflineBanner } from "../../components/OfflineBanner";
-import { ApiError, apiRequest, queueQuizAttempt } from "../../services/api";
+import {
+  ApiError,
+  apiRequest,
+  queueQuizAttempt,
+} from "../../services/api";
 
 type Option = { id: string; order: number; label: string; isCorrect?: boolean };
 type Question = {
@@ -221,7 +225,7 @@ export default function QuizScreen() {
   };
 
   const submit = async () => {
-    if (!quiz || !attempt) return;
+    if (!lessonId || !quiz || !attempt) return;
     const missing = questions.find((question) => !currentHasAnswer(question));
     if (missing) {
       setError(t("answerEveryQuestion"));

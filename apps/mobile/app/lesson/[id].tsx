@@ -11,12 +11,18 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import {
+  getLessonStages,
+  isLessonStageUnlocked,
+  lessonStageNames,
+  type LessonStage,
+} from "@tikuret/contracts";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import {
   ApiError,
   apiRequest,
   isOffline,
-  queueLessonCompletion,
+  queueLessonStage,
 } from "../../services/api";
 
 type KnowledgeQuestion = { prompt: string; answer: string };
@@ -43,25 +49,40 @@ type Lesson = {
   contentLocale: string | null;
   translationFallback: boolean;
   module: { id: string; translation: { title: string } | null };
-  progress: { status: string; lastPosition: number | null } | null;
+  progress: {
+    status: string;
+    lastPosition: number | null;
+    completedStages: string[];
+  } | null;
   bookmarked: boolean;
 };
 type ModuleLesson = {
   id: string;
   order: number;
   slug: string;
+  hasQuiz: boolean;
   translation: { title: string } | null;
+  progress: {
+    status: string;
+    completedStages: string[];
+  } | null;
 };
 type ModuleLessons = { lessons: ModuleLesson[] };
 
 export default function LessonScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, stage: rawStage } = useLocalSearchParams<{
+    id: string;
+    stage?: string;
+  }>();
   const { t, i18n } = useTranslation();
+  const stageParam = Array.isArray(rawStage) ? rawStage[0] : rawStage;
+  const stage = lessonStageNames.find((item) => item === stageParam) ?? "reading";
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
+  const [stageQueued, setStageQueued] = useState(false);
   const [knowledgeVisible, setKnowledgeVisible] = useState<
     Record<string, boolean>
   >({});
@@ -77,6 +98,7 @@ export default function LessonScreen() {
     setLoading(true);
     setError(null);
     setLesson(null);
+    setStageQueued(false);
     apiRequest<Lesson>(`/api/v1/lessons/${id}?locale=${i18n.language}`)
       .then((result) => {
         if (active) {
@@ -128,34 +150,59 @@ export default function LessonScreen() {
     };
   }, [lesson?.module.id, i18n.language, sequenceRetry, t]);
 
-  const complete = async () => {
+  const completeStage = async (completedStage: LessonStage) => {
     if (!id) return;
     setBusy(true);
     setError(null);
     try {
-      await apiRequest(`/api/v1/progress/lessons/${id}/complete`, {
+      await apiRequest(`/api/v1/progress/lessons/${id}/stages/${completedStage}/complete`, {
         method: "POST",
       });
       setLesson((current) =>
         current
           ? {
               ...current,
-              progress: { status: "COMPLETED", lastPosition: null },
+              progress: {
+                status: completedStage === "reflection"
+                  ? "COMPLETED"
+                  : current.progress?.status ?? "IN_PROGRESS",
+                lastPosition: current.progress?.lastPosition ?? null,
+                completedStages: [
+                  ...new Set([
+                    ...(current.progress?.completedStages ?? []),
+                    completedStage,
+                  ]),
+                ],
+              },
             }
           : current,
       );
+      return true;
     } catch (requestError) {
       if (requestError instanceof TypeError) {
-        await queueLessonCompletion(id);
+        await queueLessonStage(id, completedStage);
         setOffline(true);
+        setStageQueued(true);
         setLesson((current) =>
           current
             ? {
                 ...current,
-                progress: { status: "COMPLETED", lastPosition: null },
+                progress: {
+                  status: completedStage === "reflection"
+                    ? "COMPLETED"
+                    : current.progress?.status ?? "IN_PROGRESS",
+                  lastPosition: current.progress?.lastPosition ?? null,
+                  completedStages: [
+                    ...new Set([
+                      ...(current.progress?.completedStages ?? []),
+                      completedStage,
+                    ]),
+                  ],
+                },
               }
             : current,
         );
+        return true;
       } else if (
         requestError instanceof ApiError &&
         requestError.status === 401
@@ -168,6 +215,7 @@ export default function LessonScreen() {
             : t("errorGeneric"),
         );
       }
+      return false;
     } finally {
       setBusy(false);
     }
@@ -195,30 +243,43 @@ export default function LessonScreen() {
 
   const lessonIndex =
     moduleLessons?.findIndex((item) => item.id === lesson?.id) ?? -1;
-  const nextLesson =
-    lessonIndex >= 0 ? moduleLessons?.[lessonIndex + 1] : undefined;
-  const isCompleted = lesson?.progress?.status === "COMPLETED";
-  const footerLabel = !isCompleted
-    ? busy
-      ? t("loading")
-      : t("completeLesson")
-    : nextLesson
-      ? t("nextLesson")
-      : t("quiz");
-  const continueLesson = () => {
-    if (!lesson || busy) return;
-    if (!isCompleted) {
-      void complete();
-    } else if (nextLesson) {
+  const moduleLesson =
+    lessonIndex >= 0 ? moduleLessons?.[lessonIndex] : undefined;
+  const hasQuiz = moduleLesson?.hasQuiz ?? false;
+  const progressRecords = [lesson?.progress, moduleLesson?.progress];
+  const completedStages = progressRecords.some(
+    (progress) => progress?.status === "COMPLETED",
+  )
+    ? getLessonStages(hasQuiz)
+    : [...new Set(progressRecords.flatMap((progress) => progress?.completedStages ?? []))];
+  const earlierLessonsCompleted = Boolean(
+    moduleLessons
+    && lessonIndex >= 0
+    && moduleLessons.slice(0, lessonIndex)
+      .every((item) => item.progress?.status === "COMPLETED"),
+  );
+  const stageUnlocked = Boolean(
+    moduleLesson
+    && earlierLessonsCompleted
+    && isLessonStageUnlocked(stage, completedStages, hasQuiz),
+  );
+  const takeawayText = lesson?.translation?.keyTakeaway?.trim()
+    || lesson?.translation?.contentBlocks
+      .flatMap((block) => block.type === "takeaway" ? [block.text] : [])
+      .join("\n\n");
+  const reflectionPrompts = lesson?.translation?.contentBlocks
+    .flatMap((block) => block.type === "reflection" ? [block.text] : []) ?? [];
+  const continueStage = async () => {
+    if (!lesson || busy || !stageUnlocked) return;
+    const saved = await completeStage(stage);
+    if (!saved) return;
+    if (stage === "reading") {
       router.replace({
         pathname: "/lesson/[id]",
-        params: { id: nextLesson.id },
+        params: { id: lesson.id, stage: "takeaway" },
       });
     } else {
-      router.push({
-        pathname: "/quiz/[lessonId]",
-        params: { lessonId: lesson.id },
-      });
+      router.back();
     }
   };
 
@@ -227,7 +288,9 @@ export default function LessonScreen() {
       <Stack.Screen
         options={{
           headerShown: true,
-          title: lesson?.translation?.title ?? t("readLesson"),
+          title: lesson
+            ? `${stage === "reading" ? t("lessonContent") : stage === "takeaway" ? t("lessonTakeaway") : t("lessonReflection")} · ${lesson.translation?.title ?? t("readLesson")}`
+            : t("readLesson"),
           headerBackTitle: lesson?.module.translation?.title ?? t("lessons"),
           headerTintColor: colors.forest,
           headerStyle: { backgroundColor: colors.supportingNeutral },
@@ -260,7 +323,14 @@ export default function LessonScreen() {
             </Pressable>
           </View>
         )}
-        {offline && <Text style={styles.offline}>{t("offline")}</Text>}
+        {lesson && moduleLessons === null && !sequenceError && (
+          <ActivityIndicator color={colors.forest} style={styles.loading} />
+        )}
+        {offline && (
+          <Text style={styles.offline}>
+            {stageQueued ? t("lessonStageQueued") : t("offline")}
+          </Text>
+        )}
         {lesson?.translationFallback && (
           <Text style={styles.fallback}>{t("contentFallback")}</Text>
         )}
@@ -270,44 +340,84 @@ export default function LessonScreen() {
             <Text style={styles.module}>
               {lesson.module.translation?.title}
             </Text>
+            <Text style={styles.stageLabel}>
+              {stage === "reading"
+                ? t("lessonContent")
+                : stage === "takeaway"
+                  ? t("lessonTakeaway")
+                  : t("lessonReflection")}
+            </Text>
             <Text style={styles.title}>{lesson.translation.title}</Text>
-            {lesson.estimatedDuration && (
-              <Text style={styles.duration}>
-                {lesson.estimatedDuration} {t("minutes")}
-              </Text>
+            {!stageUnlocked && moduleLessons !== null && (
+              <View style={styles.lockedCard}>
+                <Text style={styles.lockedText}>{t("lessonSequenceLocked")}</Text>
+              </View>
             )}
-            {lesson.translation.introduction && (
-              <Text style={styles.intro}>
-                {lesson.translation.introduction}
-              </Text>
+            {stageUnlocked && stage === "reading" && (
+              <>
+                {lesson.estimatedDuration && (
+                  <Text style={styles.duration}>
+                    {lesson.estimatedDuration} {t("minutes")}
+                  </Text>
+                )}
+                {lesson.translation.introduction && (
+                  <Text style={styles.intro}>
+                    {lesson.translation.introduction}
+                  </Text>
+                )}
+                {lesson.translation.contentBlocks
+                  .filter((block) =>
+                    block.type !== "takeaway"
+                    && block.type !== "reflection"
+                    && block.type !== "knowledge_check",
+                  )
+                  .map((block, index) => (
+                    <ContentBlock
+                      key={`${index}-${block.type}`}
+                      block={block}
+                      index={index}
+                      knowledgeVisible={knowledgeVisible}
+                      onToggleKnowledge={(key) =>
+                        setKnowledgeVisible((current) => ({
+                          ...current,
+                          [key]: !current[key],
+                        }))
+                      }
+                      t={t}
+                    />
+                  ))}
+                <View style={styles.actions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy}
+                    style={styles.secondaryButton}
+                    onPress={() => void toggleBookmark()}
+                  >
+                    <Text style={styles.secondaryText}>
+                      {lesson.bookmarked ? t("removeBookmark") : t("saveBookmark")}
+                    </Text>
+                  </Pressable>
+                </View>
+              </>
             )}
-            {lesson.translation.contentBlocks.map((block, index) => (
-              <ContentBlock
-                key={`${index}-${block.type}`}
-                block={block}
-                index={index}
-                knowledgeVisible={knowledgeVisible}
-                onToggleKnowledge={(key) =>
-                  setKnowledgeVisible((current) => ({
-                    ...current,
-                    [key]: !current[key],
-                  }))
-                }
-                t={t}
-              />
-            ))}
-            <View style={styles.actions}>
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy}
-                style={styles.secondaryButton}
-                onPress={() => void toggleBookmark()}
-              >
-                <Text style={styles.secondaryText}>
-                  {lesson.bookmarked ? t("removeBookmark") : t("saveBookmark")}
+            {stageUnlocked && stage === "takeaway" && (
+              <View style={styles.takeawayCard}>
+                <Text style={styles.takeawayText}>
+                  {takeawayText || t("takeawayUnavailable")}
                 </Text>
-              </Pressable>
-            </View>
+              </View>
+            )}
+            {stageUnlocked && stage === "reflection" && (
+              <View style={styles.reflectionCard}>
+                {reflectionPrompts.length
+                  ? reflectionPrompts.map((prompt, index) => (
+                      <Text key={`${index}-${prompt}`} style={styles.reflectionPrompt}>
+                        {prompt}
+                      </Text>
+                    ))
+                  : <Text style={styles.reflectionPrompt}>{t("reflectionPromptFallback")}</Text>}
+              </View>
+            )}
           </>
         )}
       </ScrollView>
@@ -316,26 +426,23 @@ export default function LessonScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityState={{
-              disabled: busy || (isCompleted && moduleLessons === null),
+              disabled: busy || moduleLessons === null || !stageUnlocked,
             }}
-            disabled={busy || (isCompleted && moduleLessons === null)}
+            disabled={busy || moduleLessons === null || !stageUnlocked}
             style={[
               styles.primaryButton,
-              (busy || (isCompleted && moduleLessons === null)) &&
+              (busy || moduleLessons === null || !stageUnlocked) &&
                 styles.disabled,
             ]}
-            onPress={continueLesson}
+            onPress={() => void continueStage()}
           >
             <Text style={styles.primaryText}>
-              {isCompleted && moduleLessons === null
+              {busy || moduleLessons === null
                 ? t("loading")
-                : footerLabel}
+                : stage === "reading"
+                  ? t("continueLesson")
+                  : t("lessonDone")}
             </Text>
-            {isCompleted && nextLesson && (
-              <Text numberOfLines={1} style={styles.primarySubtitle}>
-                {nextLesson.translation?.title ?? nextLesson.slug}
-              </Text>
-            )}
           </Pressable>
         </View>
       )}
@@ -426,6 +533,13 @@ const styles = StyleSheet.create({
   },
   fallback: { color: colors.terracotta, marginBottom: 12 },
   module: { color: colors.terracotta, fontWeight: "700" },
+  stageLabel: {
+    color: colors.terracotta,
+    fontSize: 13,
+    fontWeight: "800",
+    marginTop: 16,
+    letterSpacing: 0.4,
+  },
   title: {
     color: colors.ink,
     fontWeight: "800",
@@ -466,6 +580,47 @@ const styles = StyleSheet.create({
     padding: 16,
     marginTop: 8,
   },
+  takeawayCard: {
+    minHeight: 220,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.forestMuted,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: `${colors.forest}25`,
+    padding: 24,
+    marginTop: 24,
+  },
+  takeawayText: {
+    color: colors.forest,
+    fontSize: 24,
+    lineHeight: 36,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  reflectionCard: {
+    backgroundColor: colors.parchmentCard,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.parchmentBorder,
+    padding: 18,
+    marginTop: 20,
+  },
+  reflectionPrompt: {
+    color: colors.ink,
+    fontSize: 18,
+    lineHeight: 29,
+    paddingVertical: 8,
+  },
+  lockedCard: {
+    backgroundColor: colors.parchmentCard,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.parchmentBorder,
+    padding: 18,
+    marginTop: 24,
+  },
+  lockedText: { color: colors.inkMuted, lineHeight: 23, fontWeight: "700" },
   blockTitle: {
     color: colors.forest,
     fontSize: 16,

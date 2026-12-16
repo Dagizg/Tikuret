@@ -59,7 +59,7 @@ the learner so resumes are consistent.
 | Model | Purpose |
 | --- | --- |
 | `UserEnrollment` | Course enrollment. |
-| `LessonProgress`, `ModuleProgress` | Completion and position. |
+| `LessonProgress`, `ModuleProgress` | Lesson-card stage completion, lesson status, and position. |
 | `Bookmark` | Saved lessons. |
 | `FocusSession`, `FocusDistraction` | Focus timer, pauses, elapsed seconds, distractions. |
 | `DailyReflection` | Mood and private daily reflection fields. |
@@ -83,6 +83,7 @@ Current migrations:
 - `20261215130000_assessment_notifications_learning_paths`
 - `20261215140000_quiz_attempt_question_order`
 - `20261215150000_assessment_section_translations`
+- `20261215160000_sequential_lesson_stages`
 
 Commands:
 

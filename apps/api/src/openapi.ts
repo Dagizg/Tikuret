@@ -116,6 +116,14 @@ const paths: Record<string, Record<string, Operation>> = {
   "/api/v1/progress/lessons/{id}/complete": {
     post: op("Mark a lesson complete", "Learner", { parameters: [pathParameter("id", "Lesson id or slug")] }),
   },
+  "/api/v1/progress/lessons/{id}/stages/{stage}/complete": {
+    post: op("Complete an unlocked lesson card", "Learner", {
+      parameters: [
+        pathParameter("id", "Lesson id"),
+        pathParameter("stage", "Lesson card stage"),
+      ],
+    }),
+  },
   "/api/v1/recommendations": {
     get: op("List active module recommendations", "Learner"),
   },

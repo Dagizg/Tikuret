@@ -1,17 +1,60 @@
-import { useEffect, useState } from "react";
-import { Stack, useLocalSearchParams, router } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { Stack, useFocusEffect, useLocalSearchParams, router } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import {
+  Animated,
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import {
+  getLessonStages,
+  isLessonStageUnlocked,
+  nextLessonStage,
+  type LessonStage,
+} from "@tikuret/contracts";
+import { ModuleThumbnail } from "../../components/ModuleThumbnail";
 import { apiRequest } from "../../services/api";
+import { lessonGroupTitle } from "../../lib/lessonGroupTitles";
+
+const HERO_HEIGHT = 300;
+const STICKY_HEADER_HEIGHT = 56;
+const STICKY_THRESHOLD = HERO_HEIGHT / 2;
+const MODULE_BODY_OVERLAP = 28;
+const MODULE_BODY_PADDING_TOP = 24;
+const FLOATING_BACK_BUTTON_SIZE = 42;
+const FLOATING_BACK_BUTTON_TOP = 5;
+
+function completedStagesFor(lesson: Lesson) {
+  return lesson.progress?.status === "COMPLETED"
+    ? getLessonStages(lesson.hasQuiz)
+    : lesson.progress?.completedStages ?? [];
+}
+
+function stageLabel(stage: LessonStage, t: (key: string) => string) {
+  switch (stage) {
+    case "reading":
+      return t("lessonContent");
+    case "takeaway":
+      return t("lessonTakeaway");
+    case "quiz":
+      return t("quiz");
+    case "reflection":
+      return t("lessonReflection");
+  }
+}
 
 type Translation = {
   locale: string;
@@ -26,7 +69,12 @@ type Lesson = {
   estimatedDuration: number | null;
   translation: { locale: string; title: string } | null;
   translationFallback: boolean;
-  progress: { status: string; lastPosition: number | null } | null;
+  hasQuiz: boolean;
+  progress: {
+    status: string;
+    lastPosition: number | null;
+    completedStages: string[];
+  } | null;
 };
 type Module = {
   id: string;
@@ -41,12 +89,36 @@ type Module = {
 export default function ModuleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [module, setModule] = useState<Module | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [stickyHeaderVisible, setStickyHeaderVisible] = useState(false);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const floatingBackFadeStart =
+    HERO_HEIGHT -
+    MODULE_BODY_OVERLAP +
+    MODULE_BODY_PADDING_TOP -
+    insets.top -
+    FLOATING_BACK_BUTTON_TOP -
+    FLOATING_BACK_BUTTON_SIZE;
+  const floatingBackOpacity = scrollY.interpolate({
+    inputRange: [
+      Math.max(0, floatingBackFadeStart),
+      Math.max(1, floatingBackFadeStart + FLOATING_BACK_BUTTON_SIZE),
+    ],
+    outputRange: [1, 0],
+    extrapolate: "clamp",
+  });
+  const title = module?.translation?.title ?? module?.slug ?? t("lessons");
   const firstIncompleteLesson = module?.lessons.find(
     (lesson) => lesson.progress?.status !== "COMPLETED",
   );
   const actionLesson = firstIncompleteLesson ?? module?.lessons[0];
+  const actionStages = actionLesson ? completedStagesFor(actionLesson) : [];
+  const actionStage = actionLesson
+    ? nextLessonStage(actionStages, actionLesson.hasQuiz) ?? "reading"
+    : "reading";
   const allLessonsCompleted =
     Boolean(module?.lessons.length) && !firstIncompleteLesson;
   const actionLabel = allLessonsCompleted
@@ -54,32 +126,59 @@ export default function ModuleScreen() {
     : firstIncompleteLesson?.progress?.status === "IN_PROGRESS"
       ? t("continueLesson")
       : t("startLesson");
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const offsetY = event.nativeEvent.contentOffset.y;
+      scrollY.setValue(offsetY);
+      setStickyHeaderVisible(offsetY > STICKY_THRESHOLD);
+    },
+    [scrollY],
+  );
+  const goBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)/learn");
+    }
+  };
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!id) return;
+    let active = true;
     apiRequest<Module>(`/api/v1/modules/${id}`)
-      .then(setModule)
-      .catch(() => setError(t("errorGeneric")));
-  }, [id, t]);
+      .then((result) => {
+        if (active) {
+          setModule(result);
+          setError(null);
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : t("errorGeneric"),
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, t]));
 
   return (
     <SafeAreaView edges={["left", "right", "bottom"]} style={styles.safe}>
+      <StatusBar style={module && !stickyHeaderVisible ? "light" : "dark"} />
       <Stack.Screen
         options={{
-          headerShown: true,
-          title: module?.translation?.title ?? t("lessons"),
-          headerBackTitle: t("learn"),
-          headerTintColor: colors.forest,
-          headerStyle: { backgroundColor: colors.supportingNeutral },
-          headerTitleStyle: {
-            color: colors.forest,
-            fontSize: 16,
-            fontWeight: "800",
-          },
-          headerShadowVisible: false,
+          headerShown: false,
         }}
       />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
         {!module && !error && (
           <ActivityIndicator color={colors.forest} style={styles.loading} />
         )}
@@ -90,75 +189,198 @@ export default function ModuleScreen() {
         )}
         {module && (
           <>
-            {module.translationFallback && (
-              <Text style={styles.fallback}>{t("contentFallback")}</Text>
-            )}
-            <Text style={styles.eyebrow}>MODULE {module.order}</Text>
-            <Text style={styles.title}>
-              {module.translation?.title ?? module.slug}
-            </Text>
-            {module.translation?.description && (
-              <Text style={styles.description}>
-                {module.translation.description}
-              </Text>
-            )}
-            {module.translation?.objectives?.length ? (
-              <View style={styles.objectives}>
-                <Text style={styles.sectionTitle}>የትምህርቱ ዋና ዓላማዎች</Text>
-                {module.translation.objectives.map((objective, index) => (
-                  <Text key={`${index}-${objective}`} style={styles.objective}>
-                    • {objective}
-                  </Text>
-                ))}
+            <View style={[styles.hero, { width, height: HERO_HEIGHT }]}>
+              <ModuleThumbnail
+                order={module.order}
+                width={width}
+                height={HERO_HEIGHT}
+                borderRadius={0}
+              />
+              <View pointerEvents="none" style={styles.heroScrim} />
+              <View pointerEvents="none" style={styles.heroTitle}>
+                <Text style={styles.heroEyebrow}>MODULE {module.order}</Text>
+                <Text numberOfLines={2} style={styles.heroTitleText}>
+                  {title}
+                </Text>
               </View>
-            ) : null}
-            <Text style={styles.sectionTitle}>{t("lessons")}</Text>
-            {module.lessons.map((lesson) => (
-              <Pressable
-                accessibilityRole="button"
-                key={lesson.id}
-                style={styles.lesson}
-                onPress={() =>
-                  router.push({
-                    pathname: "/lesson/[id]",
-                    params: { id: lesson.id },
-                  })
-                }
-              >
-                <View style={styles.lessonOrder}>
-                  <Text style={styles.lessonOrderText}>
-                    {lesson.progress?.status === "COMPLETED"
-                      ? "✓"
-                      : lesson.order}
-                  </Text>
-                </View>
-                <View style={styles.lessonCopy}>
-                  <Text style={styles.lessonTitle}>
-                    {lesson.translation?.title ?? lesson.slug}
-                  </Text>
-                  {lesson.estimatedDuration && (
-                    <Text style={styles.duration}>
-                      {lesson.estimatedDuration} {t("minutes")}
+            </View>
+            <View style={styles.moduleBody}>
+              {module.translationFallback && (
+                <Text style={styles.fallback}>{t("contentFallback")}</Text>
+              )}
+              {module.translation?.description && (
+                <Text style={styles.description}>
+                  {module.translation.description}
+                </Text>
+              )}
+              {module.translation?.objectives?.length ? (
+                <View style={styles.objectives}>
+                  <Text style={styles.objectivesTitle}>የትምህርቱ ዋና ዓላማዎች</Text>
+                  {module.translation.objectives.map((objective, index) => (
+                    <Text
+                      key={`${index}-${objective}`}
+                      style={styles.objective}
+                    >
+                      • {objective}
                     </Text>
-                  )}
+                  ))}
                 </View>
-                <Text style={styles.arrow}>›</Text>
-              </Pressable>
-            ))}
+              ) : null}
+              <Text style={styles.sectionTitle}>{t("lessons")}</Text>
+              {module.lessons.map((lesson, lessonIndex) => {
+                const completedStages = completedStagesFor(lesson);
+                const earlierLessonsCompleted = module.lessons
+                  .slice(0, lessonIndex)
+                  .every((earlier) => earlier.progress?.status === "COMPLETED");
+                const lessonTitle = lesson.translation?.title ?? lesson.slug;
+                const stages = getLessonStages(lesson.hasQuiz);
+                return (
+                  <View key={lesson.id} style={styles.lessonGroup}>
+                    <View style={styles.groupHeading}>
+                      <Text style={styles.groupNumberText}>{lesson.order}</Text>
+                      <Text style={styles.groupTitle}>
+                        {lessonGroupTitle(
+                          module.order,
+                          lesson.order,
+                          lesson.translation?.locale
+                            ?? module.translation?.locale
+                            ?? "am",
+                          lessonTitle,
+                        )}
+                      </Text>
+                    </View>
+                    {stages.map((stage, stageIndex) => {
+                      const completed = completedStages.includes(stage);
+                      const unlocked = earlierLessonsCompleted
+                        && isLessonStageUnlocked(
+                          stage,
+                          completedStages,
+                          lesson.hasQuiz,
+                        );
+                      return (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: !unlocked }}
+                          disabled={!unlocked}
+                          key={stage}
+                          style={[
+                            styles.stageCard,
+                            !unlocked && styles.stageCardLocked,
+                          ]}
+                          onPress={() => {
+                            if (stage === "quiz") {
+                              router.push({
+                                pathname: "/quiz/[lessonId]",
+                                params: { lessonId: lesson.id },
+                              });
+                              return;
+                            }
+                            router.push({
+                              pathname: "/lesson/[id]",
+                              params: { id: lesson.id, stage },
+                            });
+                          }}
+                        >
+                          <ModuleThumbnail
+                            order={module.order * 4 + lesson.order}
+                            width={52}
+                            height={52}
+                            borderRadius={12}
+                          />
+                          <View style={styles.stageCopy}>
+                            <Text style={styles.stageTitle}>
+                              {stageLabel(stage, t)}
+                            </Text>
+                            <Text style={styles.stageStatus}>
+                              {completed
+                                ? t("completed")
+                                : unlocked
+                                  ? t("lessonReady")
+                                  : t("lessonLocked")}
+                            </Text>
+                          </View>
+                          <View
+                            style={[
+                              styles.stageNumber,
+                              completed && styles.stageNumberCompleted,
+                              !unlocked && styles.stageNumberLocked,
+                            ]}
+                          >
+                            <Text style={styles.stageNumberText}>
+                              {completed ? "✓" : unlocked ? stageIndex + 1 : "•"}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                );
+              })}
+            </View>
           </>
         )}
       </ScrollView>
+      {module && (
+        <Animated.View
+          style={[
+            styles.floatingBackButton,
+            {
+              top: insets.top + FLOATING_BACK_BUTTON_TOP,
+              opacity: floatingBackOpacity,
+            },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("back")}
+            onPress={goBack}
+            style={styles.heroBackButton}
+          >
+            <Text style={styles.backIcon}>‹</Text>
+          </Pressable>
+        </Animated.View>
+      )}
+      {module && stickyHeaderVisible && (
+        <View
+          style={[
+            styles.stickyHeader,
+            {
+              height: STICKY_HEADER_HEIGHT + insets.top,
+              paddingTop: insets.top,
+            },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("back")}
+            onPress={goBack}
+            style={styles.stickyBackButton}
+          >
+            <Text style={styles.stickyBackIcon}>‹</Text>
+          </Pressable>
+          <Text numberOfLines={1} style={styles.stickyTitle}>
+            {title}
+          </Text>
+        </View>
+      )}
       {actionLesson && (
         <View style={styles.footer}>
           <Pressable
             accessibilityRole="button"
             style={styles.primaryButton}
-            onPress={() =>
-              router.push({
-                pathname: "/lesson/[id]",
-                params: { id: actionLesson.id },
-              })
-            }
+            onPress={() => {
+              if (actionStage === "quiz") {
+                router.push({
+                  pathname: "/quiz/[lessonId]",
+                  params: { lessonId: actionLesson.id },
+                });
+              } else {
+                router.push({
+                  pathname: "/lesson/[id]",
+                  params: { id: actionLesson.id, stage: actionStage },
+                });
+              }
+            }}
           >
             <Text style={styles.primaryText}>{actionLabel}</Text>
             <Text numberOfLines={1} style={styles.primarySubtitle}>
@@ -173,24 +395,66 @@ export default function ModuleScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 28 },
+  content: { paddingBottom: 28 },
   loading: { marginTop: 40 },
   error: { color: colors.terracotta },
   fallback: { color: colors.terracotta, marginBottom: 12 },
-  eyebrow: {
-    color: colors.terracotta,
+  hero: { position: "relative", justifyContent: "flex-end" },
+  heroScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(16, 35, 27, 0.4)",
+  },
+  floatingBackButton: {
+    position: "absolute",
+    left: 18,
+    zIndex: 4,
+    elevation: 4,
+  },
+  heroBackButton: {
+    width: FLOATING_BACK_BUTTON_SIZE,
+    height: FLOATING_BACK_BUTTON_SIZE,
+    borderRadius: FLOATING_BACK_BUTTON_SIZE / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(16, 35, 27, 0.48)",
+  },
+  backIcon: {
+    color: colors.parchmentCard,
+    fontSize: 38,
+    lineHeight: 42,
+    marginTop: -4,
+  },
+  heroTitle: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 20,
+    paddingBottom: 48,
+  },
+  heroEyebrow: {
+    color: colors.parchmentCard,
     fontSize: 12,
     fontWeight: "800",
-    letterSpacing: 0.6,
+    letterSpacing: 0.8,
   },
-  title: {
-    color: colors.forest,
-    fontSize: 28,
-    lineHeight: 36,
+  heroTitleText: {
+    color: colors.parchmentCard,
+    fontSize: 30,
+    lineHeight: 38,
     fontWeight: "800",
     marginTop: 8,
   },
-  description: { color: colors.inkMuted, lineHeight: 23, marginTop: 10 },
+  moduleBody: {
+    marginTop: -MODULE_BODY_OVERLAP,
+    paddingHorizontal: 20,
+    paddingTop: MODULE_BODY_PADDING_TOP,
+    paddingBottom: 20,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: colors.supportingNeutral,
+  },
+  description: { color: colors.inkMuted, lineHeight: 23, marginBottom: 8 },
   objectives: {
     backgroundColor: colors.forestMuted,
     borderRadius: 22,
@@ -200,6 +464,12 @@ const styles = StyleSheet.create({
     marginTop: 20,
     gap: 8,
   },
+  objectivesTitle: {
+    color: colors.ink,
+    fontSize: 17,
+    fontWeight: "800",
+    marginBottom: 2,
+  },
   sectionTitle: {
     color: colors.ink,
     fontSize: 18,
@@ -208,30 +478,86 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   objective: { color: colors.inkMuted, lineHeight: 22 },
-  lesson: {
+  lessonGroup: {
+    marginBottom: 22,
+    gap: 9,
+  },
+  groupHeading: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 8,
+    marginBottom: 2,
+  },
+  groupNumberText: {
+    color: colors.terracotta,
+    fontSize: 18,
+    fontWeight: "800",
+  },
+  groupTitle: { color: colors.ink, fontWeight: "800", fontSize: 18, flexShrink: 1 },
+  stageCard: {
     backgroundColor: colors.parchmentCard,
     borderWidth: 1,
     borderColor: colors.parchmentBorder,
-    borderRadius: 20,
-    padding: 14,
-    marginBottom: 10,
+    borderRadius: 15,
+    padding: 9,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
   },
-  lessonOrder: {
-    width: 38,
-    height: 38,
+  stageCardLocked: { opacity: 0.58 },
+  stageCopy: { flex: 1 },
+  stageTitle: { color: colors.ink, fontWeight: "700" },
+  stageStatus: { color: colors.inkMuted, fontSize: 12, marginTop: 4 },
+  stageNumber: {
+    width: 28,
+    height: 28,
     borderRadius: 14,
-    backgroundColor: colors.parchmentSubtle,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: colors.parchmentSubtle,
   },
-  lessonOrderText: { color: colors.forest, fontWeight: "800" },
-  lessonCopy: { flex: 1 },
-  lessonTitle: { color: colors.ink, fontWeight: "700" },
-  duration: { color: colors.inkMuted, marginTop: 5, fontSize: 12 },
-  arrow: { fontSize: 24, color: colors.forest },
+  stageNumberCompleted: { backgroundColor: colors.forestMuted },
+  stageNumberLocked: { backgroundColor: colors.parchmentSubtle },
+  stageNumberText: { color: colors.forest, fontWeight: "800" },
+  stickyHeader: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 18,
+    backgroundColor: colors.supportingNeutral,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.parchmentBorder,
+    zIndex: 2,
+    elevation: 3,
+  },
+  stickyBackButton: {
+    width: FLOATING_BACK_BUTTON_SIZE,
+    height: FLOATING_BACK_BUTTON_SIZE,
+    borderRadius: FLOATING_BACK_BUTTON_SIZE / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.parchmentCard,
+    shadowColor: colors.ink,
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  stickyBackIcon: {
+    color: colors.forest,
+    fontSize: 38,
+    lineHeight: 42,
+    marginTop: -4,
+  },
+  stickyTitle: {
+    flex: 1,
+    color: colors.forest,
+    fontSize: 16,
+    fontWeight: "800",
+    marginLeft: 4,
+  },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 12,

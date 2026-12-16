@@ -6,7 +6,14 @@ import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { registerSchema, loginSchema } from "@tikuret/contracts";
+import {
+  getLessonStages,
+  isLessonStageUnlocked,
+  lessonStageNames,
+  nextLessonStage,
+  registerSchema,
+  loginSchema,
+} from "@tikuret/contracts";
 import { prisma } from "./db.js";
 import {
   accessTokenSecret,
@@ -31,6 +38,7 @@ import {
   type QuizQuestionRecord,
 } from "./modules/quizzes/scoring.js";
 import { parseQuizConfiguration, shuffle } from "./modules/quizzes/configuration.js";
+import { completeLessonStage } from "./modules/learning/progress.js";
 import { rateLimit } from "./middleware/rate-limit.js";
 import { openapiDocument } from "./openapi.js";
 
@@ -700,7 +708,10 @@ app.get("/api/v1/modules/:id", async (c) => {
       lessons: {
         where: { status: "PUBLISHED" },
         orderBy: { order: "asc" },
-        include: { translations: true },
+        include: {
+          translations: true,
+          quizzes: { where: { status: "PUBLISHED" }, select: { id: true } },
+        },
       },
     },
   });
@@ -708,7 +719,7 @@ app.get("/api/v1/modules/:id", async (c) => {
   const userId = await authenticate(c);
   const progress = userId ? await prisma.lessonProgress.findMany({
     where: { userId, lessonId: { in: module.lessons.map((lesson) => lesson.id) } },
-    select: { lessonId: true, status: true, lastPosition: true },
+    select: { lessonId: true, status: true, lastPosition: true, completedStages: true },
   }) : [];
   const progressByLesson = new Map(progress.map((item) => [item.lessonId, item]));
   return c.json({
@@ -723,7 +734,15 @@ app.get("/api/v1/modules/:id", async (c) => {
       order: lesson.order,
       estimatedDuration: lesson.estimatedDuration,
       ...translationFor(lesson.translations, locale),
-      progress: progressByLesson.get(lesson.id) ?? null,
+      hasQuiz: lesson.quizzes.length > 0,
+      progress: progressByLesson.has(lesson.id)
+        ? {
+            ...progressByLesson.get(lesson.id)!,
+            completedStages: progressByLesson.get(lesson.id)!.status === "COMPLETED"
+              ? getLessonStages(lesson.quizzes.length > 0)
+              : progressByLesson.get(lesson.id)!.completedStages,
+          }
+        : null,
     })),
   });
 });
@@ -807,9 +826,38 @@ app.post("/api/v1/quizzes/:id/attempts", async (c) => {
       lesson: { status: "PUBLISHED", module: { status: "PUBLISHED", course: { status: "PUBLISHED" } } },
     },
     orderBy: { version: "desc" },
-    include: { questions: { select: { id: true, order: true } } },
+    include: {
+      questions: { select: { id: true, order: true } },
+      lesson: { select: { id: true, moduleId: true, order: true } },
+    },
   });
   if (!quiz) return c.json({ error: "NOT_FOUND", message: "Published quiz not found." }, 404);
+  const [progress, earlierIncompleteLesson] = await Promise.all([
+    prisma.lessonProgress.findUnique({
+      where: { userId_lessonId: { userId, lessonId: quiz.lesson.id } },
+    }),
+    prisma.lesson.findFirst({
+      where: {
+        moduleId: quiz.lesson.moduleId,
+        status: "PUBLISHED",
+        order: { lt: quiz.lesson.order },
+        progress: { none: { userId, status: "COMPLETED" } },
+      },
+      select: { id: true },
+    }),
+  ]);
+  const completedStages = progress?.status === "COMPLETED"
+    ? getLessonStages(true)
+    : progress?.completedStages ?? [];
+  if (
+    earlierIncompleteLesson
+    || !isLessonStageUnlocked("quiz", completedStages, true)
+  ) {
+    return c.json({
+      error: "STAGE_LOCKED",
+      message: "Complete the previous lesson cards before starting the knowledge check.",
+    }, 409);
+  }
   if (quiz.maxAttempts !== null) {
     const attemptCount = await prisma.quizAttempt.count({ where: { userId, quizId: quiz.id } });
     if (attemptCount >= quiz.maxAttempts) {
@@ -986,12 +1034,12 @@ app.post("/api/v1/quiz-attempts/:id/submit", async (c) => {
     return c.json({ error: "INVALID_ANSWER", message: graded.reason }, 400);
   }
   const now = new Date();
-  await prisma.$transaction([
-    prisma.quizAttempt.update({
+  const stageResult = await prisma.$transaction(async (transaction) => {
+    await transaction.quizAttempt.update({
       where: { id: attempt.id },
       data: { status: "COMPLETED", score: graded.grade.score, completedAt: now },
-    }),
-    prisma.userActivity.create({
+    });
+    await transaction.userActivity.create({
       data: {
         userId,
         activityType: "QUIZ_COMPLETED",
@@ -1002,8 +1050,21 @@ app.post("/api/v1/quiz-attempts/:id/submit", async (c) => {
           quizVersion: attempt.quizVersion,
         },
       },
-    }),
-  ]);
+    });
+    return completeLessonStage(
+      transaction,
+      userId,
+      attempt.quiz.lessonId,
+      "quiz",
+      now,
+    );
+  });
+  if (!stageResult.ok) {
+    return c.json({
+      error: stageResult.error,
+      message: stageResult.message,
+    }, stageResult.status);
+  }
   return c.json(quizResultPayload({
     ...attempt,
     score: graded.grade.score,
@@ -1039,15 +1100,29 @@ app.post("/api/v1/progress/lessons/:id/complete", async (c) => {
   const lessonId = c.req.param("id");
   const lesson = await prisma.lesson.findFirst({
     where: { id: lessonId, status: "PUBLISHED", module: { status: "PUBLISHED", course: { status: "PUBLISHED" } } },
-    select: { id: true, moduleId: true },
+    select: {
+      id: true,
+      moduleId: true,
+      quizzes: { where: { status: "PUBLISHED" }, select: { id: true } },
+    },
   });
   if (!lesson) return c.json({ error: "NOT_FOUND", message: "Published lesson not found." }, 404);
   const now = new Date();
   await prisma.$transaction(async (transaction) => {
     await transaction.lessonProgress.upsert({
       where: { userId_lessonId: { userId, lessonId } },
-      create: { userId, lessonId, status: "COMPLETED", completedAt: now },
-      update: { status: "COMPLETED", completedAt: now },
+      create: {
+        userId,
+        lessonId,
+        status: "COMPLETED",
+        completedStages: getLessonStages(lesson.quizzes.length > 0),
+        completedAt: now,
+      },
+      update: {
+        status: "COMPLETED",
+        completedStages: getLessonStages(lesson.quizzes.length > 0),
+        completedAt: now,
+      },
     });
     const [lessonCount, completedCount] = await Promise.all([
       transaction.lesson.count({ where: { moduleId: lesson.moduleId, status: "PUBLISHED" } }),
@@ -1080,6 +1155,28 @@ app.post("/api/v1/progress/lessons/:id/complete", async (c) => {
     });
   });
   return c.json({ lessonId, status: "COMPLETED" });
+});
+
+app.post("/api/v1/progress/lessons/:id/stages/:stage/complete", async (c) => {
+  const userId = await requireUser(c);
+  if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+  const parsedStage = z.enum(lessonStageNames).safeParse(c.req.param("stage"));
+  if (!parsedStage.success) {
+    return c.json({ error: "VALIDATION_ERROR", message: "Lesson stage is invalid." }, 400);
+  }
+  const result = await prisma.$transaction((transaction) =>
+    completeLessonStage(
+      transaction,
+      userId,
+      c.req.param("id"),
+      parsedStage.data,
+      new Date(),
+    ),
+  );
+  if (!result.ok) {
+    return c.json({ error: result.error, message: result.message }, result.status);
+  }
+  return c.json(result);
 });
 
 app.put("/api/v1/users/me/goals", zValidator("json", goalsInput), async (c) => {
@@ -1224,7 +1321,12 @@ app.get("/api/v1/home", async (c) => {
         progress: { none: { userId, status: "COMPLETED" } },
       },
       orderBy: [{ module: { order: "asc" } }, { order: "asc" }],
-      include: { translations: true, module: { include: { translations: true } } },
+      include: {
+        translations: true,
+        module: { include: { translations: true } },
+        progress: { where: { userId }, select: { status: true, completedStages: true } },
+        quizzes: { where: { status: "PUBLISHED" }, select: { id: true } },
+      },
     }),
     prisma.recommendation.findMany({
       where: { userId, status: "ACTIVE", targetType: "module" },
@@ -1247,6 +1349,12 @@ app.get("/api/v1/home", async (c) => {
       slug: nextLesson.slug,
       ...translationFor(nextLesson.translations, profile?.preferredLanguage ?? "am"),
       module: translationFor(nextLesson.module.translations, profile?.preferredLanguage ?? "am"),
+      nextStage: nextLessonStage(
+        nextLesson.progress[0]?.status === "COMPLETED"
+          ? getLessonStages(nextLesson.quizzes.length > 0)
+          : nextLesson.progress[0]?.completedStages ?? [],
+        nextLesson.quizzes.length > 0,
+      ) ?? "reading",
     } : null,
     recommendations: recommendations.flatMap((recommendation) => {
       const module = recommendedModules.find((item) => item.id === recommendation.targetId);
@@ -2684,7 +2792,8 @@ app.delete("/api/v1/habits/:id/entries/:entryId", async (c) => {
         };
 
         if (operation.entityType === "lesson_progress") {
-          if (!["complete", "progress"].includes(operation.operationType)) {
+          const isStageOperation = operation.operationType.startsWith("stage:");
+          if (!["complete", "progress"].includes(operation.operationType) && !isStageOperation) {
             return reject("Unsupported lesson progress operation.");
           }
           const lesson = await transaction.lesson.findFirst({
@@ -2693,9 +2802,34 @@ app.delete("/api/v1/habits/:id/entries/:entryId", async (c) => {
               status: "PUBLISHED",
               module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
             },
-            select: { id: true, moduleId: true },
+            select: {
+              id: true,
+              moduleId: true,
+              order: true,
+              quizzes: { where: { status: "PUBLISHED" }, select: { id: true } },
+            },
           });
           if (!lesson) return reject("The lesson is not available for progress updates.");
+          if (isStageOperation) {
+            const stageName = operation.operationType.slice("stage:".length);
+            const parsedStage = z.enum(lessonStageNames).safeParse(stageName);
+            if (
+              !parsedStage.success
+              || operation.payload.stage !== parsedStage.data
+            ) {
+              return reject("The lesson stage is invalid.");
+            }
+            const completed = await completeLessonStage(
+              transaction,
+              userId,
+              lesson.id,
+              parsedStage.data,
+              now,
+            );
+            if (!completed.ok) return reject(completed.message);
+            await markProcessed();
+            return { operationId: operation.operationId, status: "processed" };
+          }
           if (operation.operationType === "progress") {
             const position = typeof operation.payload.lastPosition === "number"
               ? Math.max(0, Math.trunc(operation.payload.lastPosition))
@@ -2710,8 +2844,19 @@ app.delete("/api/v1/habits/:id/entries/:entryId", async (c) => {
           }
           await transaction.lessonProgress.upsert({
             where: { userId_lessonId: { userId, lessonId: lesson.id } },
-            create: { userId, lessonId: lesson.id, status: "COMPLETED", completedAt: now },
-            update: { userId, status: "COMPLETED", completedAt: now },
+            create: {
+              userId,
+              lessonId: lesson.id,
+              status: "COMPLETED",
+              completedStages: getLessonStages(lesson.quizzes.length > 0),
+              completedAt: now,
+            },
+            update: {
+              userId,
+              status: "COMPLETED",
+              completedStages: getLessonStages(lesson.quizzes.length > 0),
+              completedAt: now,
+            },
           });
           const [lessonCount, completedCount] = await Promise.all([
             transaction.lesson.count({ where: { moduleId: lesson.moduleId, status: "PUBLISHED" } }),
@@ -2863,6 +3008,7 @@ app.delete("/api/v1/habits/:id/entries/:entryId", async (c) => {
               lesson: { status: "PUBLISHED", module: { status: "PUBLISHED", course: { status: "PUBLISHED" } } },
             },
             include: {
+              lesson: { select: { id: true, moduleId: true, order: true } },
               questions: {
                 orderBy: { order: "asc" },
                 include: { translations: true, options: { include: { translations: true } } },
@@ -2870,6 +3016,29 @@ app.delete("/api/v1/habits/:id/entries/:entryId", async (c) => {
             },
           });
           if (!quiz) return reject("The published quiz could not be found.");
+          const [lessonProgress, earlierIncompleteLesson] = await Promise.all([
+            transaction.lessonProgress.findUnique({
+              where: { userId_lessonId: { userId, lessonId: quiz.lesson.id } },
+            }),
+            transaction.lesson.findFirst({
+              where: {
+                moduleId: quiz.lesson.moduleId,
+                status: "PUBLISHED",
+                order: { lt: quiz.lesson.order },
+                progress: { none: { userId, status: "COMPLETED" } },
+              },
+              select: { id: true },
+            }),
+          ]);
+          const completedStages = lessonProgress?.status === "COMPLETED"
+            ? getLessonStages(true)
+            : lessonProgress?.completedStages ?? [];
+          if (
+            earlierIncompleteLesson
+            || !isLessonStageUnlocked("quiz", completedStages, true)
+          ) {
+            return reject("Complete the previous lesson cards before the knowledge check.");
+          }
           const graded = gradeQuiz(
             quizQuestionRecords(quiz.questions),
             parsed.data.answers,
@@ -2910,6 +3079,14 @@ app.delete("/api/v1/habits/:id/entries/:entryId", async (c) => {
               occurredAt: now,
             },
           });
+          const stageResult = await completeLessonStage(
+            transaction,
+            userId,
+            quiz.lesson.id,
+            "quiz",
+            now,
+          );
+          if (!stageResult.ok) return reject(stageResult.message);
           await markProcessed();
           return { operationId: operation.operationId, status: "processed" };
         }

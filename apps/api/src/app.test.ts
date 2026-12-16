@@ -47,6 +47,12 @@ describe("shared registration validation", () => {
       const response = await app.request("/api/v1/users/me");
       expect(response.status).toBe(401);
       await expect(response.json()).resolves.toMatchObject({ error: "UNAUTHORIZED" });
+
+      const stage = await app.request(
+        "/api/v1/progress/lessons/not-a-lesson/stages/reading/complete",
+        { method: "POST" },
+      );
+      expect(stage.status).toBe(401);
     });
 
     it("requires at least one goal and accepts a valid one-goal payload shape", async () => {

@@ -2,11 +2,13 @@ import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import * as SQLite from "expo-sqlite";
 import { Platform } from "react-native";
+import type { LessonStage } from "@tikuret/contracts";
 
 const DEFAULT_API_URL = Platform.OS === "android" ? "http://10.0.2.2:4000" : "http://localhost:4000";
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API_URL;
 const ACCESS_TOKEN_KEY = "tikuret.accessToken";
 const REFRESH_TOKEN_KEY = "tikuret.refreshToken";
+const API_CACHE_PREFIX = "tikuret.apiCache:";
 
 function browserSessionStorage() {
   if (typeof window === "undefined") {
@@ -95,6 +97,10 @@ async function database() {
 }
 
 async function saveCache(key: string, data: unknown) {
+  if (Platform.OS === "web") {
+    browserSessionStorage().setItem(`${API_CACHE_PREFIX}${key}`, JSON.stringify(data));
+    return;
+  }
   const db = await database();
   await db.runAsync(
     "INSERT OR REPLACE INTO api_cache (cache_key, json_data, updated_at) VALUES (?, ?, ?)",
@@ -105,6 +111,10 @@ async function saveCache(key: string, data: unknown) {
 }
 
 async function readCache<T>(key: string): Promise<T | null> {
+  if (Platform.OS === "web") {
+    const data = browserSessionStorage().getItem(`${API_CACHE_PREFIX}${key}`);
+    return data === null ? null : JSON.parse(data) as T;
+  }
   const db = await database();
   const row = await db.getFirstAsync<{ json_data: string }>(
     "SELECT json_data FROM api_cache WHERE cache_key = ?",
@@ -258,6 +268,15 @@ export async function queueLessonCompletion(lessonId: string) {
     entityId: lessonId,
     operationType: "complete",
     payload: {},
+  });
+}
+
+export async function queueLessonStage(lessonId: string, stage: LessonStage) {
+  return queueOperation({
+    entityType: "lesson_progress",
+    entityId: lessonId,
+    operationType: `stage:${stage}`,
+    payload: { stage },
   });
 }
 

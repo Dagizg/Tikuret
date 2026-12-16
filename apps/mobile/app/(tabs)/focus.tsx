@@ -322,9 +322,6 @@ export default function FocusScreen() {
       >
         <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
         <Text style={styles.title}>Focus toolkit</Text>
-        <Text style={styles.subtitle}>
-          Visual time anchors, a gentle reset, and one small task to begin.
-        </Text>
         <SabaeanDivider />
         <View style={styles.toolTabs}>
           <Pressable
@@ -705,7 +702,7 @@ const styles = StyleSheet.create({
   toolTabTextSelected: { color: colors.parchmentCard },
   toolCard: {
     backgroundColor: colors.parchmentCard,
-    borderRadius: 24,
+    borderRadius: 2,
     borderWidth: 1,
     borderColor: colors.parchmentBorder,
     padding: 20,
@@ -894,6 +891,10 @@ const styles = StyleSheet.create({
     marginTop: 12,
     textAlign: "center",
   },
-  clearTasksButton: { alignSelf: "flex-end", paddingVertical: 8, paddingHorizontal: 4 },
+  clearTasksButton: {
+    alignSelf: "flex-end",
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
   clearTasksText: { color: colors.terracotta, fontSize: 13, fontWeight: "700" },
 });

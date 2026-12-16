@@ -73,4 +73,19 @@ describe("session storage", () => {
       status: 400,
     });
   });
+
+  it("uses browser session storage for web API cache", async () => {
+    const payload = { id: "module-1" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn()
+        .mockResolvedValueOnce(new Response(JSON.stringify(payload)))
+        .mockRejectedValueOnce(new Error("Network unavailable")),
+    );
+
+    await expect(apiRequest("/api/v1/modules/module-1")).resolves.toEqual(payload);
+    await expect(apiRequest("/api/v1/modules/module-1")).resolves.toEqual(payload);
+    expect(sessionStorageMock.getItem("tikuret.apiCache:/api/v1/modules/module-1"))
+      .toBe(JSON.stringify(payload));
+  });
 });

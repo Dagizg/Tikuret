@@ -572,6 +572,7 @@ model LessonProgress {
   userId       String
   lessonId     String
   status       String
+  completedStages String[] @default([])
   lastPosition Json?
   completedAt  DateTime?
   updatedAt    DateTime @updatedAt

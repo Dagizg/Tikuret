@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import type { LessonStage } from "@tikuret/contracts";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { TikuretLogo } from "../../components/TikuretLogo";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
@@ -21,6 +22,7 @@ type HomeData = {
   completedLessons: number;
   continueLesson: {
     id: string;
+    nextStage: LessonStage;
     translation: { title: string } | null;
     module: { translation: { title: string } | null };
   } | null;
@@ -159,10 +161,18 @@ export default function HomeScreen() {
                 <Pressable
                   style={styles.button}
                   onPress={() =>
-                    router.push({
-                      pathname: "/lesson/[id]",
-                      params: { id: data.continueLesson!.id },
-                    })
+                    data.continueLesson!.nextStage === "quiz"
+                      ? router.push({
+                          pathname: "/quiz/[lessonId]",
+                          params: { lessonId: data.continueLesson!.id },
+                        })
+                      : router.push({
+                          pathname: "/lesson/[id]",
+                          params: {
+                            id: data.continueLesson!.id,
+                            stage: data.continueLesson!.nextStage,
+                          },
+                        })
                   }
                 >
                   <Text style={styles.buttonText}>

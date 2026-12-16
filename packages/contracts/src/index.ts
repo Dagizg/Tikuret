@@ -27,3 +27,30 @@ export const assessmentAnswerSchema = z.object({
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type GoalSelectionInput = z.infer<typeof goalSelectionSchema>;
+
+export const lessonStageNames = ["reading", "takeaway", "quiz", "reflection"] as const;
+export type LessonStage = (typeof lessonStageNames)[number];
+
+export function getLessonStages(hasQuiz: boolean): LessonStage[] {
+  return hasQuiz
+    ? [...lessonStageNames]
+    : lessonStageNames.filter((stage) => stage !== "quiz");
+}
+
+export function isLessonStageUnlocked(
+  stage: LessonStage,
+  completedStages: readonly string[],
+  hasQuiz: boolean,
+) {
+  const stages = getLessonStages(hasQuiz);
+  const stageIndex = stages.indexOf(stage);
+  return stageIndex >= 0
+    && stages.slice(0, stageIndex).every((previous) => completedStages.includes(previous));
+}
+
+export function nextLessonStage(
+  completedStages: readonly string[],
+  hasQuiz: boolean,
+): LessonStage | null {
+  return getLessonStages(hasQuiz).find((stage) => !completedStages.includes(stage)) ?? null;
+}
