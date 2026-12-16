@@ -17,17 +17,23 @@ export default function OnboardingScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signInRequired, setSignInRequired] = useState(false);
 
   useEffect(() => {
     Promise.all([
       apiRequest<Goal[]>("/api/v1/goals"),
-      apiRequest<UserGoal[]>("/api/v1/users/me/goals"),
+      apiRequest<UserGoal[]>("/api/v1/users/me/goals").catch((requestError: unknown) => {
+        if (requestError instanceof ApiError && requestError.status === 401) return [];
+        throw requestError;
+      }),
     ]).then(([available, current]) => {
       setGoals(available);
       setSelected(current.sort((a, b) => a.priority - b.priority).map((item) => item.goalId));
     }).catch((requestError) => {
-      setError(requestError instanceof ApiError && requestError.status === 401
-        ? "Sign in before saving learning goals."
+      const needsSignIn = requestError instanceof ApiError && requestError.status === 401;
+      setSignInRequired(needsSignIn);
+      setError(needsSignIn
+        ? "Sign in to save your learning goals."
         : requestError instanceof Error ? requestError.message : t("errorGeneric"));
     }).finally(() => setLoading(false));
   }, [t]);
@@ -39,8 +45,13 @@ export default function OnboardingScreen() {
   };
 
   const save = async () => {
+    if (selected.length === 0) {
+      setError("Select at least one goal to continue.");
+      return;
+    }
     setSaving(true);
     setError(null);
+    setSignInRequired(false);
     try {
       await apiRequest("/api/v1/users/me/goals", {
         method: "PUT",
@@ -49,7 +60,11 @@ export default function OnboardingScreen() {
       await apiRequest("/api/v1/onboarding/complete", { method: "POST" });
       router.replace("/(tabs)");
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : t("errorGeneric"));
+      const needsSignIn = requestError instanceof ApiError && requestError.status === 401;
+      setSignInRequired(needsSignIn);
+      setError(needsSignIn
+        ? "Sign in to save your learning goals."
+        : requestError instanceof Error ? requestError.message : t("errorGeneric"));
     } finally {
       setSaving(false);
     }
@@ -62,7 +77,7 @@ export default function OnboardingScreen() {
         <View style={styles.progress}><View style={styles.progressFill} /></View>
         <Text style={styles.eyebrow}>PERSONAL GOALS · ግቦች</Text>
         <Text style={styles.title}>What would you like to grow?</Text>
-        <Text style={styles.subtitle}>Choose up to three priorities. You can change them later.</Text>
+        <Text style={styles.subtitle}>Choose one to three priorities. You can change them later.</Text>
         <SabaeanDivider />
         {loading && <ActivityIndicator color={colors.forest} />}
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -79,11 +94,27 @@ export default function OnboardingScreen() {
             })}
           </View>
         </View>
-        {!loading && goals.length === 0 && !error && <Text style={styles.subtitle}>No goals are available yet. You can still continue.</Text>}
-        <Pressable disabled={loading || saving} style={styles.button} onPress={() => void save()}>
+        {!loading && goals.length > 0 && selected.length === 0 && (
+          <Text style={styles.selectionHint}>Select at least one goal to continue.</Text>
+        )}
+        {!loading && goals.length === 0 && !error && (
+          <Text style={styles.subtitle}>No goals are available right now. Please try again later.</Text>
+        )}
+        <Pressable
+          disabled={loading || saving || goals.length === 0 || selected.length === 0}
+          style={styles.button}
+          onPress={() => void save()}
+        >
           <Text style={styles.buttonText}>{saving ? t("loading") : t("continue")}</Text>
         </Pressable>
-        {error?.includes("Sign in") && <Pressable onPress={() => router.push("/account")}><Text style={styles.signIn}>Sign in</Text></Pressable>}
+        {signInRequired && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: "/account", params: { returnTo: "onboarding" } })}
+          >
+            <Text style={styles.signIn}>Sign in</Text>
+          </Pressable>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -98,6 +129,7 @@ const styles = StyleSheet.create({
   eyebrow: { color: colors.terracotta, fontWeight: "800", fontSize: 12 },
   title: { fontSize: 30, lineHeight: 38, color: colors.ink, fontWeight: "800", marginTop: 10 },
   subtitle: { color: colors.inkMuted, marginTop: 8, marginBottom: 20 },
+  selectionHint: { color: colors.inkMuted, marginTop: 12, marginBottom: 8 },
   error: { color: colors.terracotta, marginBottom: 16 },
   goalsCard: { backgroundColor: colors.parchmentCard, borderRadius: 24, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 14 },
   goals: { gap: 10 },

@@ -13,7 +13,22 @@ describe("shared registration validation", () => {
   });
 
   describe("API route registration", () => {
-    it.each(["http://localhost:3000", "http://127.0.0.1:3000"])(
+    it("returns API links from the root route", async () => {
+      const response = await app.request("/");
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({
+        name: "Tikuret API",
+        health: "/health",
+        openapi: "/api/v1/openapi.json",
+      });
+    });
+
+    it.each([
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://localhost:8081",
+      "http://127.0.0.1:8081",
+    ])(
       "allows the local CMS origin %s",
       async (origin) => {
         const response = await app.request("/api/v1/auth/login", {
@@ -32,6 +47,24 @@ describe("shared registration validation", () => {
       const response = await app.request("/api/v1/users/me");
       expect(response.status).toBe(401);
       await expect(response.json()).resolves.toMatchObject({ error: "UNAUTHORIZED" });
+    });
+
+    it("requires at least one goal and accepts a valid one-goal payload shape", async () => {
+      const empty = await app.request("/api/v1/users/me/goals", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ goals: [] }),
+      });
+      expect(empty.status).toBe(400);
+
+      const oneGoal = await app.request("/api/v1/users/me/goals", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          goals: [{ goalId: "7f8e98e1-9387-4a77-9d30-510da594f82f", priority: 1 }],
+        }),
+      });
+      expect(oneGoal.status).toBe(401);
     });
 
     it.each([

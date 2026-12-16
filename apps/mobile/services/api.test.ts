@@ -1,0 +1,76 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  platform: { OS: "web" },
+  secureStore: {
+    getItemAsync: vi.fn(),
+    setItemAsync: vi.fn(),
+    deleteItemAsync: vi.fn(),
+  },
+}));
+
+vi.mock("react-native", () => ({ Platform: mocks.platform }));
+vi.mock("expo-secure-store", () => mocks.secureStore);
+vi.mock("expo-crypto", () => ({}));
+vi.mock("expo-sqlite", () => ({}));
+
+import { apiRequest, clearSession, hasSession, saveSession } from "./api.js";
+
+const values = new Map<string, string>();
+const sessionStorageMock = {
+  getItem: vi.fn((key: string) => values.get(key) ?? null),
+  setItem: vi.fn((key: string, value: string) => values.set(key, value)),
+  removeItem: vi.fn((key: string) => values.delete(key)),
+};
+const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+
+describe("session storage", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (originalWindow) {
+      Object.defineProperty(globalThis, "window", originalWindow);
+    } else {
+      Reflect.deleteProperty(globalThis, "window");
+    }
+  });
+
+  beforeEach(() => {
+    values.clear();
+    vi.clearAllMocks();
+    mocks.platform.OS = "web";
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { sessionStorage: sessionStorageMock },
+    });
+  });
+
+  it("uses browser session storage on web", async () => {
+    await saveSession("access-token", "refresh-token");
+
+    expect(await hasSession()).toBe(true);
+    expect(sessionStorageMock.getItem("tikuret.accessToken")).toBe("access-token");
+    expect(sessionStorageMock.getItem("tikuret.refreshToken")).toBe("refresh-token");
+
+    await clearSession();
+
+    expect(await hasSession()).toBe(false);
+    expect(mocks.secureStore.setItemAsync).not.toHaveBeenCalled();
+  });
+
+  it("uses SecureStore on native platforms", async () => {
+    mocks.platform.OS = "android";
+    mocks.secureStore.getItemAsync.mockResolvedValue("access-token");
+
+    expect(await hasSession()).toBe(true);
+    expect(mocks.secureStore.getItemAsync).toHaveBeenCalledWith("tikuret.accessToken");
+  });
+
+  it("includes the request path in fallback HTTP errors", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 400 })));
+
+    await expect(apiRequest("/api/v1/goals")).rejects.toMatchObject({
+      message: "GET /api/v1/goals failed (400).",
+      status: 400,
+    });
+  });
+});

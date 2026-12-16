@@ -8,6 +8,35 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API_URL;
 const ACCESS_TOKEN_KEY = "tikuret.accessToken";
 const REFRESH_TOKEN_KEY = "tikuret.refreshToken";
 
+function browserSessionStorage() {
+  if (typeof window === "undefined") {
+    throw new Error("Browser session storage is unavailable.");
+  }
+  return window.sessionStorage;
+}
+
+function getStoredValue(key: string) {
+  return Platform.OS === "web"
+    ? Promise.resolve(browserSessionStorage().getItem(key))
+    : SecureStore.getItemAsync(key);
+}
+
+function setStoredValue(key: string, value: string) {
+  if (Platform.OS === "web") {
+    browserSessionStorage().setItem(key, value);
+    return Promise.resolve();
+  }
+  return SecureStore.setItemAsync(key, value);
+}
+
+function deleteStoredValue(key: string) {
+  if (Platform.OS === "web") {
+    browserSessionStorage().removeItem(key);
+    return Promise.resolve();
+  }
+  return SecureStore.deleteItemAsync(key);
+}
+
 let databasePromise: Promise<SQLite.SQLiteDatabase> | undefined;
 let offline = false;
 const offlineListeners = new Set<(value: boolean) => void>();
@@ -91,21 +120,21 @@ export function isOffline() {
 }
 
 export async function saveSession(accessToken: string, refreshToken: string) {
-  await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, accessToken);
-  await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken);
+  await setStoredValue(ACCESS_TOKEN_KEY, accessToken);
+  await setStoredValue(REFRESH_TOKEN_KEY, refreshToken);
 }
 
 export async function clearSession() {
-  await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
-  await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+  await deleteStoredValue(ACCESS_TOKEN_KEY);
+  await deleteStoredValue(REFRESH_TOKEN_KEY);
 }
 
 export async function hasSession() {
-  return (await SecureStore.getItemAsync(ACCESS_TOKEN_KEY)) !== null;
+  return (await getStoredValue(ACCESS_TOKEN_KEY)) !== null;
 }
 
 async function refreshSession() {
-  const refreshToken = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+  const refreshToken = await getStoredValue(REFRESH_TOKEN_KEY);
   if (!refreshToken) return false;
   let response: Response;
   try {
@@ -137,7 +166,7 @@ async function refreshSession() {
 }
 
 async function sendRequest<T>(path: string, init: RequestInit, retryAuth: boolean): Promise<T> {
-  const token = await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
+  const token = await getStoredValue(ACCESS_TOKEN_KEY);
   const headers = new Headers(init.headers);
   headers.set("accept", "application/json");
   if (init.body) headers.set("content-type", "application/json");
@@ -164,9 +193,10 @@ async function sendRequest<T>(path: string, init: RequestInit, retryAuth: boolea
     const body: unknown = await response.json().catch(() => null);
     const message = typeof body === "object" && body !== null && "message" in body
       ? String(body.message)
-      : `Request failed (${response.status}).`;
-    const code = typeof body === "object" && body !== null && "error" in body
-      ? String(body.error)
+      : `${init.method ?? "GET"} ${path} failed (${response.status}).`;
+    const code = typeof body === "object" && body !== null
+      && "error" in body && typeof body.error === "string"
+      ? body.error
       : "REQUEST_FAILED";
     throw new ApiError(message, response.status, code);
   }

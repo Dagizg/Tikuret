@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -13,6 +13,7 @@ type SessionResponse = { accessToken: string; refreshToken: string; emailVerific
 
 export default function AccountScreen() {
   const { t, i18n } = useTranslation();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [registering, setRegistering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -44,7 +45,15 @@ export default function AccountScreen() {
         body: JSON.stringify(input.data),
       });
       await saveSession(session.accessToken, session.refreshToken);
-      router.replace(session.emailVerificationSent ? "/verify-email" : "/(tabs)");
+      if (session.emailVerificationSent) {
+        router.replace(returnTo === "onboarding"
+          ? { pathname: "/verify-email", params: { returnTo: "onboarding" } }
+          : "/verify-email");
+      } else if (returnTo === "onboarding") {
+        router.back();
+      } else {
+        router.replace("/(tabs)");
+      }
     } catch (requestError) {
       setError(requestError instanceof ApiError ? requestError.message : t("errorGeneric"));
     } finally {

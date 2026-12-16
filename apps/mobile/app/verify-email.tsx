@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { ApiError, apiRequest } from "../services/api";
 
 export default function VerifyEmailScreen() {
   const { t } = useTranslation();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [code, setCode] = useState("");
   const [devToken, setDevToken] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "busy" | "sent" | "verified" | "error">("idle");
@@ -81,8 +82,11 @@ export default function VerifyEmailScreen() {
             <Text style={styles.secondaryText}>Send a new code</Text>
           </Pressable>
           {status === "verified" && (
-            <Pressable style={styles.secondary} onPress={() => router.replace("/(tabs)/profile")}>
-              <Text style={styles.secondaryText}>{t("profile")}</Text>
+            <Pressable
+              style={styles.secondary}
+              onPress={() => returnTo === "onboarding" ? router.back() : router.replace("/(tabs)/profile")}
+            >
+              <Text style={styles.secondaryText}>{returnTo === "onboarding" ? t("continue") : t("profile")}</Text>
             </Pressable>
           )}
         </View>

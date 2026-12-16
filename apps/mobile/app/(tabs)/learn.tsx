@@ -91,18 +91,18 @@ export default function LearnScreen() {
                 <ModuleThumbnail order={module.order} />
                 <View style={styles.moduleCopy}>
                   <Text numberOfLines={2} style={styles.moduleTitle}>{module.translation?.title ?? module.slug}</Text>
-                  {module.translation?.description && (
-                    <Text numberOfLines={2} style={styles.moduleDescription}>
-                      {module.translation.description}
-                    </Text>
-                  )}
+                  <Text numberOfLines={2} style={styles.moduleDescription}>
+                    {t(`moduleDescriptions.${module.order}`, {
+                      defaultValue: module.translation?.description ?? "",
+                    })}
+                  </Text>
                   {module.translationFallback && <Text numberOfLines={1} style={styles.fallback}>{t("contentFallback")}</Text>}
-                  <View style={styles.moduleFooter}>
-                    <Text style={styles.lessonCount} accessibilityLabel={`${module.lessons.length} ${t("lessons")}`}>
-                      {module.lessons.length}
-                    </Text>
-                    <Text style={styles.arrow}>›</Text>
-                  </View>
+                  <Text
+                    style={styles.lessonCount}
+                    accessibilityLabel={t("moduleLessonCount", { count: module.lessons.length })}
+                  >
+                    {t("moduleLessonCount", { count: module.lessons.length })}
+                  </Text>
                 </View>
               </Pressable>
             ))}
@@ -130,8 +130,6 @@ const styles = StyleSheet.create({
   moduleCopy: { flex: 1, alignSelf: "stretch", justifyContent: "center" },
   moduleTitle: { color: colors.ink, fontSize: 16, fontWeight: "800" },
   moduleDescription: { color: colors.inkMuted, fontSize: 12, lineHeight: 17, marginTop: 5 },
-  moduleFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6 },
-  lessonCount: { minWidth: 26, height: 24, textAlign: "center", textAlignVertical: "center", overflow: "hidden", borderRadius: 12, paddingHorizontal: 7, color: colors.forest, backgroundColor: colors.forestMuted, fontSize: 12, fontWeight: "800" },
-  arrow: { fontSize: 24, color: colors.forest, lineHeight: 26 },
+  lessonCount: { color: colors.inkMuted, fontSize: 11, lineHeight: 15, marginTop: 6 },
   fallback: { color: colors.terracotta, fontSize: 12, marginTop: 6 },
 });

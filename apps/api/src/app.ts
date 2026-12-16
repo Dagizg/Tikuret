@@ -40,7 +40,13 @@ const configuredCorsOrigins = process.env.CORS_ORIGIN?.split(",").map((origin) =
   ?? ["http://localhost:3000"];
 const corsOrigins = process.env.NODE_ENV === "production"
   ? configuredCorsOrigins
-  : [...new Set([...configuredCorsOrigins, "http://localhost:3000", "http://127.0.0.1:3000"])];
+  : [...new Set([
+    ...configuredCorsOrigins,
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:8081",
+    "http://127.0.0.1:8081",
+  ])];
 
 app.use("*", secureHeaders());
 app.use("*", cors({
@@ -56,6 +62,12 @@ app.onError((error, c) => {
     message: "An unexpected error occurred.",
   }, 500);
 });
+
+app.get("/", (c) => c.json({
+  name: "Tikuret API",
+  health: "/health",
+  openapi: "/api/v1/openapi.json",
+}));
 
 app.get("/health", async (c) => {
   try {
