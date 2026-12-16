@@ -1,5 +1,10 @@
 import { useCallback, useRef, useState } from "react";
-import { Stack, useFocusEffect, useLocalSearchParams, router } from "expo-router";
+import {
+  Stack,
+  useFocusEffect,
+  useLocalSearchParams,
+  router,
+} from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
   Animated,
@@ -40,7 +45,7 @@ const FLOATING_BACK_BUTTON_TOP = 5;
 function completedStagesFor(lesson: Lesson) {
   return lesson.progress?.status === "COMPLETED"
     ? getLessonStages(lesson.hasQuiz)
-    : lesson.progress?.completedStages ?? [];
+    : (lesson.progress?.completedStages ?? []);
 }
 
 function stageLabel(stage: LessonStage, t: (key: string) => string) {
@@ -117,7 +122,7 @@ export default function ModuleScreen() {
   const actionLesson = firstIncompleteLesson ?? module?.lessons[0];
   const actionStages = actionLesson ? completedStagesFor(actionLesson) : [];
   const actionStage = actionLesson
-    ? nextLessonStage(actionStages, actionLesson.hasQuiz) ?? "reading"
+    ? (nextLessonStage(actionStages, actionLesson.hasQuiz) ?? "reading")
     : "reading";
   const allLessonsCompleted =
     Boolean(module?.lessons.length) && !firstIncompleteLesson;
@@ -142,29 +147,31 @@ export default function ModuleScreen() {
     }
   };
 
-  useFocusEffect(useCallback(() => {
-    if (!id) return;
-    let active = true;
-    apiRequest<Module>(`/api/v1/modules/${id}`)
-      .then((result) => {
-        if (active) {
-          setModule(result);
-          setError(null);
-        }
-      })
-      .catch((requestError: unknown) => {
-        if (active) {
-          setError(
-            requestError instanceof Error
-              ? requestError.message
-              : t("errorGeneric"),
-          );
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [id, t]));
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      let active = true;
+      apiRequest<Module>(`/api/v1/modules/${id}`)
+        .then((result) => {
+          if (active) {
+            setModule(result);
+            setError(null);
+          }
+        })
+        .catch((requestError: unknown) => {
+          if (active) {
+            setError(
+              requestError instanceof Error
+                ? requestError.message
+                : t("errorGeneric"),
+            );
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, [id, t]),
+  );
 
   return (
     <SafeAreaView edges={["left", "right", "bottom"]} style={styles.safe}>
@@ -242,17 +249,18 @@ export default function ModuleScreen() {
                         {lessonGroupTitle(
                           module.order,
                           lesson.order,
-                          lesson.translation?.locale
-                            ?? module.translation?.locale
-                            ?? "am",
+                          lesson.translation?.locale ??
+                            module.translation?.locale ??
+                            "am",
                           lessonTitle,
                         )}
                       </Text>
                     </View>
                     {stages.map((stage, stageIndex) => {
                       const completed = completedStages.includes(stage);
-                      const unlocked = earlierLessonsCompleted
-                        && isLessonStageUnlocked(
+                      const unlocked =
+                        earlierLessonsCompleted &&
+                        isLessonStageUnlocked(
                           stage,
                           completedStages,
                           lesson.hasQuiz,
@@ -307,7 +315,11 @@ export default function ModuleScreen() {
                             ]}
                           >
                             <Text style={styles.stageNumberText}>
-                              {completed ? "✓" : unlocked ? stageIndex + 1 : "•"}
+                              {completed
+                                ? "✓"
+                                : unlocked
+                                  ? stageIndex + 1
+                                  : "•"}
                             </Text>
                           </View>
                         </Pressable>
@@ -457,7 +469,7 @@ const styles = StyleSheet.create({
   description: { color: colors.inkMuted, lineHeight: 23, marginBottom: 8 },
   objectives: {
     backgroundColor: colors.forestMuted,
-    borderRadius: 22,
+    borderRadius: 4,
     borderWidth: 1,
     borderColor: `${colors.forest}25`,
     padding: 16,
@@ -493,7 +505,12 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "800",
   },
-  groupTitle: { color: colors.ink, fontWeight: "800", fontSize: 18, flexShrink: 1 },
+  groupTitle: {
+    color: colors.ink,
+    fontWeight: "800",
+    fontSize: 18,
+    flexShrink: 1,
+  },
   stageCard: {
     backgroundColor: colors.parchmentCard,
     borderWidth: 1,
