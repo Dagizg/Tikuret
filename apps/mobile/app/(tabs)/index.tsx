@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import type { LessonStage } from "@tikuret/contracts";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { ScrollStickyHeader } from "../../components/ScrollStickyHeader";
 import { TikuretLogo } from "../../components/TikuretLogo";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../../services/api";
@@ -35,7 +36,7 @@ type Course = { modules: Array<{ lessons: Array<{ id: string }> }> };
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
-  const { onScroll, headerVisible } = useScrollHeader();
+  const { onScroll, headerVisible, headerOpacity } = useScrollHeader();
   const [data, setData] = useState<HomeData | null>(null);
   const [totalLessons, setTotalLessons] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -80,11 +81,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView
-      edges={
-        headerVisible
-          ? ["left", "right", "bottom"]
-          : ["top", "left", "right", "bottom"]
-      }
+      edges={["top", "left", "right", "bottom"]}
       style={styles.safe}
     >
       <ScrollView
@@ -239,6 +236,11 @@ export default function HomeScreen() {
           </>
         )}
       </ScrollView>
+      <ScrollStickyHeader
+        title={t("home")}
+        visible={headerVisible}
+        opacity={headerOpacity}
+      />
     </SafeAreaView>
   );
 }

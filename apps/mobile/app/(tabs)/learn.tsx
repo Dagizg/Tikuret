@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import { ModuleThumbnail } from "../../components/ModuleThumbnail";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { ScrollStickyHeader } from "../../components/ScrollStickyHeader";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { apiRequest, isOffline } from "../../services/api";
 
@@ -48,7 +49,7 @@ type Course = {
 
 export default function LearnScreen() {
   const { t, i18n } = useTranslation();
-  const { onScroll, headerVisible } = useScrollHeader();
+  const { onScroll, headerVisible, headerOpacity } = useScrollHeader();
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -76,11 +77,7 @@ export default function LearnScreen() {
 
   return (
     <SafeAreaView
-      edges={
-        headerVisible
-          ? ["left", "right", "bottom"]
-          : ["top", "left", "right", "bottom"]
-      }
+      edges={["top", "left", "right", "bottom"]}
       style={styles.safe}
     >
       <ScrollView
@@ -159,6 +156,11 @@ export default function LearnScreen() {
           </View>
         ))}
       </ScrollView>
+      <ScrollStickyHeader
+        title={t("learn")}
+        visible={headerVisible}
+        opacity={headerOpacity}
+      />
     </SafeAreaView>
   );
 }

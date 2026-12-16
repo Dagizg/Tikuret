@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import Svg, { Circle } from "react-native-svg";
 import { colors } from "@tikuret/design-tokens";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { ScrollStickyHeader } from "../../components/ScrollStickyHeader";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../../services/api";
 
@@ -37,7 +38,7 @@ type FocusTool = "focus" | "breathing" | "step";
 
 export default function FocusScreen() {
   const { t } = useTranslation();
-  const { onScroll, headerVisible } = useScrollHeader();
+  const { onScroll, headerVisible, headerOpacity } = useScrollHeader();
   const [activeTool, setActiveTool] = useState<FocusTool>("focus");
   const [selectedDuration, setSelectedDuration] = useState(25);
   const [task, setTask] = useState("");
@@ -307,11 +308,7 @@ export default function FocusScreen() {
 
   return (
     <SafeAreaView
-      edges={
-        headerVisible
-          ? ["left", "right", "bottom"]
-          : ["top", "left", "right", "bottom"]
-      }
+      edges={["top", "left", "right", "bottom"]}
       style={styles.safe}
     >
       <ScrollView
@@ -648,6 +645,11 @@ export default function FocusScreen() {
           </View>
         )}
       </ScrollView>
+      <ScrollStickyHeader
+        title={t("focus")}
+        visible={headerVisible}
+        opacity={headerOpacity}
+      />
     </SafeAreaView>
   );
 }

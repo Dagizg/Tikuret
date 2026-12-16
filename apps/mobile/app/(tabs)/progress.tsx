@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { ScrollStickyHeader } from "../../components/ScrollStickyHeader";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { apiRequest } from "../../services/api";
 
@@ -19,7 +20,7 @@ type Progress = {
 
 export default function ProgressScreen() {
   const { t } = useTranslation();
-  const { onScroll, headerVisible } = useScrollHeader();
+  const { onScroll, headerVisible, headerOpacity } = useScrollHeader();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,7 +33,10 @@ export default function ProgressScreen() {
   }, [t]);
 
   return (
-    <SafeAreaView edges={headerVisible ? ["left", "right", "bottom"] : ["top", "left", "right", "bottom"]} style={styles.safe}>
+    <SafeAreaView
+      edges={["top", "left", "right", "bottom"]}
+      style={styles.safe}
+    >
       <ScrollView contentContainerStyle={styles.content} onScroll={onScroll} scrollEventThrottle={16}>
         <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
         <Text style={styles.title}>{t("progress")}</Text>
@@ -63,6 +67,11 @@ export default function ProgressScreen() {
           </>
         )}
       </ScrollView>
+      <ScrollStickyHeader
+        title={t("progress")}
+        visible={headerVisible}
+        opacity={headerOpacity}
+      />
     </SafeAreaView>
   );
 }

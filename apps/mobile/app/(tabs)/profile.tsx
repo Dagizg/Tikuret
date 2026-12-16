@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { ScrollStickyHeader } from "../../components/ScrollStickyHeader";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { ApiError, apiRequest, clearSession } from "../../services/api";
 
@@ -12,7 +13,7 @@ type User = { email: string; profile: { displayName: string; preferredLanguage: 
 
 export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
-  const { onScroll, headerVisible } = useScrollHeader();
+  const { onScroll, headerVisible, headerOpacity } = useScrollHeader();
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,7 +67,10 @@ export default function ProfileScreen() {
   );
 
   return (
-    <SafeAreaView edges={headerVisible ? ["left", "right", "bottom"] : ["top", "left", "right", "bottom"]} style={styles.safe}>
+    <SafeAreaView
+      edges={["top", "left", "right", "bottom"]}
+      style={styles.safe}
+    >
       <ScrollView contentContainerStyle={styles.content} onScroll={onScroll} scrollEventThrottle={16}>
         <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
         <Text style={styles.title}>{t("profile")}</Text>
@@ -113,6 +117,11 @@ export default function ProfileScreen() {
         {user && <Pressable style={styles.secondary} onPress={() => void signOut()}><Text style={styles.secondaryText}>{t("signOut")}</Text></Pressable>}
         {user && <Pressable style={styles.delete} onPress={deleteAccount}><Text style={styles.deleteText}>Delete account</Text></Pressable>}
       </ScrollView>
+      <ScrollStickyHeader
+        title={t("profile")}
+        visible={headerVisible}
+        opacity={headerOpacity}
+      />
     </SafeAreaView>
   );
 }

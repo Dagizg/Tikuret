@@ -115,6 +115,11 @@ export default function ModuleScreen() {
     outputRange: [1, 0],
     extrapolate: "clamp",
   });
+  const stickyHeaderOpacity = scrollY.interpolate({
+    inputRange: [0, STICKY_THRESHOLD],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
   const title = module?.translation?.title ?? module?.slug ?? t("lessons");
   const firstIncompleteLesson = module?.lessons.find(
     (lesson) => lesson.progress?.status !== "COMPLETED",
@@ -352,13 +357,19 @@ export default function ModuleScreen() {
           </Pressable>
         </Animated.View>
       )}
-      {module && stickyHeaderVisible && (
-        <View
+      {module && (
+        <Animated.View
+          accessibilityElementsHidden={!stickyHeaderVisible}
+          importantForAccessibility={
+            stickyHeaderVisible ? "auto" : "no-hide-descendants"
+          }
+          pointerEvents={stickyHeaderVisible ? "auto" : "none"}
           style={[
             styles.stickyHeader,
             {
               height: STICKY_HEADER_HEIGHT + insets.top,
               paddingTop: insets.top,
+              opacity: stickyHeaderOpacity,
             },
           ]}
         >
@@ -373,7 +384,7 @@ export default function ModuleScreen() {
           <Text numberOfLines={1} style={styles.stickyTitle}>
             {title}
           </Text>
-        </View>
+        </Animated.View>
       )}
       {actionLesson && (
         <View style={styles.footer}>
