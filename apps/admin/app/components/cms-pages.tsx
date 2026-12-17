@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, Eye, Pencil, Send, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, BookOpen, Brain, ClipboardCheck, Eye, Lightbulb, Pencil, Plus, Save, Send, Trash2 } from "lucide-react";
 import { FormEvent, Fragment, useCallback, useEffect, useState } from "react";
 import { AdminApiError, adminApi } from "../../lib/api";
 import { CmsDrawer } from "./cms-drawer";
@@ -249,6 +249,7 @@ export function ModulesPage() {
         method: "PUT", body: JSON.stringify({ cards: flowCards }),
       });
       setFlowCards(result.cardFlow);
+      setFlowModule((current) => current ? { ...current, cardFlow: result.cardFlow } : current);
       await load();
       setNotice("Module learning flow saved.");
     } catch (requestError) {
@@ -264,36 +265,57 @@ export function ModulesPage() {
     description: "",
   }]);
 
+  const flowDirty = Boolean(flowModule && JSON.stringify(flowCards) !== JSON.stringify(flowModule.cardFlow ?? []));
+  const flowTypeLabel: Record<ModuleFlowCard["type"], string> = {
+    LESSON: "Lesson", REFLECTION: "Reflection", BRAIN_HACK: "Brain Hack", QUIZ: "Quiz",
+  };
+  const FlowTypeIcon = ({ type }: { type: ModuleFlowCard["type"] }) => {
+    const Icon = type === "LESSON" ? BookOpen : type === "REFLECTION" ? Brain : type === "BRAIN_HACK" ? Lightbulb : ClipboardCheck;
+    return <Icon size={16} aria-hidden="true" />;
+  };
+
   return (
     <Page eyebrow="Curriculum" title="Modules" description="Create and translate course modules. Changes to live content are saved as revisions for review.">
       <Feedback error={error} notice={notice} />
       <div className="cmsStack">
-        <section className="cmsCard">
-          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Mobile module sequence</p><h2>Build the learning flow</h2></div></div>
-          <p className="cmsMuted">Add cards and arrange them in the order learners will see. Lesson and Quiz cards link to published curriculum items; Reflection and Brain Hack cards hold their own prompt/content.</p>
-          <label className="cmsField">Module<select value={flowModule?.id ?? ""} onChange={(event) => {
-            const selected = modules.find((item) => item.id === event.target.value) ?? null;
-            setFlowModule(selected); setFlowCards(selected?.cardFlow ?? []);
-          }}><option value="">Select a module</option>{modules.map((item) => <option key={item.id} value={item.id}>{titleOf(item.translations)}</option>)}</select></label>
-          {flowModule && <>
-            <div className="cmsActions" style={{ margin: "16px 0" }}>
-              {(["LESSON", "REFLECTION", "BRAIN_HACK", "QUIZ"] as const).map((type) => <button className="cmsSecondary" type="button" key={type} onClick={() => addFlowCard(type)}>＋ {type.replace("_", " ")}</button>)}
+        <section className="cmsCard cmsFlowWorkspace" aria-labelledby="flow-heading">
+          <div className="cmsFlowHeader">
+            <div><p className="cmsEyebrow">Curriculum builder</p><h2 id="flow-heading">Module learning flow</h2><p className="cmsMuted">Arrange the exact sequence learners follow in the mobile app.</p></div>
+            {flowModule && <span className={`cmsFlowSaveState${flowDirty ? " isDirty" : ""}`} role="status">{flowDirty ? "Unsaved changes" : "All changes saved"}</span>}
+          </div>
+          <div className="cmsFlowSelectRow">
+            <label className="cmsField">Choose module<select value={flowModule?.id ?? ""} onChange={(event) => {
+              const selected = modules.find((item) => item.id === event.target.value) ?? null;
+              setFlowModule(selected); setFlowCards(selected?.cardFlow ?? []);
+            }}><option value="">Select a module to edit its flow</option>{modules.map((item) => <option key={item.id} value={item.id}>{titleOf(item.translations)} · {item.slug}</option>)}</select></label>
+            {flowModule && <div className="cmsFlowSummary"><span>{flowCards.length}</span><small>{flowCards.length === 1 ? "card in sequence" : "cards in sequence"}</small></div>}
+          </div>
+          {flowModule && <div className="cmsFlowBuilder">
+            <aside className="cmsFlowPalette" aria-label="Add a card to the flow">
+              <div><h3>Add to sequence</h3><p>Choose a card type to insert it at the end.</p></div>
+              {(["LESSON", "REFLECTION", "BRAIN_HACK", "QUIZ"] as const).map((type) => <button className={`cmsFlowAdd cmsFlowType-${type.toLowerCase()}`} type="button" key={type} onClick={() => addFlowCard(type)}><span className="cmsFlowTypeIcon"><FlowTypeIcon type={type} /></span><span><strong>{flowTypeLabel[type]}</strong><small>{type === "LESSON" ? "Link a module lesson" : type === "QUIZ" ? "Link a knowledge check" : type === "REFLECTION" ? "Add a learner prompt" : "Add a practical strategy"}</small></span><Plus size={17} aria-hidden="true" /></button>)}
+            </aside>
+            <div className="cmsFlowSequence">
+              <div className="cmsFlowSequenceHeader"><div><h3>Learning sequence</h3><p>Use the arrows to change the order.</p></div>{flowDirty && <span className="cmsFlowDraftDot">Draft edits</span>}</div>
+              {flowCards.length === 0 ? <div className="cmsFlowEmpty"><div className="cmsFlowEmptyIcon"><BookOpen size={22} /></div><strong>This module has no cards yet</strong><p>Add a lesson, reflection, brain hack, or quiz to start the learner journey.</p></div> : flowCards.map((card, index) => <section className={`cmsFlowCard cmsFlowType-${card.type.toLowerCase()}`} key={card.id}>
+                <div className="cmsFlowCardRail"><span className="cmsFlowIndex">{String(index + 1).padStart(2, "0")}</span><span className="cmsFlowConnector" /></div>
+                <div className="cmsFlowCardBody">
+                  <div className="cmsFlowCardHeading"><span className="cmsFlowBadge"><FlowTypeIcon type={card.type} />{flowTypeLabel[card.type]}</span><div className="cmsFlowCardTools">
+                    <button type="button" className="cmsIconButton" aria-label={`Move ${card.title} up`} title="Move up" disabled={index === 0} onClick={() => setFlowCards((items) => { const next = [...items]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })}><ArrowUp size={16} /></button>
+                    <button type="button" className="cmsIconButton" aria-label={`Move ${card.title} down`} title="Move down" disabled={index === flowCards.length - 1} onClick={() => setFlowCards((items) => { const next = [...items]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; return next; })}><ArrowDown size={16} /></button>
+                    <button type="button" className="cmsIconButton cmsFlowDelete" aria-label={`Remove ${card.title}`} title="Remove card" onClick={() => setFlowCards((items) => items.filter((item) => item.id !== card.id))}><Trash2 size={16} /></button>
+                  </div></div>
+                  <div className="cmsForm cmsFlowCardFields">
+                    <label className="cmsField">Card title<input value={card.title} maxLength={160} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, title: event.target.value } : item))} /></label>
+                    {card.type === "LESSON" && <label className="cmsField">Linked lesson<select value={card.lessonId ?? ""} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, lessonId: event.target.value } : item))}><option value="">Select a lesson</option>{(flowModule.lessons ?? []).map((lesson) => <option key={lesson.id} value={lesson.id}>{titleOf(lesson.translations)}</option>)}</select></label>}
+                    {card.type === "QUIZ" && <label className="cmsField">Linked quiz<select value={card.quizId ?? ""} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, quizId: event.target.value } : item))}><option value="">Select a quiz</option>{(flowModule.lessons ?? []).flatMap((lesson) => (lesson.quizzes ?? []).map((quiz) => <option key={quiz.id} value={quiz.id}>{quiz.title} · {titleOf(lesson.translations)}</option>))}</select></label>}
+                    {(card.type === "REFLECTION" || card.type === "BRAIN_HACK") && <label className="cmsField full">{card.type === "REFLECTION" ? "Reflection prompt" : "Strategy content"}<textarea rows={3} maxLength={1000} value={card.description} placeholder={card.type === "REFLECTION" ? "What would you like the learner to reflect on?" : "Describe the practical strategy learners can try."} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, description: event.target.value } : item))} /><small className="cmsFieldHint">{card.description.length}/1000 characters</small></label>}
+                  </div>
+                </div>
+              </section>)}
+              <div className="cmsFlowFooter"><span>Sequence is saved as module configuration.</span><button className="cmsPrimary cmsFlowSave" type="button" disabled={!flowDirty || working === `flow:${flowModule.id}`} onClick={() => void saveCardFlow()}><Save size={16} aria-hidden="true" />{working === `flow:${flowModule.id}` ? "Saving flow…" : "Save learning flow"}</button></div>
             </div>
-            {flowCards.map((card, index) => <section className="cmsDrawerSection" key={card.id}>
-              <div className="cmsCardHeader"><h3>{index + 1}. {card.type.replace("_", " ")}</h3><div className="cmsActions">
-                <button type="button" className="cmsSecondary" disabled={index === 0} onClick={() => setFlowCards((items) => { const next = [...items]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })}>↑ Move up</button>
-                <button type="button" className="cmsSecondary" disabled={index === flowCards.length - 1} onClick={() => setFlowCards((items) => { const next = [...items]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; return next; })}>↓ Move down</button>
-                <button type="button" className="cmsSecondary" onClick={() => setFlowCards((items) => items.filter((item) => item.id !== card.id))}>Remove</button>
-              </div></div>
-              <div className="cmsForm">
-                <label className="cmsField">Card title<input value={card.title} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, title: event.target.value } : item))} /></label>
-                {card.type === "LESSON" && <label className="cmsField">Lesson<select value={card.lessonId ?? ""} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, lessonId: event.target.value } : item))}><option value="">Select lesson</option>{(flowModule.lessons ?? []).map((lesson) => <option key={lesson.id} value={lesson.id}>{titleOf(lesson.translations)}</option>)}</select></label>}
-                {card.type === "QUIZ" && <label className="cmsField">Quiz<select value={card.quizId ?? ""} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, quizId: event.target.value } : item))}><option value="">Select quiz</option>{(flowModule.lessons ?? []).flatMap((lesson) => (lesson.quizzes ?? []).map((quiz) => <option key={quiz.id} value={quiz.id}>{quiz.title} · {titleOf(lesson.translations)}</option>))}</select></label>}
-                {(card.type === "REFLECTION" || card.type === "BRAIN_HACK") && <label className="cmsField full">Content / prompt<textarea value={card.description} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, description: event.target.value } : item))} /></label>}
-              </div>
-            </section>)}
-            <button className="cmsPrimary" type="button" disabled={working === `flow:${flowModule.id}`} onClick={() => void saveCardFlow()}>{working === `flow:${flowModule.id}` ? "Saving…" : "Save module flow"}</button>
-          </>}
+          </div>}
         </section>
         <section className="cmsCard">
           <div className="cmsCardHeader"><div><p className="cmsEyebrow">New module</p><h2>Create a module</h2></div></div>
