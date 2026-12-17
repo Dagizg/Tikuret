@@ -29,11 +29,13 @@ type ModuleResource = {
   order: number;
   estimatedDuration?: number | null;
   status: string;
+  cardFlow?: ModuleFlowCard[];
   translations: Translation[];
   course?: Course;
   _count?: { lessons: number };
   lessons?: LessonResource[];
 };
+type ModuleFlowCard = { id: string; type: "LESSON" | "REFLECTION" | "BRAIN_HACK" | "QUIZ"; title: string; description: string; lessonId?: string; quizId?: string; order?: number };
 type LessonResource = {
   id: string;
   moduleId: string;
@@ -103,6 +105,8 @@ export function ModulesPage() {
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [flowModule, setFlowModule] = useState<ModuleResource | null>(null);
+  const [flowCards, setFlowCards] = useState<ModuleFlowCard[]>([]);
 
   const closeModuleDrawer = useCallback(() => {
     setActiveModule(null);
@@ -236,10 +240,61 @@ export function ModulesPage() {
     }
   };
 
+  const saveCardFlow = async () => {
+    if (!flowModule) return;
+    setWorking(`flow:${flowModule.id}`);
+    setError(null);
+    try {
+      const result = await adminApi<{ cardFlow: ModuleFlowCard[] }>(`/api/v1/admin/modules/${flowModule.id}/card-flow`, {
+        method: "PUT", body: JSON.stringify({ cards: flowCards }),
+      });
+      setFlowCards(result.cardFlow);
+      await load();
+      setNotice("Module learning flow saved.");
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not save module flow."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const addFlowCard = (type: ModuleFlowCard["type"]) => setFlowCards((cards) => [...cards, {
+    id: crypto.randomUUID(), type,
+    title: type === "LESSON" ? "Lesson" : type === "BRAIN_HACK" ? "Brain Hack" : type === "REFLECTION" ? "Reflection" : "Quiz",
+    description: "",
+  }]);
+
   return (
     <Page eyebrow="Curriculum" title="Modules" description="Create and translate course modules. Changes to live content are saved as revisions for review.">
       <Feedback error={error} notice={notice} />
       <div className="cmsStack">
+        <section className="cmsCard">
+          <div className="cmsCardHeader"><div><p className="cmsEyebrow">Mobile module sequence</p><h2>Build the learning flow</h2></div></div>
+          <p className="cmsMuted">Add cards and arrange them in the order learners will see. Lesson and Quiz cards link to published curriculum items; Reflection and Brain Hack cards hold their own prompt/content.</p>
+          <label className="cmsField">Module<select value={flowModule?.id ?? ""} onChange={(event) => {
+            const selected = modules.find((item) => item.id === event.target.value) ?? null;
+            setFlowModule(selected); setFlowCards(selected?.cardFlow ?? []);
+          }}><option value="">Select a module</option>{modules.map((item) => <option key={item.id} value={item.id}>{titleOf(item.translations)}</option>)}</select></label>
+          {flowModule && <>
+            <div className="cmsActions" style={{ margin: "16px 0" }}>
+              {(["LESSON", "REFLECTION", "BRAIN_HACK", "QUIZ"] as const).map((type) => <button className="cmsSecondary" type="button" key={type} onClick={() => addFlowCard(type)}>＋ {type.replace("_", " ")}</button>)}
+            </div>
+            {flowCards.map((card, index) => <section className="cmsDrawerSection" key={card.id}>
+              <div className="cmsCardHeader"><h3>{index + 1}. {card.type.replace("_", " ")}</h3><div className="cmsActions">
+                <button type="button" className="cmsSecondary" disabled={index === 0} onClick={() => setFlowCards((items) => { const next = [...items]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })}>↑ Move up</button>
+                <button type="button" className="cmsSecondary" disabled={index === flowCards.length - 1} onClick={() => setFlowCards((items) => { const next = [...items]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; return next; })}>↓ Move down</button>
+                <button type="button" className="cmsSecondary" onClick={() => setFlowCards((items) => items.filter((item) => item.id !== card.id))}>Remove</button>
+              </div></div>
+              <div className="cmsForm">
+                <label className="cmsField">Card title<input value={card.title} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, title: event.target.value } : item))} /></label>
+                {card.type === "LESSON" && <label className="cmsField">Lesson<select value={card.lessonId ?? ""} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, lessonId: event.target.value } : item))}><option value="">Select lesson</option>{(flowModule.lessons ?? []).map((lesson) => <option key={lesson.id} value={lesson.id}>{titleOf(lesson.translations)}</option>)}</select></label>}
+                {card.type === "QUIZ" && <label className="cmsField">Quiz<select value={card.quizId ?? ""} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, quizId: event.target.value } : item))}><option value="">Select quiz</option>{(flowModule.lessons ?? []).flatMap((lesson) => (lesson.quizzes ?? []).map((quiz) => <option key={quiz.id} value={quiz.id}>{quiz.title} · {titleOf(lesson.translations)}</option>))}</select></label>}
+                {(card.type === "REFLECTION" || card.type === "BRAIN_HACK") && <label className="cmsField full">Content / prompt<textarea value={card.description} onChange={(event) => setFlowCards((items) => items.map((item) => item.id === card.id ? { ...item, description: event.target.value } : item))} /></label>}
+              </div>
+            </section>)}
+            <button className="cmsPrimary" type="button" disabled={working === `flow:${flowModule.id}`} onClick={() => void saveCardFlow()}>{working === `flow:${flowModule.id}` ? "Saving…" : "Save module flow"}</button>
+          </>}
+        </section>
         <section className="cmsCard">
           <div className="cmsCardHeader"><div><p className="cmsEyebrow">New module</p><h2>Create a module</h2></div></div>
           <form className="cmsForm" onSubmit={(event) => void create(event)}>

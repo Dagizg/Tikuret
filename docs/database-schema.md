@@ -29,7 +29,7 @@ Prisma is the only application data schema. The generated client is written to
 | `AssessmentOptionTranslation` | Localized option label. |
 | `AssessmentAttempt` | Learner attempt, status, start/completion timestamps. |
 | `AssessmentResponse` | Per-question option, score, and skip state. |
-| `AssessmentDimensionResult` | Persisted dimension score, band, and summary. |
+| `AssessmentResult` | Persisted descriptive dimension scores, context, and recommendation summary. |
 | `FunctionalImpact` | Learner-reported daily impact per domain. |
 | `UserStrength` | Strengths surfaced from the learner's reflection. |
 

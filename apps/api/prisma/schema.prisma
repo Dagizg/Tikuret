@@ -391,6 +391,7 @@ model LearningModule {
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
   contentVersion   Int               @default(1)
+  cardFlow         Json              @default("[]")
   course           Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
   translations     ModuleTranslation[]
   lessons          Lesson[]

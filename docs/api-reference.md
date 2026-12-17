@@ -36,6 +36,7 @@ transactional email adapter.
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET / PATCH / DELETE | `/api/v1/users/me` | Profile, preferences, `dateOfBirth`, `learningPreferences`; DELETE deactivates the account. |
+| GET | `/api/v1/users/me/export` | Returns the authenticated learner's profile, goals, progress, attempts, reflections, habits, focus sessions, and consent records as JSON. |
 | GET | `/api/v1/users/me/goals` | Selected goals. |
 | GET | `/api/v1/users/me/assessment-attempts` | The learner's own reflection attempts. |
 | GET | `/api/v1/goals` | Available goal catalogue. |
@@ -43,6 +44,7 @@ transactional email adapter.
 | POST | `/api/v1/onboarding/complete-step` | Records a completed onboarding step. |
 | POST | `/api/v1/onboarding/complete` | Stores goals and generates recommendations. |
 | GET / POST | `/api/v1/consents` | Consent history and recording. |
+| POST | `/api/v1/consents/{consentType}/withdraw` | Records a consent withdrawal and audit event. |
 | GET | `/api/v1/home` | Greeting, continue-lesson, completion counts, recommendations. |
 | GET | `/api/v1/progress` | Lessons, modules, quiz and focus summaries. |
 | GET | `/api/v1/progress/lessons/{id}` | Per-lesson progress. |

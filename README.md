@@ -108,8 +108,11 @@ pnpm --filter @tikuret/api prisma:seed
 ## Documentation
 
 - `docs/architecture.md` — application boundaries, request flow, offline sync.
+- `docs/mobile-flow.md` — mobile navigation, consent, and offline behavior.
+- `docs/cms-guide.md` — CMS roles, editorial workflow, and publishing rules.
 - `docs/api-reference.md` — routes, auth, errors, assessment and sync contracts.
 - `docs/database-schema.md` — Prisma models and migrations.
+- `docs/erd.md` — Mermaid entity relationship overview.
 - `docs/deployment.md` — environment, release steps, production checklist.
 
 ## Content note

@@ -443,6 +443,25 @@ app.get("/api/v1/users/me", async (c) => {
     return c.json({ status: "deleted" });
   });
 
+  app.get("/api/v1/users/me/export", async (c) => {
+    const userId = await requireUser(c);
+    if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+    const [user, goals, progress, attempts, reflections, habits, focusSessions, consents] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, emailVerifiedAt: true, createdAt: true, profile: true },
+      }),
+      prisma.userGoal.findMany({ where: { userId }, include: { goal: true } }),
+      prisma.lessonProgress.findMany({ where: { userId } }),
+      prisma.quizAttempt.findMany({ where: { userId }, include: { answers: true } }),
+      prisma.dailyReflection.findMany({ where: { userId } }),
+      prisma.habit.findMany({ where: { userId }, include: { entries: true } }),
+      prisma.focusSession.findMany({ where: { userId }, include: { distractions: true } }),
+      prisma.consentRecord.findMany({ where: { userId } }),
+    ]);
+    return c.json({ exportedAt: new Date().toISOString(), user, goals, progress, attempts, reflections, habits, focusSessions, consents });
+  });
+
   app.get("/api/v1/onboarding", async (c) => {
     const userId = await requireUser(c);
     if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
@@ -548,6 +567,27 @@ app.get("/api/v1/users/me", async (c) => {
         withdrawnAt: input.granted ? null : now,
       },
     }), 201);
+  });
+
+  app.post("/api/v1/consents/:consentType/withdraw", async (c) => {
+    const userId = await requireUser(c);
+    if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+    const consentType = c.req.param("consentType");
+    if (!["privacy", "terms", "sensitive_assessment", "guardian_assessment"].includes(consentType)) {
+      return c.json({ error: "INVALID_CONSENT_TYPE", message: "Unsupported consent type." }, 400);
+    }
+    const now = new Date();
+    const consent = await prisma.$transaction(async (transaction) => {
+      const updated = await transaction.consentRecord.updateMany({
+        where: { userId, consentType, granted: true, withdrawnAt: null },
+        data: { granted: false, withdrawnAt: now },
+      });
+      await transaction.auditLog.create({
+        data: { actorId: userId, action: "CONSENT_WITHDRAWN", resourceType: "consent", resourceId: consentType },
+      });
+      return updated.count;
+    });
+    return c.json({ consentType, withdrawn: consent > 0, withdrawnAt: now.toISOString() });
   });
 
   app.post("/api/v1/auth/refresh", zValidator("json", z.object({ refreshToken: z.string().min(1) })), async (c) => {
@@ -727,6 +767,7 @@ app.get("/api/v1/modules/:id", async (c) => {
     slug: module.slug,
     order: module.order,
     estimatedDuration: module.estimatedDuration,
+    cardFlow: module.cardFlow,
     ...translationFor(module.translations, locale),
     lessons: module.lessons.map((lesson) => ({
       id: lesson.id,
@@ -1682,9 +1723,51 @@ app.delete("/api/v1/habits/:id/entries/:entryId", async (c) => {
       include: {
         translations: true,
         course: { select: { id: true, slug: true, translations: true } },
+        lessons: { orderBy: { order: "asc" }, include: { translations: true, quizzes: { select: { id: true, title: true, version: true, status: true } } } },
         _count: { select: { lessons: true } },
       },
     }));
+  });
+
+  const moduleCardFlowInput = z.object({
+    cards: z.array(z.object({
+      id: z.string().uuid(),
+      type: z.enum(["LESSON", "REFLECTION", "BRAIN_HACK", "QUIZ"]),
+      title: z.string().trim().min(1).max(160),
+      description: z.string().trim().max(1000).default(""),
+      lessonId: z.string().uuid().optional(),
+      quizId: z.string().uuid().optional(),
+    })).max(100),
+  }).superRefine(({ cards }, context) => {
+    if (new Set(cards.map((card) => card.id)).size !== cards.length) {
+      context.addIssue({ code: "custom", message: "Card ids must be unique.", path: ["cards"] });
+    }
+    cards.forEach((card, index) => {
+      if (card.type === "LESSON" && !card.lessonId) context.addIssue({ code: "custom", message: "Lesson cards need a lesson.", path: ["cards", index, "lessonId"] });
+      if (card.type === "QUIZ" && !card.quizId) context.addIssue({ code: "custom", message: "Quiz cards need a quiz.", path: ["cards", index, "quizId"] });
+    });
+  });
+
+  app.put("/api/v1/admin/modules/:id/card-flow", async (c) => {
+    const auth = await requirePermission(c, "content.edit");
+    if ("denied" in auth) return auth.denied;
+    const parsed = moduleCardFlowInput.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Invalid card flow." }, 400);
+    const module = await prisma.learningModule.findUnique({ where: { id: c.req.param("id") }, select: { id: true } });
+    if (!module) return c.json({ error: "NOT_FOUND", message: "Module not found." }, 404);
+    const lessonIds = [...new Set(parsed.data.cards.flatMap((card) => card.lessonId ? [card.lessonId] : []))];
+    const lessons = lessonIds.length ? await prisma.lesson.findMany({ where: { id: { in: lessonIds }, moduleId: module.id }, select: { id: true } }) : [];
+    if (lessons.length !== lessonIds.length) return c.json({ error: "INVALID_CARD_REFERENCE", message: "Every lesson card must reference a lesson in this module." }, 400);
+    const quizIds = [...new Set(parsed.data.cards.flatMap((card) => card.quizId ? [card.quizId] : []))];
+    const quizzes = quizIds.length ? await prisma.quiz.findMany({ where: { id: { in: quizIds }, lesson: { moduleId: module.id } }, select: { id: true } }) : [];
+    if (quizzes.length !== quizIds.length) return c.json({ error: "INVALID_CARD_REFERENCE", message: "Every quiz card must reference a quiz in this module." }, 400);
+    const cardFlow = parsed.data.cards.map((card, order) => ({ ...card, order: order + 1 }));
+    const updated = await prisma.$transaction(async (transaction) => {
+      const result = await transaction.learningModule.update({ where: { id: module.id }, data: { cardFlow } });
+      await transaction.auditLog.create({ data: { actorId: auth.userId, action: "MODULE_CARD_FLOW_UPDATED", resourceType: "module", resourceId: module.id, metadata: { cardCount: cardFlow.length } } });
+      return result;
+    });
+    return c.json({ id: updated.id, cardFlow: updated.cardFlow });
   });
 
   app.get("/api/v1/admin/lessons", async (c) => {

@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import { hasSession } from "../services/api";
+import { TikuretLogo } from "../components/TikuretLogo";
 
 export default function Entry() {
   const { t } = useTranslation();
@@ -36,6 +37,8 @@ export default function Entry() {
   if (!destination) {
     return (
       <View style={styles.state}>
+        <TikuretLogo width={112} height={112} color={colors.parchmentCard} symbolOnly />
+        <Text style={styles.brand}>Tikuret · ትኩረት</Text>
         <ActivityIndicator color={colors.forest} />
       </View>
     );
@@ -44,6 +47,7 @@ export default function Entry() {
 }
 
 const styles = StyleSheet.create({
-  state: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: colors.supportingNeutral },
+  state: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 24, backgroundColor: colors.forest },
+  brand: { color: colors.parchmentCard, fontSize: 22, fontWeight: "800" },
   error: { color: colors.terracotta, textAlign: "center" },
 });
