@@ -29,10 +29,10 @@ import {
   isLessonStageUnlocked,
   nextLessonStage,
   type LessonStage,
+  type ModuleCardType,
 } from "@tikuret/contracts";
 import { ModuleThumbnail } from "../../components/ModuleThumbnail";
 import { apiRequest } from "../../services/api";
-import { lessonGroupTitle } from "../../lib/lessonGroupTitles";
 
 const HERO_HEIGHT = 300;
 const STICKY_HEADER_HEIGHT = 56;
@@ -81,6 +81,17 @@ type Lesson = {
     completedStages: string[];
   } | null;
 };
+type ModuleCard = {
+  id: string;
+  type: ModuleCardType;
+  order: number;
+  title: string;
+  description: string;
+  contentLocale?: string | null;
+  translationFallback?: boolean;
+  lessonId?: string;
+  quizId?: string;
+};
 type Module = {
   id: string;
   slug: string;
@@ -88,16 +99,31 @@ type Module = {
   estimatedDuration: number | null;
   translation: Translation | null;
   translationFallback: boolean;
+  cardFlow?: ModuleCard[];
   lessons: Lesson[];
 };
 
+function cardTypeLabel(type: ModuleCardType, t: (key: string) => string) {
+  switch (type) {
+    case "LESSON":
+      return t("cardTypeLesson");
+    case "REFLECTION":
+      return t("cardTypeReflection");
+    case "BRAIN_HACK":
+      return t("cardTypeBrainHack");
+    case "QUIZ":
+      return t("cardTypeQuiz");
+  }
+}
+
 export default function ModuleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [module, setModule] = useState<Module | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [stickyHeaderVisible, setStickyHeaderVisible] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
   const floatingBackFadeStart =
@@ -136,6 +162,36 @@ export default function ModuleScreen() {
     : firstIncompleteLesson?.progress?.status === "IN_PROGRESS"
       ? t("continueLesson")
       : t("startLesson");
+  const flowCards = module?.cardFlow ?? [];
+  const hasFlow = flowCards.length > 0;
+  const lessonById = new Map(
+    (module?.lessons ?? []).map((lesson) => [lesson.id, lesson]),
+  );
+  const priorLessonCardsCompleted = (cardIndex: number) =>
+    flowCards
+      .slice(0, cardIndex)
+      .filter((card) => card.type === "LESSON")
+      .every(
+        (card) =>
+          card.lessonId !== undefined &&
+          lessonById.get(card.lessonId)?.progress?.status === "COMPLETED",
+      );
+  const openFlowLesson = (lesson: Lesson) => {
+    const stages = completedStagesFor(lesson);
+    const nextStage =
+      nextLessonStage(stages, lesson.hasQuiz) ?? "reading";
+    if (nextStage === "quiz") {
+      router.push({
+        pathname: "/quiz/[lessonId]",
+        params: { lessonId: lesson.id },
+      });
+      return;
+    }
+    router.push({
+      pathname: "/lesson/[id]",
+      params: { id: lesson.id, stage: nextStage },
+    });
+  };
   const onScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const offsetY = event.nativeEvent.contentOffset.y;
@@ -156,7 +212,9 @@ export default function ModuleScreen() {
     useCallback(() => {
       if (!id) return;
       let active = true;
-      apiRequest<Module>(`/api/v1/modules/${id}`)
+      apiRequest<Module>(
+        `/api/v1/modules/${id}?locale=${i18n.language}`,
+      )
         .then((result) => {
           if (active) {
             setModule(result);
@@ -175,7 +233,7 @@ export default function ModuleScreen() {
       return () => {
         active = false;
       };
-    }, [id, t]),
+    }, [id, i18n.language, t]),
   );
 
   return (
@@ -210,7 +268,9 @@ export default function ModuleScreen() {
               />
               <View pointerEvents="none" style={styles.heroScrim} />
               <View pointerEvents="none" style={styles.heroTitle}>
-                <Text style={styles.heroEyebrow}>MODULE {module.order}</Text>
+                <Text style={styles.heroEyebrow}>
+                  {t("moduleNumber", { order: module.order })}
+                </Text>
                 <Text numberOfLines={2} style={styles.heroTitleText}>
                   {title}
                 </Text>
@@ -227,7 +287,9 @@ export default function ModuleScreen() {
               )}
               {module.translation?.objectives?.length ? (
                 <View style={styles.objectives}>
-                  <Text style={styles.objectivesTitle}>የትምህርቱ ዋና ዓላማዎች</Text>
+                  <Text style={styles.objectivesTitle}>
+                    {t("learningObjectives")}
+                  </Text>
                   {module.translation.objectives.map((objective, index) => (
                     <Text
                       key={`${index}-${objective}`}
@@ -238,27 +300,169 @@ export default function ModuleScreen() {
                   ))}
                 </View>
               ) : null}
-              <Text style={styles.sectionTitle}>{t("lessons")}</Text>
-              {module.lessons.map((lesson, lessonIndex) => {
-                const completedStages = completedStagesFor(lesson);
-                const earlierLessonsCompleted = module.lessons
-                  .slice(0, lessonIndex)
-                  .every((earlier) => earlier.progress?.status === "COMPLETED");
-                const lessonTitle = lesson.translation?.title ?? lesson.slug;
-                const stages = getLessonStages(lesson.hasQuiz);
+              {hasFlow ? (
+                <>
+                  <Text style={styles.sectionTitle}>{t("learningFlow")}</Text>
+                  {flowCards.some((card) => card.translationFallback) && (
+                    <Text style={styles.fallback}>{t("contentFallback")}</Text>
+                  )}
+                  {flowCards.map((card, cardIndex) => {
+                    const typeLabel = cardTypeLabel(card.type, t);
+                    const description = card.description?.trim();
+                    if (card.type === "LESSON") {
+                      const lesson = card.lessonId
+                        ? lessonById.get(card.lessonId)
+                        : undefined;
+                      const unlocked = priorLessonCardsCompleted(cardIndex);
+                      const completed =
+                        lesson?.progress?.status === "COMPLETED";
+                      const lessonTitle =
+                        lesson?.translation?.title ?? lesson?.slug ?? "";
+                      return (
+                        <Pressable
+                          key={card.id}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: !lesson || !unlocked }}
+                          disabled={!lesson || !unlocked}
+                          style={[
+                            styles.flowCard,
+                            styles.flowCardLesson,
+                            (!lesson || !unlocked) && styles.stageCardLocked,
+                          ]}
+                          onPress={() => {
+                            if (lesson) openFlowLesson(lesson);
+                          }}
+                        >
+                          <View style={styles.flowCardHeader}>
+                            <Text style={styles.flowBadge}>{typeLabel}</Text>
+                            <Text style={styles.flowStatus}>
+                              {completed
+                                ? t("completed")
+                                : unlocked
+                                  ? t("lessonReady")
+                                  : t("lessonLocked")}
+                            </Text>
+                          </View>
+                          <Text style={styles.flowTitle}>
+                            {card.title || lessonTitle}
+                          </Text>
+                          {description ||
+                          (lessonTitle && lessonTitle !== card.title) ? (
+                            <Text style={styles.flowDescription}>
+                              {description || lessonTitle}
+                            </Text>
+                          ) : null}
+                        </Pressable>
+                      );
+                    }
+                    if (card.type === "QUIZ") {
+                      const lesson = card.lessonId
+                        ? lessonById.get(card.lessonId)
+                        : undefined;
+                      const quizUnlocked =
+                        lesson !== undefined &&
+                        (lesson.progress?.status === "COMPLETED" ||
+                          isLessonStageUnlocked(
+                            "quiz",
+                            completedStagesFor(lesson),
+                            lesson.hasQuiz,
+                          ));
+                      const unlocked =
+                        Boolean(lesson && card.quizId && quizUnlocked) &&
+                        priorLessonCardsCompleted(cardIndex);
+                      return (
+                        <Pressable
+                          key={card.id}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: !unlocked }}
+                          disabled={!unlocked}
+                          style={[
+                            styles.flowCard,
+                            styles.flowCardQuiz,
+                            !unlocked && styles.stageCardLocked,
+                          ]}
+                          onPress={() => {
+                            if (lesson && unlocked) {
+                              router.push({
+                                pathname: "/quiz/[lessonId]",
+                                params: { lessonId: lesson.id },
+                              });
+                            }
+                          }}
+                        >
+                          <View style={styles.flowCardHeader}>
+                            <Text style={styles.flowBadge}>{typeLabel}</Text>
+                            <Text style={styles.flowStatus}>
+                              {unlocked ? t("lessonReady") : t("lessonLocked")}
+                            </Text>
+                          </View>
+                          <Text style={styles.flowTitle}>{card.title}</Text>
+                          {description ? (
+                            <Text style={styles.flowDescription}>
+                              {description}
+                            </Text>
+                          ) : null}
+                        </Pressable>
+                      );
+                    }
+                    const expanded = expandedCardId === card.id;
+                    return (
+                      <Pressable
+                        key={card.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded }}
+                        style={[
+                          styles.flowCard,
+                          card.type === "REFLECTION"
+                            ? styles.flowCardReflection
+                            : styles.flowCardBrainHack,
+                        ]}
+                        onPress={() =>
+                          setExpandedCardId((current) =>
+                            current === card.id ? null : card.id,
+                          )
+                        }
+                      >
+                        <View style={styles.flowCardHeader}>
+                          <Text style={styles.flowBadge}>{typeLabel}</Text>
+                          <Text style={styles.flowStatus}>
+                            {expanded ? t("closeCard") : t("openCard")}
+                          </Text>
+                        </View>
+                        <Text style={styles.flowTitle}>{card.title}</Text>
+                        {description ? (
+                          <Text
+                            numberOfLines={expanded ? undefined : 2}
+                            style={
+                              expanded ? styles.flowBody : styles.flowDescription
+                            }
+                          >
+                            {description}
+                          </Text>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </>
+              ) : (
+                <>
+                  <Text style={styles.sectionTitle}>{t("lessons")}</Text>
+                  {module.lessons.map((lesson, lessonIndex) => {
+                    const completedStages = completedStagesFor(lesson);
+                    const earlierLessonsCompleted = module.lessons
+                      .slice(0, lessonIndex)
+                      .every(
+                        (earlier) =>
+                          earlier.progress?.status === "COMPLETED",
+                      );
+                    const lessonTitle = lesson.translation?.title ?? lesson.slug;
+                    const stages = getLessonStages(lesson.hasQuiz);
                 return (
                   <View key={lesson.id} style={styles.lessonGroup}>
                     <View style={styles.groupHeading}>
                       <Text style={styles.groupNumberText}>{lesson.order}</Text>
                       <Text style={styles.groupTitle}>
-                        {lessonGroupTitle(
-                          module.order,
-                          lesson.order,
-                          lesson.translation?.locale ??
-                            module.translation?.locale ??
-                            "am",
-                          lessonTitle,
-                        )}
+                        {lessonTitle}
                       </Text>
                     </View>
                     {stages.map((stage, stageIndex) => {
@@ -333,6 +537,8 @@ export default function ModuleScreen() {
                   </View>
                 );
               })}
+                </>
+              )}
             </View>
           </>
         )}
@@ -522,6 +728,45 @@ const styles = StyleSheet.create({
     fontSize: 18,
     flexShrink: 1,
   },
+  flowCard: {
+    backgroundColor: colors.parchmentCard,
+    borderWidth: 1,
+    borderColor: colors.parchmentBorder,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+    gap: 8,
+  },
+  flowCardLesson: { borderLeftWidth: 4, borderLeftColor: colors.forest },
+  flowCardReflection: { borderLeftWidth: 4, borderLeftColor: colors.logoPurple },
+  flowCardBrainHack: { borderLeftWidth: 4, borderLeftColor: colors.antiqueGold },
+  flowCardQuiz: { borderLeftWidth: 4, borderLeftColor: colors.forestLight },
+  flowCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  flowBadge: {
+    color: colors.forest,
+    backgroundColor: colors.forestMuted,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    fontSize: 11,
+    fontWeight: "800",
+    overflow: "hidden",
+  },
+  flowStatus: {
+    color: colors.inkMuted,
+    fontSize: 11,
+    fontWeight: "700",
+    flexShrink: 1,
+    textAlign: "right",
+  },
+  flowTitle: { color: colors.ink, fontSize: 16, fontWeight: "800", lineHeight: 22 },
+  flowDescription: { color: colors.inkMuted, fontSize: 13, lineHeight: 20 },
+  flowBody: { color: colors.ink, fontSize: 15, lineHeight: 24, marginTop: 2 },
   stageCard: {
     backgroundColor: colors.parchmentCard,
     borderWidth: 1,

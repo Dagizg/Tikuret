@@ -23,16 +23,6 @@
   "tryAgain": "እንደገና ሞክር",
   "offline": "ከመስመር ውጭ · የተቀመጠ ይዘት",
   "lessons": "ትምህርቶች",
-  "moduleDescriptions": {
-    "1": "ADHDን እና በዕለት ተዕለት ሕይወት ላይ ያለውን ተፅዕኖ ይረዱ።",
-    "2": "ትኩረትን ያሻሽሉ፣ ሐሳቦችንም ያደራጁ።",
-    "3": "ጊዜን ያቅዱ፣ ተግባራትንም ይከፋፍሉ።",
-    "4": "ስሜትን ይረዱ፣ ውጥረትንም ይቀንሱ።",
-    "5": "ዕለታዊ ሕይወትን የሚደግፉ ልማዶችን ይገንቡ።",
-    "6": "ግንኙነትን እና ግልጽ ውይይትን ያጠናክሩ።",
-    "7": "ጥንካሬዎን ይለዩ፣ ራስዎንም በደግነት ይመልከቱ።",
-    "8": "ለራስዎ የሚስማማ ተግባራዊ የድጋፍ እቅድ ያዘጋጁ።"
-  },
   "moduleLessonCount": "{{count}} ትምህርቶች",
   "startLesson": "ትምህርቱን ጀምር",
   "continueLesson": "ትምህርቱን ቀጥል",
@@ -119,5 +109,18 @@
   "privacy": "ግላዊነትና ፈቃድ",
   "privacyDetail": "መረጃዎ እንዴት እንደሚጠቀም",
   "verifyEmail": "ኢሜይል አረጋግጥ",
-  "verifyEmailDetail": "የኢሜይል አድራሻዎን ያረጋግጡ"
+  "verifyEmailDetail": "የኢሜይል አድራሻዎን ያረጋግጡ",
+  "learningFlow": "የትምህርት ፍሰት",
+  "cardTypeLesson": "ትምህርት",
+  "cardTypeReflection": "ራስ-ነጸብራቅ",
+  "cardTypeBrainHack": "ብልህ ስልት",
+  "cardTypeQuiz": "የእውቀት ማረጋገጫ",
+  "openCard": "ለመክፈት ይንኩ",
+  "closeCard": "ለመዝጋት ይንኩ",
+  "moduleNumber": "ሞጁል {{order}}",
+  "learningObjectives": "የትምህርቱ ዋና ዓላማዎች",
+  "blockExample": "ምሳሌ",
+  "blockExercise": "ተግባራዊ ልምምድ",
+  "showAnswer": "መልሱን አሳይ",
+  "coursesEmpty": "የታተሙ ኮርሶች እዚህ ይታያሉ።"
 }

@@ -4,6 +4,7 @@ import { ContentStatus, PrismaClient } from "../src/generated/prisma/client.js";
 import { config } from "dotenv";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { randomUUID } from "node:crypto";
 import { parseCurriculum } from "../src/curriculum.js";
 
 config({ path: resolve(process.cwd(), ".env") });
@@ -595,6 +596,90 @@ async function main() {
         },
       });
       void question;
+    }
+  }
+
+  const modulesForFlow = await prisma.learningModule.findMany({
+    where: { courseId: course.id },
+    orderBy: { order: "asc" },
+    include: {
+      lessons: {
+        orderBy: { order: "asc" },
+        include: {
+          translations: { where: { locale: "am" }, take: 1 },
+          quizzes: {
+            where: { status: ContentStatus.PUBLISHED },
+            orderBy: { version: "desc" },
+            take: 1,
+            select: { id: true },
+          },
+        },
+      },
+    },
+  });
+
+  for (const module of modulesForFlow) {
+    if (Array.isArray(module.cardFlow) && module.cardFlow.length > 0) continue;
+    const cards: Array<Record<string, unknown>> = [];
+    for (const lesson of module.lessons) {
+      const translation = lesson.translations[0];
+      if (!translation) continue;
+      const blocks = Array.isArray(translation.contentBlocks)
+        ? (translation.contentBlocks as Array<{ type?: string; text?: string }>)
+        : [];
+      const lessonTitle = translation.title;
+      const reflectionPrompt = blocks
+        .filter((block) => block.type === "reflection" && typeof block.text === "string")
+        .map((block) => block.text!.trim())
+        .filter(Boolean)
+        .join("\n\n");
+      const strategyContent = blocks
+        .filter((block) => block.type === "exercise" && typeof block.text === "string")
+        .map((block) => block.text!.trim())
+        .filter(Boolean)
+        .join("\n\n");
+      const quiz = lesson.quizzes[0];
+      const addCard = (
+        type: "LESSON" | "REFLECTION" | "BRAIN_HACK" | "QUIZ",
+        title: string,
+        description: string,
+        reference?: { lessonId?: string; quizId?: string },
+      ) => {
+        const order = cards.length + 1;
+        const trimmedTitle = title.slice(0, 160);
+        cards.push({
+          id: randomUUID(),
+          type,
+          order,
+          title: trimmedTitle,
+          description,
+          translations: [{ locale: "am", title: trimmedTitle, description }],
+          ...reference,
+        });
+      };
+      addCard(
+        "LESSON",
+        lessonTitle,
+        translation.introduction ?? "",
+        { lessonId: lesson.id },
+      );
+      if (reflectionPrompt) {
+        addCard("REFLECTION", `ራስ-ነጸብራቅ · ${lessonTitle}`, reflectionPrompt);
+      }
+      if (strategyContent) {
+        addCard("BRAIN_HACK", `ተግባራዊ ስልት · ${lessonTitle}`, strategyContent);
+      }
+      if (quiz) {
+        addCard("QUIZ", `የእውቀት ማረጋገጫ · ${lessonTitle}`, "", {
+          quizId: quiz.id,
+        });
+      }
+    }
+    if (cards.length > 0) {
+      await prisma.learningModule.update({
+        where: { id: module.id },
+        data: { cardFlow: cards },
+      });
     }
   }
 

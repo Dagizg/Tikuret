@@ -138,7 +138,30 @@ const paths: Record<string, Record<string, Operation>> = {
     get: op("List published modules", "Content", { security: [], parameters: [localeParameter] }),
   },
   "/api/v1/modules/{id}": {
-    get: op("Get a published module", "Content", { security: [], parameters: [pathParameter("id", "Module id or slug"), localeParameter] }),
+    get: op("Get a published module", "Content", {
+      security: [],
+      parameters: [pathParameter("id", "Module id or slug"), localeParameter],
+      responses: {
+        "200": {
+          description: "Module content with an ordered localized cardFlow resolved for the requested locale. Cards referencing unpublished or missing lessons/quizzes are omitted.",
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  id: { type: "string", format: "uuid" },
+                  slug: { type: "string" },
+                  order: { type: "integer" },
+                  cardFlow: { type: "array", items: { $ref: "#/components/schemas/ModuleCard" } },
+                  lessons: { type: "array", items: { type: "object" } },
+                },
+              },
+            },
+          },
+        },
+        "404": ok("Published module not found"),
+      },
+    }),
   },
   "/api/v1/lessons/{id}": {
     get: op("Get a published lesson", "Content", { security: [], parameters: [pathParameter("id", "Lesson id or slug"), localeParameter] }),
@@ -271,6 +294,17 @@ const paths: Record<string, Record<string, Operation>> = {
   },
   "/api/v1/admin/modules/{id}/settings": {
     patch: op("Publish, archive, or reorder a module", "Admin", { parameters: [pathParameter("id", "Module id")] }),
+  },
+  "/api/v1/admin/modules/{id}/card-flow": {
+    put: op("Replace a module's ordered learning card flow", "Admin", {
+      parameters: [pathParameter("id", "Module id")],
+      requestBody: jsonBody({ $ref: "#/components/schemas/ModuleCardFlowInput" }),
+      responses: {
+        "200": ok("Card flow saved with normalized order and localized content"),
+        "400": ok("Validation error or invalid lesson/quiz reference"),
+        "404": ok("Module not found"),
+      },
+    }),
   },
   "/api/v1/admin/lessons": {
     get: op("List lessons for the CMS", "Admin"),
@@ -446,6 +480,55 @@ export const openapiDocument = {
               },
             },
           },
+        },
+      },
+      ModuleCardTranslation: {
+        type: "object",
+        required: ["locale", "title"],
+        properties: {
+          locale: { type: "string", enum: ["am", "en"] },
+          title: { type: "string", minLength: 1, maxLength: 160 },
+          description: { type: "string", maxLength: 2000, default: "" },
+        },
+      },
+      ModuleFlowCardInput: {
+        type: "object",
+        required: ["id", "type", "title"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          type: { type: "string", enum: ["LESSON", "REFLECTION", "BRAIN_HACK", "QUIZ"] },
+          title: { type: "string", minLength: 1, maxLength: 160 },
+          description: { type: "string", maxLength: 2000, default: "" },
+          translations: { type: "array", maxItems: 2, items: { $ref: "#/components/schemas/ModuleCardTranslation" } },
+          lessonId: { type: "string", format: "uuid", description: "Required for LESSON cards; must belong to the module." },
+          quizId: { type: "string", format: "uuid", description: "Required for QUIZ cards; must belong to a lesson in the module." },
+        },
+      },
+      ModuleCardFlowInput: {
+        type: "object",
+        required: ["cards"],
+        properties: {
+          cards: {
+            type: "array",
+            maxItems: 100,
+            items: { $ref: "#/components/schemas/ModuleFlowCardInput" },
+            description: "Ordered sequence. Card ids must be unique. REFLECTION and BRAIN_HACK cards need learner-facing description or prompt text in the base or translated content.",
+          },
+        },
+      },
+      ModuleCard: {
+        type: "object",
+        required: ["id", "type", "order", "title", "description"],
+        properties: {
+          id: { type: "string", format: "uuid" },
+          type: { type: "string", enum: ["LESSON", "REFLECTION", "BRAIN_HACK", "QUIZ"] },
+          order: { type: "integer", minimum: 1 },
+          title: { type: "string" },
+          description: { type: "string" },
+          contentLocale: { type: ["string", "null"], enum: ["am", "en", null] },
+          translationFallback: { type: "boolean" },
+          lessonId: { type: "string", format: "uuid" },
+          quizId: { type: "string", format: "uuid" },
         },
       },
       SyncInput: {

@@ -998,6 +998,53 @@ select {
   gap: 12px;
   margin-bottom: 12px;
 }
+.cmsFlowSequenceMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cmsFlowLocaleSwitch {
+  display: inline-flex;
+  padding: 3px;
+  background: #f1f2ed;
+  border: 1px solid #e1e4dc;
+  border-radius: 10px;
+}
+.cmsFlowLocaleSwitch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  color: #5d675f;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.cmsFlowLocaleSwitch button.isActive {
+  color: var(--forest);
+  background: #fff;
+  box-shadow: 0 1px 4px #25252514;
+}
+.cmsFlowLocaleSwitch button:focus-visible {
+  outline: 2px solid #4d806a;
+  outline-offset: 1px;
+}
+.cmsFlowLocaleError {
+  display: inline-grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  color: #8f3024;
+  background: #f8e2de;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 850;
+}
 .cmsFlowDraftDot {
   padding: 5px 9px;
   color: #79520b;

@@ -102,9 +102,7 @@ export default function LearnScreen() {
         )}
         {!loading && !error && courses.length === 0 && (
           <View style={styles.stateCard}>
-            <Text style={styles.stateText}>
-              Published courses will appear here.
-            </Text>
+            <Text style={styles.stateText}>{t("coursesEmpty")}</Text>
           </View>
         )}
         {courses.map((course) => (
@@ -132,11 +130,11 @@ export default function LearnScreen() {
                   <Text numberOfLines={2} style={styles.moduleTitle}>
                     {module.translation?.title ?? module.slug}
                   </Text>
-                  <Text numberOfLines={2} style={styles.moduleDescription}>
-                    {t(`moduleDescriptions.${module.order}`, {
-                      defaultValue: module.translation?.description ?? "",
-                    })}
-                  </Text>
+                  {module.translation?.description ? (
+                    <Text numberOfLines={2} style={styles.moduleDescription}>
+                      {module.translation.description}
+                    </Text>
+                  ) : null}
                   {module.translationFallback && (
                     <Text numberOfLines={1} style={styles.fallback}>
                       {t("contentFallback")}

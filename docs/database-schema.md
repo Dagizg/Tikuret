@@ -41,7 +41,7 @@ CMS. The schema stores descriptive scores and bands, not diagnoses.
 | Model | Purpose |
 | --- | --- |
 | `Course`, `CourseTranslation` | Course structure and localized text. |
-| `LearningModule`, `ModuleTranslation` | Modules, objectives, localized text. |
+| `LearningModule`, `ModuleTranslation` | Modules, objectives, localized text, and the ordered `cardFlow` JSON sequence. |
 | `Lesson`, `LessonTranslation` | Lesson content blocks, key takeaways, localized text. |
 | `LearningPath`, `LearningPathModule` | Curated ordered journeys through existing modules. |
 | `ContentRevision` | Submit-review/approve/publish workflow and revision history. |
@@ -53,6 +53,29 @@ CMS. The schema stores descriptive scores and bands, not diagnoses.
 `Quiz.configuration` stores feedback mode, explanation visibility, and
 randomization flags. `QuizAttempt.questionOrder` preserves the order shown to
 the learner so resumes are consistent.
+
+### Module card flow
+
+`LearningModule.cardFlow` is a JSONB array (default `[]`) containing the ordered
+learner card sequence. Each card has:
+
+- `id` — unique UUID for the card within the module flow.
+- `type` — one of `LESSON`, `REFLECTION`, `BRAIN_HACK`, or `QUIZ`.
+- `order` — 1-based position assigned by the API when saved.
+- `title` and `description` — base learner text (Amharic is stored as the base).
+- `translations` — optional array of `{ locale: "am" | "en", title, description }`
+  entries. The card flow builder saves both locales; legacy cards with only base
+  text remain readable and fall back to Amharic.
+- `lessonId` — required for `LESSON` cards and must reference a lesson in the
+  same module.
+- `quizId` — required for `QUIZ` cards and must reference a quiz in the module.
+
+`REFLECTION` and `BRAIN_HACK` cards require learner-facing prompt/strategy text;
+`LESSON` cards link to lessons and `QUIZ` cards link to knowledge checks. The
+learner module endpoint resolves translations and omits cards that reference
+missing or unpublished lessons/quizzes. The seed creates a default reviewed
+flow for each module from the curriculum's lesson, reflection, exercise, and
+knowledge-check blocks when a module has no flow yet.
 
 ## Progress and practice
 
@@ -84,6 +107,7 @@ Current migrations:
 - `20261215140000_quiz_attempt_question_order`
 - `20261215150000_assessment_section_translations`
 - `20261215160000_sequential_lesson_stages`
+- `20261217100000_module_card_flow`
 
 Commands:
 

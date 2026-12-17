@@ -50,14 +50,23 @@ type ModuleResource = {
   _count?: { lessons: number };
   lessons?: LessonResource[];
 };
+type FlowLocale = "am" | "en";
+type FlowTranslation = {
+  locale: FlowLocale;
+  title: string;
+  description: string;
+};
 type ModuleFlowCard = {
   id: string;
   type: "LESSON" | "REFLECTION" | "BRAIN_HACK" | "QUIZ";
   title: string;
   description: string;
+  translations?: FlowTranslation[];
   lessonId?: string;
   quizId?: string;
   order?: number;
+  contentLocale?: string | null;
+  translationFallback?: boolean;
 };
 type LessonResource = {
   id: string;
@@ -133,6 +142,7 @@ const titleOf = (translations: Translation[], locale = "am") =>
   translations.find((item) => item.locale === locale)?.title ?? "Untitled";
 
 const FLOW_TYPES = ["LESSON", "REFLECTION", "BRAIN_HACK", "QUIZ"] as const;
+const FLOW_LOCALES = ["am", "en"] as const;
 
 const flowTypeLabel: Record<ModuleFlowCard["type"], string> = {
   LESSON: "Lesson",
@@ -148,6 +158,88 @@ const flowTypeHint: Record<ModuleFlowCard["type"], string> = {
   QUIZ: "Link a knowledge check",
 };
 
+const flowLocaleLabel: Record<FlowLocale, string> = {
+  am: "አማርኛ",
+  en: "English",
+};
+
+const flowTypeDefaultTitle: Record<
+  FlowLocale,
+  Record<ModuleFlowCard["type"], string>
+> = {
+  am: {
+    LESSON: "ትምህርት",
+    REFLECTION: "ራስ-ነጸብራቅ",
+    BRAIN_HACK: "ተግባራዊ ስልት",
+    QUIZ: "የእውቀት ማረጋገጫ",
+  },
+  en: {
+    LESSON: "Lesson",
+    REFLECTION: "Reflection",
+    BRAIN_HACK: "Brain Hack",
+    QUIZ: "Quiz",
+  },
+};
+
+function defaultFlowTranslations(type: ModuleFlowCard["type"]): FlowTranslation[] {
+  return FLOW_LOCALES.map((locale) => ({
+    locale,
+    title: flowTypeDefaultTitle[locale][type],
+    description: "",
+  }));
+}
+
+function normalizeFlowCard(card: ModuleFlowCard): ModuleFlowCard {
+  const provided = new Map(
+    (card.translations ?? []).map((translation) => [
+      translation.locale,
+      translation,
+    ]),
+  );
+  const hasTranslations =
+    Array.isArray(card.translations) && card.translations.length > 0;
+  const baseTitle = card.title ?? "";
+  const baseDescription = card.description ?? "";
+  const translations = FLOW_LOCALES.map((locale): FlowTranslation => {
+    const existing = provided.get(locale);
+    if (existing) {
+      return {
+        locale,
+        title: existing.title ?? "",
+        description: existing.description ?? "",
+      };
+    }
+    if (hasTranslations) {
+      return { locale, title: "", description: "" };
+    }
+    return {
+      locale,
+      title:
+        locale === "am"
+          ? baseTitle || flowTypeDefaultTitle.am[card.type]
+          : "",
+      description: locale === "am" ? baseDescription : "",
+    };
+  });
+  const amharic = translations.find((item) => item.locale === "am")!;
+  return {
+    ...card,
+    title: amharic.title,
+    description: amharic.description,
+    translations,
+  };
+}
+
+function flowTranslation(card: ModuleFlowCard, locale: FlowLocale) {
+  return (
+    card.translations?.find((item) => item.locale === locale) ?? {
+      locale,
+      title: locale === "am" ? card.title : "",
+      description: locale === "am" ? (card.description ?? "") : "",
+    }
+  );
+}
+
 function FlowTypeIcon({ type }: { type: ModuleFlowCard["type"] }) {
   const Icon =
     type === "LESSON"
@@ -161,66 +253,101 @@ function FlowTypeIcon({ type }: { type: ModuleFlowCard["type"] }) {
 }
 
 function asFlowCards(value: ModuleFlowCard[] | undefined) {
-  return Array.isArray(value) ? value : [];
+  return Array.isArray(value) ? value.map(normalizeFlowCard) : [];
 }
 
 function flowSignature(cards: ModuleFlowCard[]) {
   return JSON.stringify(
-    cards.map((card) => ({
-      id: card.id,
-      type: card.type,
-      title: card.title,
-      description: card.description ?? "",
-      lessonId: card.lessonId ?? "",
-      quizId: card.quizId ?? "",
-    })),
+    cards.map((card) => {
+      const normalized = normalizeFlowCard(card);
+      return {
+        id: normalized.id,
+        type: normalized.type,
+        title: normalized.title,
+        description: normalized.description,
+        translations: normalized.translations,
+        lessonId: normalized.lessonId ?? "",
+        quizId: normalized.quizId ?? "",
+      };
+    }),
   );
 }
 
-type FlowIssue = Partial<
-  Record<"title" | "lessonId" | "quizId" | "description", string>
->;
+type FlowLocaleIssue = { title?: string; description?: string };
+type FlowIssue = {
+  lessonId?: string;
+  quizId?: string;
+  translations: Partial<Record<FlowLocale, FlowLocaleIssue>>;
+};
 
 function flowIssues(cards: ModuleFlowCard[]) {
   const issues: Record<string, FlowIssue> = {};
   for (const card of cards) {
-    const issue: FlowIssue = {};
-    const title = card.title.trim();
-    const description = card.description ?? "";
-    if (!title) issue.title = "Add a card title.";
-    else if (title.length > 160)
-      issue.title = "Keep the title within 160 characters.";
-    if (card.type === "LESSON" && !card.lessonId)
-      issue.lessonId = "Choose a lesson in this module.";
-    if (card.type === "QUIZ" && !card.quizId)
-      issue.quizId = "Choose a quiz in this module.";
-    if (
-      (card.type === "REFLECTION" || card.type === "BRAIN_HACK") &&
-      !description.trim()
-    ) {
-      issue.description =
-        card.type === "REFLECTION"
-          ? "Write the reflection prompt learners will see."
-          : "Write the strategy learners can try.";
-    } else if (description.length > 1000) {
-      issue.description = "Keep this within 1000 characters.";
+    const issue: FlowIssue = { translations: {} };
+    let hasIssue = false;
+    for (const locale of FLOW_LOCALES) {
+      const translation = flowTranslation(normalizeFlowCard(card), locale);
+      const localeIssue: FlowLocaleIssue = {};
+      const title = translation.title.trim();
+      const description = translation.description.trim();
+      if (!title) {
+        localeIssue.title = "Add a card title.";
+      } else if (title.length > 160) {
+        localeIssue.title = "Keep the title within 160 characters.";
+      }
+      if (description.length > 2000) {
+        localeIssue.description = "Keep this within 2000 characters.";
+      } else if (
+        (card.type === "REFLECTION" || card.type === "BRAIN_HACK") &&
+        !description
+      ) {
+        localeIssue.description =
+          card.type === "REFLECTION"
+            ? "Write the reflection prompt learners will see."
+            : "Write the strategy learners can try.";
+      }
+      if (Object.keys(localeIssue).length > 0) {
+        issue.translations[locale] = localeIssue;
+        hasIssue = true;
+      }
     }
-    if (Object.keys(issue).length > 0) issues[card.id] = issue;
+    if (card.type === "LESSON" && !card.lessonId) {
+      issue.lessonId = "Choose a lesson in this module.";
+      hasIssue = true;
+    }
+    if (card.type === "QUIZ" && !card.quizId) {
+      issue.quizId = "Choose a quiz in this module.";
+      hasIssue = true;
+    }
+    if (hasIssue) issues[card.id] = issue;
   }
   return issues;
 }
 
 function cardsForSave(cards: ModuleFlowCard[]) {
-  return cards.map((card) => ({
-    id: card.id,
-    type: card.type,
-    title: card.title.trim(),
-    description: (card.description ?? "").trim(),
-    ...(card.type === "LESSON" && card.lessonId
-      ? { lessonId: card.lessonId }
-      : {}),
-    ...(card.type === "QUIZ" && card.quizId ? { quizId: card.quizId } : {}),
-  }));
+  return cards.map((card) => {
+    const normalized = normalizeFlowCard(card);
+    const translations = FLOW_LOCALES.map((locale) => {
+      const translation = flowTranslation(normalized, locale);
+      return {
+        locale,
+        title: translation.title.trim(),
+        description: translation.description.trim(),
+      };
+    });
+    const amharic = translations.find((item) => item.locale === "am")!;
+    return {
+      id: card.id,
+      type: card.type,
+      title: amharic.title,
+      description: amharic.description,
+      translations,
+      ...(card.type === "LESSON" && card.lessonId
+        ? { lessonId: card.lessonId }
+        : {}),
+      ...(card.type === "QUIZ" && card.quizId ? { quizId: card.quizId } : {}),
+    };
+  });
 }
 
 function updateFormValues(
@@ -251,6 +378,7 @@ export function ModulesPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [flowModule, setFlowModule] = useState<ModuleResource | null>(null);
   const [flowCards, setFlowCards] = useState<ModuleFlowCard[]>([]);
+  const [flowLocale, setFlowLocale] = useState<FlowLocale>("am");
   const [flowShowErrors, setFlowShowErrors] = useState(false);
 
   const closeModuleDrawer = useCallback(() => {
@@ -460,9 +588,17 @@ export function ModulesPage() {
 
   const saveCardFlow = async () => {
     if (!flowModule) return;
-    if (Object.keys(flowIssues(flowCards)).length > 0) {
+    const issues = flowIssues(flowCards);
+    if (Object.keys(issues).length > 0) {
       setFlowShowErrors(true);
       setNotice(null);
+      const invalidCard = flowCards.find((card) => issues[card.id]);
+      const localeWithIssue = invalidCard
+        ? (FLOW_LOCALES.find(
+            (locale) => issues[invalidCard.id]?.translations[locale],
+          ) ?? flowLocale)
+        : flowLocale;
+      if (localeWithIssue !== flowLocale) setFlowLocale(localeWithIssue);
       setError("Finish the highlighted cards before saving the learning flow.");
       requestAnimationFrame(() =>
         document
@@ -497,19 +633,54 @@ export function ModulesPage() {
   };
 
   const addFlowCard = (type: ModuleFlowCard["type"]) =>
-    setFlowCards((cards) => [
-      ...cards,
-      {
-        id: crypto.randomUUID(),
-        type,
-        title: flowTypeLabel[type],
-        description: "",
-      },
-    ]);
+    setFlowCards((cards) => {
+      const translations = defaultFlowTranslations(type);
+      const amharic = translations.find((item) => item.locale === "am")!;
+      return [
+        ...cards,
+        {
+          id: crypto.randomUUID(),
+          type,
+          title: amharic.title,
+          description: amharic.description,
+          translations,
+        },
+      ];
+    });
 
   const updateFlowCard = (id: string, patch: Partial<ModuleFlowCard>) => {
     setFlowCards((items) =>
       items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    );
+  };
+
+  const updateFlowTranslation = (
+    id: string,
+    locale: FlowLocale,
+    patch: Partial<Pick<FlowTranslation, "title" | "description">>,
+  ) => {
+    setFlowCards((items) =>
+      items.map((item) => {
+        if (item.id !== id) return item;
+        const normalized = normalizeFlowCard(item);
+        const translations = FLOW_LOCALES.map((itemLocale): FlowTranslation => {
+          const current = flowTranslation(normalized, itemLocale);
+          return itemLocale === locale
+            ? { ...current, ...patch, locale: itemLocale }
+            : {
+                locale: itemLocale,
+                title: current.title,
+                description: current.description,
+              };
+        });
+        const amharic = translations.find((itemLocale) => itemLocale.locale === "am")!;
+        return {
+          ...normalized,
+          title: amharic.title,
+          description: amharic.description,
+          translations,
+        };
+      }),
     );
   };
 
@@ -528,7 +699,9 @@ export function ModulesPage() {
   };
 
   const removeFlowCard = (card: ModuleFlowCard) => {
-    const name = card.title.trim() || flowTypeLabel[card.type];
+    const name =
+      flowTranslation(normalizeFlowCard(card), flowLocale).title.trim() ||
+      flowTypeLabel[card.type];
     if (
       !window.confirm(
         `Remove “${name}” from this sequence? The change is kept as a draft until you save.`,
@@ -668,9 +841,45 @@ export function ModulesPage() {
                       has a name for keyboard and screen-reader use.
                     </p>
                   </div>
-                  {flowDirty && (
-                    <span className="cmsFlowDraftDot">Draft edits</span>
-                  )}
+                  <div className="cmsFlowSequenceMeta">
+                    <div
+                      className="cmsFlowLocaleSwitch"
+                      role="group"
+                      aria-label="Card language"
+                    >
+                      {FLOW_LOCALES.map((locale) => {
+                        const localeHasIssues = flowCards.some((card) =>
+                          Boolean(
+                            visibleIssues[card.id]?.translations[locale],
+                          ),
+                        );
+                        return (
+                          <button
+                            type="button"
+                            key={locale}
+                            className={
+                              flowLocale === locale ? "isActive" : undefined
+                            }
+                            aria-pressed={flowLocale === locale}
+                            onClick={() => setFlowLocale(locale)}
+                          >
+                            {flowLocaleLabel[locale]}
+                            {localeHasIssues && (
+                              <span
+                                className="cmsFlowLocaleError"
+                                aria-label="Has validation issues"
+                              >
+                                !
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {flowDirty && (
+                      <span className="cmsFlowDraftDot">Draft edits</span>
+                    )}
+                  </div>
                 </div>
                 {flowCards.length === 0 ? (
                   <div className="cmsFlowEmpty" role="status">
@@ -686,13 +895,19 @@ export function ModulesPage() {
                 ) : (
                   <ol className="cmsFlowList">
                     {flowCards.map((card, index) => {
-                      const issue = visibleIssues[card.id] ?? {};
-                      const titleErrorId = `flow-${card.id}-title-error`;
+                      const cardIssue = visibleIssues[card.id];
+                      const issue = cardIssue ?? {
+                        translations: {},
+                      };
+                      const localeIssue =
+                        issue.translations?.[flowLocale] ?? {};
+                      const titleErrorId = `flow-${card.id}-${flowLocale}-title-error`;
                       const linkErrorId = `flow-${card.id}-link-error`;
-                      const descriptionErrorId = `flow-${card.id}-description-error`;
-                      const descriptionHintId = `flow-${card.id}-description-hint`;
+                      const descriptionErrorId = `flow-${card.id}-${flowLocale}-description-error`;
+                      const descriptionHintId = `flow-${card.id}-${flowLocale}-description-hint`;
+                      const translation = flowTranslation(card, flowLocale);
                       const cardName =
-                        card.title.trim() || flowTypeLabel[card.type];
+                        translation.title.trim() || flowTypeLabel[card.type];
                       const duplicateLesson =
                         card.type === "LESSON" &&
                         card.lessonId &&
@@ -756,31 +971,35 @@ export function ModulesPage() {
                             </div>
                             <div className="cmsForm cmsFlowCardFields">
                               <label
-                                className={`cmsField${issue.title ? " isInvalid" : ""}`}
+                                className={`cmsField${localeIssue.title ? " isInvalid" : ""}`}
                               >
-                                Card title
+                                Card title · {flowLocaleLabel[flowLocale]}
                                 <input
-                                  value={card.title}
+                                  value={translation.title}
                                   maxLength={160}
-                                  aria-invalid={issue.title ? true : undefined}
+                                  aria-invalid={
+                                    localeIssue.title ? true : undefined
+                                  }
                                   aria-describedby={
-                                    issue.title ? titleErrorId : undefined
+                                    localeIssue.title ? titleErrorId : undefined
                                   }
                                   data-flow-invalid={
-                                    issue.title ? "true" : undefined
+                                    localeIssue.title ? "true" : undefined
                                   }
                                   onChange={(event) =>
-                                    updateFlowCard(card.id, {
-                                      title: event.target.value,
-                                    })
+                                    updateFlowTranslation(
+                                      card.id,
+                                      flowLocale,
+                                      { title: event.target.value },
+                                    )
                                   }
                                 />
-                                {issue.title && (
+                                {localeIssue.title && (
                                   <small
                                     className="cmsFieldError"
                                     id={titleErrorId}
                                   >
-                                    {issue.title}
+                                    {localeIssue.title}
                                   </small>
                                 )}
                               </label>
@@ -889,56 +1108,61 @@ export function ModulesPage() {
                                   )}
                                 </label>
                               )}
-                              {(card.type === "REFLECTION" ||
-                                card.type === "BRAIN_HACK") && (
-                                <label
-                                  className={`cmsField full${issue.description ? " isInvalid" : ""}`}
+                              <label
+                                className={`cmsField full${localeIssue.description ? " isInvalid" : ""}`}
+                              >
+                                {card.type === "REFLECTION"
+                                  ? "Reflection prompt"
+                                  : card.type === "BRAIN_HACK"
+                                    ? "Strategy content"
+                                    : "Card description (optional)"}{" "}
+                                · {flowLocaleLabel[flowLocale]}
+                                <textarea
+                                  rows={3}
+                                  maxLength={2000}
+                                  value={translation.description}
+                                  placeholder={
+                                    card.type === "REFLECTION"
+                                      ? "Ask what the learner noticed, without labeling or diagnosing them."
+                                      : card.type === "BRAIN_HACK"
+                                        ? "Describe one practical strategy the learner can try."
+                                        : "Optional supporting text shown on this card."
+                                  }
+                                  aria-invalid={
+                                    localeIssue.description ? true : undefined
+                                  }
+                                  aria-describedby={
+                                    localeIssue.description
+                                      ? descriptionErrorId
+                                      : descriptionHintId
+                                  }
+                                  data-flow-invalid={
+                                    localeIssue.description ? "true" : undefined
+                                  }
+                                  onChange={(event) =>
+                                    updateFlowTranslation(
+                                      card.id,
+                                      flowLocale,
+                                      { description: event.target.value },
+                                    )
+                                  }
+                                />
+                                <small
+                                  className="cmsFieldHint"
+                                  id={descriptionHintId}
                                 >
-                                  {card.type === "REFLECTION"
-                                    ? "Reflection prompt"
-                                    : "Strategy content"}
-                                  <textarea
-                                    rows={3}
-                                    maxLength={1000}
-                                    value={card.description}
-                                    placeholder={
-                                      card.type === "REFLECTION"
-                                        ? "Ask what the learner noticed, without labeling or diagnosing them."
-                                        : "Describe one practical strategy the learner can try."
-                                    }
-                                    aria-invalid={
-                                      issue.description ? true : undefined
-                                    }
-                                    aria-describedby={
-                                      issue.description
-                                        ? descriptionErrorId
-                                        : descriptionHintId
-                                    }
-                                    data-flow-invalid={
-                                      issue.description ? "true" : undefined
-                                    }
-                                    onChange={(event) =>
-                                      updateFlowCard(card.id, {
-                                        description: event.target.value,
-                                      })
-                                    }
-                                  />
+                                  {translation.description.length}/2000
+                                  characters
+                                </small>
+                                {localeIssue.description && (
                                   <small
-                                    className="cmsFieldHint"
-                                    id={descriptionHintId}
+                                    className="cmsFieldError"
+                                    id={descriptionErrorId}
                                   >
-                                    {card.description.length}/1000 characters
+                                    {localeIssue.description}
                                   </small>
-                                  {issue.description && (
-                                    <small
-                                      className="cmsFieldError"
-                                      id={descriptionErrorId}
-                                    >
-                                      {issue.description}
-                                    </small>
-                                  )}
-                                </label>
-                              )}
+                                )}
+                              </label>
                             </div>
                           </div>
                         </li>
@@ -948,8 +1172,9 @@ export function ModulesPage() {
                 )}
                 <div className="cmsFlowFooter">
                   <span>
-                    Saving applies this sequence for learners. It is stored on
-                    the module and does not create a translation revision.
+                    Saving applies this ordered sequence and its Amharic and
+                    English card text for learners. It is stored on the module
+                    and does not create a translation revision.
                   </span>
                   <button
                     className="cmsPrimary cmsFlowSave"
@@ -1431,7 +1656,14 @@ export function LessonsPage() {
           locale: String(data.get("locale")),
           title: String(data.get("title")),
           introduction: String(data.get("introduction")) || null,
-          contentBlocks: [{ type: "text", text: String(data.get("content")) }],
+          contentBlocks: buildLessonContentBlocks({
+            objectives: String(data.get("objectives") ?? ""),
+            content: String(data.get("content") ?? ""),
+            examples: String(data.get("examples") ?? ""),
+            exercise: String(data.get("exercise") ?? ""),
+            reflections: String(data.get("reflections") ?? ""),
+            keyTakeaway: String(data.get("keyTakeaway") ?? ""),
+          }),
           keyTakeaway: String(data.get("keyTakeaway")) || null,
         }),
       });
@@ -1454,14 +1686,26 @@ export function LessonsPage() {
     setWorking(lesson.id);
     setError(null);
     setNotice(null);
+    const locale = String(data.get("locale"));
+    const existingTranslation = lesson.translations.find(
+      (item) => item.locale === locale,
+    );
     try {
       await adminApi(`/api/v1/admin/lessons/${lesson.id}`, {
         method: "PATCH",
         body: JSON.stringify({
-          locale: String(data.get("locale")),
+          locale,
           title: String(data.get("title")),
           introduction: String(data.get("introduction")) || null,
-          contentBlocks: [{ type: "text", text: String(data.get("content")) }],
+          contentBlocks: buildLessonContentBlocks({
+            objectives: String(data.get("objectives") ?? ""),
+            content: String(data.get("content") ?? ""),
+            examples: String(data.get("examples") ?? ""),
+            exercise: String(data.get("exercise") ?? ""),
+            reflections: String(data.get("reflections") ?? ""),
+            keyTakeaway: String(data.get("keyTakeaway") ?? ""),
+            existing: existingTranslation,
+          }),
           keyTakeaway: String(data.get("keyTakeaway")) || null,
         }),
       });
@@ -1538,6 +1782,10 @@ export function LessonsPage() {
     }
   };
 
+  const editLessonValues = lessonFormValues(
+    lessonDrawer?.lesson.translations.find((item) => item.locale === "am"),
+  );
+
   return (
     <Page
       eyebrow="Curriculum"
@@ -1598,12 +1846,20 @@ export function LessonsPage() {
                 required
               />
             </label>
-            <label className="cmsField">
+            <label className="cmsField full">
               Introduction
-              <input name="introduction" />
+              <textarea name="introduction" rows={2} />
             </label>
             <label className="cmsField full">
-              Lesson content
+              Learning objectives, one per line
+              <textarea
+                name="objectives"
+                rows={3}
+                placeholder="Identify the main idea&#10;Try one practical step"
+              />
+            </label>
+            <label className="cmsField full">
+              Main lesson content
               <textarea
                 name="content"
                 required
@@ -1611,8 +1867,20 @@ export function LessonsPage() {
               />
             </label>
             <label className="cmsField full">
+              Practical examples, separate with a blank line
+              <textarea name="examples" rows={3} />
+            </label>
+            <label className="cmsField full">
+              Practical exercise, separate with a blank line
+              <textarea name="exercise" rows={3} />
+            </label>
+            <label className="cmsField full">
+              Reflection prompts, separate with a blank line
+              <textarea name="reflections" rows={3} />
+            </label>
+            <label className="cmsField full">
               Key takeaway
-              <input name="keyTakeaway" />
+              <textarea name="keyTakeaway" rows={2} />
             </label>
             <div className="cmsActions">
               <button
@@ -1780,12 +2048,10 @@ export function LessonsPage() {
                           lessonDrawer.lesson.translations.find(
                             (item) => item.locale === event.target.value,
                           );
-                        updateFormValues(event.currentTarget.form, {
-                          title: translation?.title ?? "",
-                          introduction: translation?.introduction ?? "",
-                          content: contentText(translation),
-                          keyTakeaway: translation?.keyTakeaway ?? "",
-                        });
+                        updateFormValues(
+                          event.currentTarget.form,
+                          lessonFormValues(translation),
+                        );
                       }}
                     >
                       <option value="am">Amharic</option>
@@ -1797,45 +2063,63 @@ export function LessonsPage() {
                     <input
                       name="title"
                       required
-                      defaultValue={
-                        lessonDrawer.lesson.translations.find(
-                          (item) => item.locale === "am",
-                        )?.title ?? ""
-                      }
+                      defaultValue={editLessonValues.title}
                     />
                   </label>
                   <label className="cmsField full">
                     Introduction
-                    <input
+                    <textarea
                       name="introduction"
-                      defaultValue={
-                        lessonDrawer.lesson.translations.find(
-                          (item) => item.locale === "am",
-                        )?.introduction ?? ""
-                      }
+                      rows={2}
+                      defaultValue={editLessonValues.introduction}
                     />
                   </label>
                   <label className="cmsField full">
-                    Content
+                    Learning objectives, one per line
+                    <textarea
+                      name="objectives"
+                      rows={3}
+                      defaultValue={editLessonValues.objectives}
+                    />
+                  </label>
+                  <label className="cmsField full">
+                    Main lesson content
                     <textarea
                       name="content"
                       required
-                      defaultValue={contentText(
-                        lessonDrawer.lesson.translations.find(
-                          (item) => item.locale === "am",
-                        ),
-                      )}
+                      defaultValue={editLessonValues.content}
+                    />
+                  </label>
+                  <label className="cmsField full">
+                    Practical examples, separate with a blank line
+                    <textarea
+                      name="examples"
+                      rows={3}
+                      defaultValue={editLessonValues.examples}
+                    />
+                  </label>
+                  <label className="cmsField full">
+                    Practical exercise, separate with a blank line
+                    <textarea
+                      name="exercise"
+                      rows={3}
+                      defaultValue={editLessonValues.exercise}
+                    />
+                  </label>
+                  <label className="cmsField full">
+                    Reflection prompts, separate with a blank line
+                    <textarea
+                      name="reflections"
+                      rows={3}
+                      defaultValue={editLessonValues.reflections}
                     />
                   </label>
                   <label className="cmsField full">
                     Key takeaway
-                    <input
+                    <textarea
                       name="keyTakeaway"
-                      defaultValue={
-                        lessonDrawer.lesson.translations.find(
-                          (item) => item.locale === "am",
-                        )?.keyTakeaway ?? ""
-                      }
+                      rows={2}
+                      defaultValue={editLessonValues.keyTakeaway}
                     />
                   </label>
                   <div className="cmsActions">
@@ -3286,10 +3570,128 @@ type TranslationTarget = {
   translations: Translation[];
 };
 
+type LessonContentBlock = {
+  type: string;
+  text?: string;
+  items?: string[];
+  questions?: unknown;
+};
+
+type LessonEditableBlockType =
+  | "text"
+  | "example"
+  | "exercise"
+  | "reflection"
+  | "takeaway";
+
+function lessonBlocks(translation: Translation | undefined): LessonContentBlock[] {
+  return Array.isArray(translation?.contentBlocks)
+    ? (translation.contentBlocks as LessonContentBlock[])
+    : [];
+}
+
+function lessonBlockTexts(
+  translation: Translation | undefined,
+  type: LessonEditableBlockType,
+) {
+  return lessonBlocks(translation)
+    .flatMap((block) =>
+      block.type === type && typeof block.text === "string"
+        ? [block.text]
+        : [],
+    )
+    .join("\n\n");
+}
+
+function lessonObjectivesText(translation: Translation | undefined) {
+  return lessonBlocks(translation)
+    .flatMap((block) =>
+      block.type === "objectives" && Array.isArray(block.items)
+        ? block.items
+        : [],
+    )
+    .join("\n");
+}
+
+function splitLessonEntries(value: string) {
+  return value
+    .split(/\n\s*\n/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function lessonFormValues(translation: Translation | undefined) {
+  return {
+    title: translation?.title ?? "",
+    introduction: translation?.introduction ?? "",
+    objectives: lessonObjectivesText(translation),
+    content: lessonBlockTexts(translation, "text"),
+    examples: lessonBlockTexts(translation, "example"),
+    exercise: lessonBlockTexts(translation, "exercise"),
+    reflections: lessonBlockTexts(translation, "reflection"),
+    keyTakeaway:
+      translation?.keyTakeaway ??
+      lessonBlockTexts(translation, "takeaway"),
+  };
+}
+
+function buildLessonContentBlocks(input: {
+  objectives: string;
+  content: string;
+  examples: string;
+  exercise: string;
+  reflections: string;
+  keyTakeaway: string;
+  existing?: Translation;
+}) {
+  const blocks: LessonContentBlock[] = [];
+  const objectives = input.objectives
+    .split("\n")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (objectives.length > 0) {
+    blocks.push({ type: "objectives", items: objectives });
+  }
+  const content = input.content.trim();
+  if (content) blocks.push({ type: "text", text: content });
+  for (const text of splitLessonEntries(input.examples)) {
+    blocks.push({ type: "example", text });
+  }
+  for (const text of splitLessonEntries(input.exercise)) {
+    blocks.push({ type: "exercise", text });
+  }
+  for (const text of splitLessonEntries(input.reflections)) {
+    blocks.push({ type: "reflection", text });
+  }
+  const takeaway = input.keyTakeaway.trim();
+  if (takeaway) blocks.push({ type: "takeaway", text: takeaway });
+  const editableTypes = new Set([
+    "objectives",
+    "text",
+    "example",
+    "exercise",
+    "reflection",
+    "takeaway",
+  ]);
+  blocks.push(
+    ...lessonBlocks(input.existing).filter(
+      (block) => !editableTypes.has(block.type),
+    ),
+  );
+  return blocks;
+}
+
 function contentText(translation: Translation | undefined) {
-  if (!Array.isArray(translation?.contentBlocks)) return "";
-  return (translation.contentBlocks as Array<{ text?: string }>)
-    .map((block) => block.text ?? "")
+  return lessonBlocks(translation)
+    .flatMap((block) => {
+      if (block.type === "objectives" && Array.isArray(block.items)) {
+        return [`Objectives:\n${block.items.map((item) => `• ${item}`).join("\n")}`];
+      }
+      if (typeof block.text === "string" && block.text.trim()) {
+        return [block.text];
+      }
+      return [];
+    })
     .join("\n\n");
 }
 
@@ -3390,6 +3792,7 @@ function TranslationEditor({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const lessonValues = lessonFormValues(translation);
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -3416,9 +3819,15 @@ function TranslationEditor({
           : {
               ...common,
               introduction: String(data.get("introduction")) || null,
-              contentBlocks: [
-                { type: "text", text: String(data.get("content")) },
-              ],
+              contentBlocks: buildLessonContentBlocks({
+                objectives: String(data.get("objectives") ?? ""),
+                content: String(data.get("content") ?? ""),
+                examples: String(data.get("examples") ?? ""),
+                exercise: String(data.get("exercise") ?? ""),
+                reflections: String(data.get("reflections") ?? ""),
+                keyTakeaway: String(data.get("keyTakeaway") ?? ""),
+                existing: translation,
+              }),
               keyTakeaway: String(data.get("keyTakeaway")) || null,
             };
     try {
@@ -3482,24 +3891,58 @@ function TranslationEditor({
           <>
             <label className="cmsField full">
               Introduction
-              <input
+              <textarea
                 name="introduction"
-                defaultValue={translation?.introduction ?? ""}
+                rows={2}
+                defaultValue={lessonValues.introduction}
               />
             </label>
             <label className="cmsField full">
-              Lesson content
+              Learning objectives, one per line
+              <textarea
+                name="objectives"
+                rows={3}
+                defaultValue={lessonValues.objectives}
+              />
+            </label>
+            <label className="cmsField full">
+              Main lesson content
               <textarea
                 name="content"
                 required
-                defaultValue={contentText(translation)}
+                defaultValue={lessonValues.content}
+              />
+            </label>
+            <label className="cmsField full">
+              Practical examples, separate with a blank line
+              <textarea
+                name="examples"
+                rows={3}
+                defaultValue={lessonValues.examples}
+              />
+            </label>
+            <label className="cmsField full">
+              Practical exercise, separate with a blank line
+              <textarea
+                name="exercise"
+                rows={3}
+                defaultValue={lessonValues.exercise}
+              />
+            </label>
+            <label className="cmsField full">
+              Reflection prompts, separate with a blank line
+              <textarea
+                name="reflections"
+                rows={3}
+                defaultValue={lessonValues.reflections}
               />
             </label>
             <label className="cmsField full">
               Key takeaway
-              <input
+              <textarea
                 name="keyTakeaway"
-                defaultValue={translation?.keyTakeaway ?? ""}
+                rows={2}
+                defaultValue={lessonValues.keyTakeaway}
               />
             </label>
           </>

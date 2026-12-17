@@ -23,16 +23,6 @@
   "tryAgain": "Try again",
   "offline": "Offline · saved content",
   "lessons": "Lessons",
-  "moduleDescriptions": {
-    "1": "Learn about ADHD and everyday life.",
-    "2": "Build focus and organize your thoughts.",
-    "3": "Plan time and break tasks into steps.",
-    "4": "Understand feelings and manage stress.",
-    "5": "Build routines that support daily life.",
-    "6": "Strengthen communication and connection.",
-    "7": "Recognize strengths and practice self-kindness.",
-    "8": "Create a practical personal support plan."
-  },
   "moduleLessonCount": "{{count}} lessons",
   "startLesson": "Start lesson",
   "continueLesson": "Continue lesson",
@@ -119,5 +109,18 @@
   "privacy": "Privacy and consent",
   "privacyDetail": "How your information is used",
   "verifyEmail": "Verify email",
-  "verifyEmailDetail": "Confirm your email address"
+  "verifyEmailDetail": "Confirm your email address",
+  "learningFlow": "Learning flow",
+  "cardTypeLesson": "Lesson",
+  "cardTypeReflection": "Reflection",
+  "cardTypeBrainHack": "Brain Hack",
+  "cardTypeQuiz": "Quiz",
+  "openCard": "Tap to open",
+  "closeCard": "Tap to close",
+  "moduleNumber": "MODULE {{order}}",
+  "learningObjectives": "Learning objectives",
+  "blockExample": "Example",
+  "blockExercise": "Practical exercise",
+  "showAnswer": "Show answer",
+  "coursesEmpty": "Published courses will appear here."
 }

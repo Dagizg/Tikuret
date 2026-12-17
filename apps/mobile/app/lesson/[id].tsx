@@ -466,7 +466,7 @@ function ContentBlock({
   if (block.type === "objectives") {
     return (
       <View style={[styles.block, styles.objectives]}>
-        <Text style={styles.blockTitle}>የትምህርቱ ዋና ዓላማዎች</Text>
+        <Text style={styles.blockTitle}>{t("learningObjectives")}</Text>
         {block.items.map((item, itemIndex) => (
           <Text key={`${itemIndex}-${item}`} style={styles.bullet}>
             • {item}
@@ -490,7 +490,7 @@ function ContentBlock({
                 <Text style={styles.reveal}>
                   {knowledgeVisible[key]
                     ? question.answer
-                    : "Show answer / መልሱን አሳይ"}
+                    : t("showAnswer")}
                 </Text>
               </Pressable>
             </View>
@@ -503,10 +503,10 @@ function ContentBlock({
     Exclude<Block["type"], "objectives" | "knowledge_check" | "text">,
     string
   > = {
-    example: "ምሳሌ",
-    exercise: "ተግባራዊ ልምምድ",
-    reflection: "የራስ-ነጸብራቅ",
-    takeaway: "ዋና መልዕክት",
+    example: t("blockExample"),
+    exercise: t("blockExercise"),
+    reflection: t("lessonReflection"),
+    takeaway: t("lessonTakeaway"),
   };
   return (
     <View style={[styles.block, block.type === "takeaway" && styles.takeaway]}>

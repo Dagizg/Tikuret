@@ -63,6 +63,13 @@ Missing translations fall back to Amharic and the response includes
 - `POST /api/v1/lessons/{id}/bookmark`
 - `GET /api/v1/learning-paths`
 
+`GET /api/v1/modules/{id}` includes a localized, ordered `cardFlow` array of
+cards with `type` (`LESSON`, `REFLECTION`, `BRAIN_HACK`, `QUIZ`), `title`,
+`description`, `order`, `contentLocale`, `translationFallback`, and optional
+`lessonId`/`quizId` references. Cards pointing at missing or unpublished lessons
+or quizzes are filtered out. An empty array means the client falls back to the
+legacy lesson-stage list.
+
 ## Quizzes and knowledge checks
 
 | Method | Path | Notes |
@@ -165,6 +172,12 @@ without a token receive `401`; valid tokens without the permission receive
 
 - Dashboard and analytics: `GET /api/v1/admin/dashboard`, `GET /api/v1/admin/analytics`
 - Courses, modules, lessons: list, create, update, and settings/publish routes
+- Module card flow: `PUT /api/v1/admin/modules/{id}/card-flow` with
+  `{ "cards": [{ id, type, title, description, translations, lessonId?, quizId? }] }`.
+  The endpoint requires `content.edit`, validates unique ids, localized titles,
+  required prompt/strategy text for `REFLECTION`/`BRAIN_HACK`, and that
+  `LESSON`/`QUIZ` references belong to the module, then stores the normalized
+  sequence and writes an audit log entry.
 - Quizzes and assessments: versioned create/update/publish
 - Learning paths: `GET|POST /api/v1/admin/learning-paths`, `PATCH|DELETE /api/v1/admin/learning-paths/{id}`
 - Revisions: `GET /api/v1/admin/content/revisions`, `submit-review`, `approve`, `publish`

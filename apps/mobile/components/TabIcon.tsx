@@ -19,7 +19,7 @@ export function TabIcon({ name, color, size }: Props) {
   };
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <Svg width={size} height={size} viewBox="0 0 24 24" aria-hidden={true}>
       {name === "home" && (
         <>
           <Path {...shared} d="m3.5 10 8.5-7 8.5 7" />

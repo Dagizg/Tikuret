@@ -10,9 +10,13 @@ import {
   getLessonStages,
   isLessonStageUnlocked,
   lessonStageNames,
+  moduleCardFlowInputSchema,
+  moduleFlowCardSchema,
+  normalizeModuleCard,
   nextLessonStage,
   registerSchema,
   loginSchema,
+  resolveModuleCardContent,
 } from "@tikuret/contracts";
 import { prisma } from "./db.js";
 import {
@@ -1076,7 +1080,10 @@ app.get("/api/v1/modules/:id", async (c) => {
         orderBy: { order: "asc" },
         include: {
           translations: true,
-          quizzes: { where: { status: "PUBLISHED" }, select: { id: true } },
+          quizzes: {
+            where: { status: "PUBLISHED" },
+            select: { id: true, lessonId: true },
+          },
         },
       },
     },
@@ -1101,12 +1108,53 @@ app.get("/api/v1/modules/:id", async (c) => {
   const progressByLesson = new Map(
     progress.map((item) => [item.lessonId, item]),
   );
+  const publishedLessonIds = new Set(
+    module.lessons.map((lesson) => lesson.id),
+  );
+  const publishedQuizLessons = new Map(
+    module.lessons.flatMap((lesson) =>
+      lesson.quizzes.map((quiz) => [quiz.id, quiz.lessonId] as const),
+    ),
+  );
+  const cardFlow = Array.isArray(module.cardFlow)
+    ? module.cardFlow.flatMap((rawCard, index) => {
+        const parsedCard = moduleFlowCardSchema.safeParse(rawCard);
+        if (!parsedCard.success) return [];
+        const card = parsedCard.data;
+        if (
+          card.type === "LESSON" &&
+          (!card.lessonId || !publishedLessonIds.has(card.lessonId))
+        )
+          return [];
+        if (card.type === "QUIZ" && (!card.quizId || !publishedQuizLessons.has(card.quizId)))
+          return [];
+        const resolved = resolveModuleCardContent(card, locale);
+        return [
+          {
+            id: card.id,
+            type: card.type,
+            order: index + 1,
+            title: resolved.title,
+            description: resolved.description,
+            contentLocale: resolved.contentLocale,
+            translationFallback: resolved.translationFallback,
+            ...(card.lessonId ? { lessonId: card.lessonId } : {}),
+            ...(card.quizId
+              ? {
+                  quizId: card.quizId,
+                  lessonId: publishedQuizLessons.get(card.quizId),
+                }
+              : {}),
+          },
+        ];
+      })
+    : [];
   return c.json({
     id: module.id,
     slug: module.slug,
     order: module.order,
     estimatedDuration: module.estimatedDuration,
-    cardFlow: module.cardFlow,
+    cardFlow,
     ...translationFor(module.translations, locale),
     lessons: module.lessons.map((lesson) => ({
       id: lesson.id,
@@ -2645,61 +2693,10 @@ app.get("/api/v1/admin/modules", async (c) => {
   );
 });
 
-const moduleCardFlowInput = z
-  .object({
-    cards: z
-      .array(
-        z.object({
-          id: z.string().uuid(),
-          type: z.enum(["LESSON", "REFLECTION", "BRAIN_HACK", "QUIZ"]),
-          title: z.string().trim().min(1).max(160),
-          description: z.string().trim().max(1000).default(""),
-          lessonId: z.string().uuid().optional(),
-          quizId: z.string().uuid().optional(),
-        }),
-      )
-      .max(100),
-  })
-  .superRefine(({ cards }, context) => {
-    if (new Set(cards.map((card) => card.id)).size !== cards.length) {
-      context.addIssue({
-        code: "custom",
-        message: "Card ids must be unique.",
-        path: ["cards"],
-      });
-    }
-    cards.forEach((card, index) => {
-      if (card.type === "LESSON" && !card.lessonId)
-        context.addIssue({
-          code: "custom",
-          message: "Lesson cards need a lesson.",
-          path: ["cards", index, "lessonId"],
-        });
-      if (card.type === "QUIZ" && !card.quizId)
-        context.addIssue({
-          code: "custom",
-          message: "Quiz cards need a quiz.",
-          path: ["cards", index, "quizId"],
-        });
-      if (card.type === "REFLECTION" && !card.description)
-        context.addIssue({
-          code: "custom",
-          message: "Reflection cards need a prompt.",
-          path: ["cards", index, "description"],
-        });
-      if (card.type === "BRAIN_HACK" && !card.description)
-        context.addIssue({
-          code: "custom",
-          message: "Brain hack cards need strategy content.",
-          path: ["cards", index, "description"],
-        });
-    });
-  });
-
 app.put("/api/v1/admin/modules/:id/card-flow", async (c) => {
   const auth = await requirePermission(c, "content.edit");
   if ("denied" in auth) return auth.denied;
-  const parsed = moduleCardFlowInput.safeParse(
+  const parsed = moduleCardFlowInputSchema.safeParse(
     await c.req.json().catch(() => null),
   );
   if (!parsed.success)
@@ -2756,10 +2753,9 @@ app.put("/api/v1/admin/modules/:id/card-flow", async (c) => {
       },
       400,
     );
-  const cardFlow = parsed.data.cards.map((card, order) => ({
-    ...card,
-    order: order + 1,
-  }));
+  const cardFlow = parsed.data.cards.map((card, order) =>
+    normalizeModuleCard(card, order + 1),
+  );
   const updated = await prisma.$transaction(async (transaction) => {
     const result = await transaction.learningModule.update({
       where: { id: module.id },
