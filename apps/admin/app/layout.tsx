@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body><AdminGate>{children}</AdminGate></body>
+      <body suppressHydrationWarning><AdminGate>{children}</AdminGate></body>
     </html>
   );
 }
