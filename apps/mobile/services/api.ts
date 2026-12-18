@@ -40,6 +40,7 @@ function deleteStoredValue(key: string) {
 }
 
 let databasePromise: Promise<SQLite.SQLiteDatabase> | undefined;
+let sessionEpoch = 0;
 let offline = false;
 const offlineListeners = new Set<(value: boolean) => void>();
 
@@ -134,7 +135,24 @@ export async function saveSession(accessToken: string, refreshToken: string) {
   await setStoredValue(REFRESH_TOKEN_KEY, refreshToken);
 }
 
+async function clearLocalUserData() {
+  if (Platform.OS === "web") {
+    const storage = browserSessionStorage();
+    const keys: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(API_CACHE_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+    return;
+  }
+  const db = await database();
+  await db.execAsync("DELETE FROM api_cache; DELETE FROM sync_outbox;");
+}
+
 export async function clearSession() {
+  sessionEpoch += 1;
+  await clearLocalUserData();
   await deleteStoredValue(ACCESS_TOKEN_KEY);
   await deleteStoredValue(REFRESH_TOKEN_KEY);
 }
@@ -176,6 +194,7 @@ async function refreshSession() {
 }
 
 async function sendRequest<T>(path: string, init: RequestInit, retryAuth: boolean): Promise<T> {
+  const requestEpoch = sessionEpoch;
   const token = await getStoredValue(ACCESS_TOKEN_KEY);
   const headers = new Headers(init.headers);
   headers.set("accept", "application/json");
@@ -213,7 +232,12 @@ async function sendRequest<T>(path: string, init: RequestInit, retryAuth: boolea
 
   setOffline(false);
   const result: T = await response.json();
-  if (init.method === undefined || init.method === "GET") await saveCache(path, result);
+  if (
+    (init.method === undefined || init.method === "GET")
+    && requestEpoch === sessionEpoch
+  ) {
+    await saveCache(path, result);
+  }
   return result;
 }
 

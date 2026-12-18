@@ -43,6 +43,10 @@ export default function ProfileScreen() {
     setError(null);
     try {
       await apiRequest("/api/v1/auth/logout", { method: "POST" });
+    } catch {
+      // Local sign-out must still happen when the server cannot be reached.
+    }
+    try {
       await clearSession();
       router.replace("/account");
     } catch (requestError) {
