@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../../db.js";
 import { requireUser } from "../../middleware/auth.js";
 import type { Variables } from "../../types.js";
+import { readPagination } from "../../shared/pagination.js";
 import {
   NOTIFICATION_CATEGORIES,
   defaultQuietHours,
@@ -122,10 +123,13 @@ notificationRoutes.delete("/api/v1/device-tokens/:id", async (c) => {
 notificationRoutes.get("/api/v1/notifications", async (c) => {
   const userId = await requireUser(c);
   if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+  const page = readPagination(c, { defaultLimit: 50, maxLimit: 100 });
+  if (page instanceof Response) return page;
   return c.json(await prisma.notification.findMany({
     where: { userId },
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take: page.limit,
+    skip: page.offset,
   }));
 });
 

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../../db.js";
 import { requirePermission } from "../../middleware/auth.js";
 import { normalizeLocale, translationFor } from "../../shared/translations.js";
+import { readPagination } from "../../shared/pagination.js";
 import type { Variables } from "../../types.js";
 
 const learningPathRoutes = new Hono<{ Variables: Variables }>();
@@ -69,10 +70,14 @@ const pathInclude = {
 
 learningPathRoutes.get("/api/v1/learning-paths", async (c) => {
   const locale = normalizeLocale(c.req.query("locale"));
+  const page = readPagination(c, { defaultLimit: 50, maxLimit: 100 });
+  if (page instanceof Response) return page;
   const paths = await prisma.learningPath.findMany({
     where: { status: "PUBLISHED" },
     orderBy: { order: "asc" },
     include: pathInclude,
+    take: page.limit,
+    skip: page.offset,
   });
   return c.json(paths.map((path) => pathPayload(path, locale)));
 });
@@ -80,9 +85,13 @@ learningPathRoutes.get("/api/v1/learning-paths", async (c) => {
 learningPathRoutes.get("/api/v1/admin/learning-paths", async (c) => {
   const auth = await requirePermission(c, "content.view");
   if ("denied" in auth) return auth.denied;
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   const paths = await prisma.learningPath.findMany({
     orderBy: [{ order: "asc" }, { name: "asc" }],
     include: pathInclude,
+    take: page.limit,
+    skip: page.offset,
   });
   return c.json(paths.map((path) => pathPayload(path, "am")));
 });

@@ -5,10 +5,33 @@ import type { Variables } from "../types.js";
 
 export type AppContext = Context<{ Variables: Variables }>;
 
+function readSecret(name: string) {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
+  if (value.length < 32) {
+    throw new Error(
+      `Environment variable ${name} must be at least 32 characters long.`,
+    );
+  }
+  return value;
+}
+
 export function accessTokenSecret() {
-  return new TextEncoder().encode(
-    process.env.JWT_SECRET ?? "development-only-secret-change-before-production",
-  );
+  return new TextEncoder().encode(readSecret("JWT_SECRET"));
+}
+
+export function refreshTokenSecret() {
+  return new TextEncoder().encode(readSecret("JWT_REFRESH_SECRET"));
+}
+
+export function assertAuthSecrets() {
+  const accessSecret = readSecret("JWT_SECRET");
+  const refreshSecret = readSecret("JWT_REFRESH_SECRET");
+  if (accessSecret === refreshSecret) {
+    throw new Error("JWT_SECRET and JWT_REFRESH_SECRET must be different.");
+  }
 }
 
 export async function authenticate(c: AppContext): Promise<string | null> {

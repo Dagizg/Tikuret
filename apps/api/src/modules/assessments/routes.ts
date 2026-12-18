@@ -4,6 +4,7 @@ import { prisma } from "../../db.js";
 import { requireUser } from "../../middleware/auth.js";
 import { rateLimit } from "../../middleware/rate-limit.js";
 import { normalizeLocale, translationFor } from "../../shared/translations.js";
+import { readPagination } from "../../shared/pagination.js";
 import type { Variables } from "../../types.js";
 import {
   buildRecommendations,
@@ -244,10 +245,13 @@ async function buildResults(attemptId: string, userId: string, locale: "am" | "e
 assessmentRoutes.get("/api/v1/users/me/assessment-attempts", async (c) => {
   const userId = await requireUser(c);
   if (!userId) return c.json({ error: "UNAUTHORIZED", message: "Authentication required." }, 401);
+  const page = readPagination(c, { defaultLimit: 20, maxLimit: 100 });
+  if (page instanceof Response) return page;
   return c.json(await prisma.assessmentAttempt.findMany({
     where: { userId },
     orderBy: { startedAt: "desc" },
-    take: 20,
+    take: page.limit,
+    skip: page.offset,
     include: {
       assessment: { select: { title: true, version: true } },
       result: { select: { inattentionScore: true, hyperactivityScore: true, emotionalRegulationScore: true, calculatedAt: true } },

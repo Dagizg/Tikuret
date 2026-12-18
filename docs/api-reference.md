@@ -5,6 +5,20 @@ The generated OpenAPI 3.1 document is served from `GET /api/v1/openapi.json` and
 describes every route, its authentication requirement, and the shared request
 schemas.
 
+## Pagination, request IDs, and logs
+
+List endpoints accept `limit` and `offset` query parameters. Defaults are 50
+for learner lists and 100 for CMS lists. The maximum is 100 for learner lists
+and 200 for CMS lists. Invalid values return `400 VALIDATION_ERROR`.
+Responses stay as JSON arrays, so existing clients work without changes.
+
+Every response includes an `X-Request-Id` header. A client may send its own
+`X-Request-Id` header; the API accepts values with letters, numbers, `.`, `_`,
+and `-` up to 128 characters. The API writes one JSON log line per request with
+the request ID, method, path, status, and duration. Server errors also return
+the `requestId` in the JSON body. Set `LOG_LEVEL` to `debug`, `info`, `warn`,
+or `error` to control log output.
+
 ## Health
 
 | Method | Path | Auth | Notes |

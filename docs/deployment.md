@@ -20,6 +20,7 @@ JWT_REFRESH_SECRET=replace-with-a-different-long-random-secret
 CORS_ORIGIN=https://admin.tikuret.com
 PORT=4000
 NODE_ENV=production
+LOG_LEVEL=info
 SEED_ADMIN_EMAIL=admin@example.com
 SEED_ADMIN_PASSWORD=replace-with-a-strong-password
 ```

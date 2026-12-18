@@ -23,11 +23,15 @@ import {
   accessTokenSecret,
   authenticate,
   hasPermission,
+  refreshTokenSecret,
   requirePermission,
   requireUser,
 } from "./middleware/auth.js";
 import type { Variables } from "./types.js";
 import { translationFor } from "./shared/translations.js";
+import { logger } from "./shared/logger.js";
+import { readPagination } from "./shared/pagination.js";
+import { requestContext } from "./middleware/request-context.js";
 import { assessmentRoutes } from "./modules/assessments/routes.js";
 import { buildRecommendations } from "./modules/assessments/scoring.js";
 import { notificationRoutes } from "./modules/notifications/routes.js";
@@ -70,22 +74,34 @@ const corsOrigins =
         ]),
       ];
 
+app.use("*", requestContext());
 app.use("*", secureHeaders());
 app.use(
   "*",
   cors({
     origin: corsOrigins,
     allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allowHeaders: ["Authorization", "Content-Type"],
+    allowHeaders: ["Authorization", "Content-Type", "X-Request-Id"],
+    exposeHeaders: ["X-Request-Id"],
   }),
 );
 
 app.onError((error, c) => {
-  console.error(error);
+  const requestId = c.get("requestId");
+  logger.error(
+    {
+      requestId,
+      method: c.req.method,
+      path: c.req.path,
+      error: logger.serializeError(error),
+    },
+    "request.unhandled_error",
+  );
   return c.json(
     {
       error: "INTERNAL_ERROR",
       message: "An unexpected error occurred.",
+      ...(requestId ? { requestId } : {}),
     },
     500,
   );
@@ -110,12 +126,6 @@ app.get("/health", async (c) => {
 
 app.get("/api/v1/openapi.json", (c) => c.json(openapiDocument));
 
-const refreshSecret = () =>
-  new TextEncoder().encode(
-    process.env.JWT_REFRESH_SECRET ??
-      "development-only-refresh-secret-change-before-production",
-  );
-
 async function signAccessToken(userId: string) {
   return new SignJWT({ sub: userId })
     .setProtectedHeader({ alg: "HS256" })
@@ -134,7 +144,7 @@ async function createSession(userId: string) {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("30d")
-    .sign(refreshSecret());
+    .sign(refreshTokenSecret());
   await prisma.session.create({
     data: {
       id: sessionId,
@@ -514,9 +524,13 @@ function quizResultPayload(
 }
 
 app.get("/api/v1/goals", async (c) => {
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   const goals = await prisma.goal.findMany({
     where: { isActive: true },
     orderBy: { name: "asc" },
+    take: page.limit,
+    skip: page.offset,
   });
   return c.json(goals);
 });
@@ -737,10 +751,14 @@ app.get("/api/v1/consents", async (c) => {
       { error: "UNAUTHORIZED", message: "Authentication required." },
       401,
     );
+  const page = readPagination(c, { defaultLimit: 50, maxLimit: 100 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.consentRecord.findMany({
       where: { userId },
       orderBy: { grantedAt: "desc" },
+      take: page.limit,
+      skip: page.offset,
     }),
   );
 });
@@ -894,7 +912,7 @@ app.post(
     const { refreshToken } = c.req.valid("json");
     let payload;
     try {
-      ({ payload } = await jwtVerify(refreshToken, refreshSecret()));
+      ({ payload } = await jwtVerify(refreshToken, refreshTokenSecret()));
     } catch {
       return c.json(
         {
@@ -959,6 +977,8 @@ app.post("/api/v1/auth/logout", async (c) => {
 });
 app.get("/api/v1/courses", async (c) => {
   const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
+  const page = readPagination(c, { defaultLimit: 50, maxLimit: 100 });
+  if (page instanceof Response) return page;
   const courses = await prisma.course.findMany({
     where: { status: "PUBLISHED" },
     include: {
@@ -981,6 +1001,8 @@ app.get("/api/v1/courses", async (c) => {
       },
     },
     orderBy: { order: "asc" },
+    take: page.limit,
+    skip: page.offset,
   });
   return c.json(
     courses.map((course) => {
@@ -1013,6 +1035,8 @@ app.get("/api/v1/courses", async (c) => {
 
 app.get("/api/v1/topics", async (c) => {
   const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
+  const page = readPagination(c, { defaultLimit: 50, maxLimit: 100 });
+  if (page instanceof Response) return page;
   const topics = await prisma.topic.findMany({
     where: { status: "PUBLISHED" },
     orderBy: { order: "asc" },
@@ -1043,6 +1067,8 @@ app.get("/api/v1/topics", async (c) => {
         },
       },
     },
+    take: page.limit,
+    skip: page.offset,
   });
   return c.json(
     topics.map((topic) => ({
@@ -1126,9 +1152,13 @@ app.get("/api/v1/courses/:id", async (c) => {
 
 app.get("/api/v1/modules", async (c) => {
   const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
+  const page = readPagination(c, { defaultLimit: 50, maxLimit: 100 });
+  if (page instanceof Response) return page;
   const modules = await prisma.learningModule.findMany({
     where: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
     orderBy: [{ course: { order: "asc" } }, { order: "asc" }],
+    take: page.limit,
+    skip: page.offset,
     include: {
       translations: true,
       topics: {
@@ -2030,9 +2060,13 @@ app.get("/api/v1/recommendations", async (c) => {
       { error: "UNAUTHORIZED", message: "Authentication required." },
       401,
     );
+  const page = readPagination(c, { defaultLimit: 20, maxLimit: 100 });
+  if (page instanceof Response) return page;
   const rows = await prisma.recommendation.findMany({
     where: { userId, status: "ACTIVE", targetType: "module" },
     orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
+    take: page.limit,
+    skip: page.offset,
   });
   const modules = await prisma.learningModule.findMany({
     where: { id: { in: rows.map((row) => row.targetId) }, status: "PUBLISHED" },
@@ -2309,12 +2343,15 @@ app.get("/api/v1/focus-sessions", async (c) => {
       { error: "UNAUTHORIZED", message: "Authentication required." },
       401,
     );
+  const page = readPagination(c, { defaultLimit: 50, maxLimit: 100 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.focusSession.findMany({
       where: { userId },
       include: { distractions: { orderBy: { createdAt: "asc" } } },
       orderBy: { startedAt: "desc" },
-      take: 50,
+      take: page.limit,
+      skip: page.offset,
     }),
   );
 });
@@ -2432,11 +2469,14 @@ app.get("/api/v1/reflections", async (c) => {
       { error: "UNAUTHORIZED", message: "Authentication required." },
       401,
     );
+  const page = readPagination(c, { defaultLimit: 60, maxLimit: 100 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.dailyReflection.findMany({
       where: { userId },
       orderBy: { reflectionDate: "desc" },
-      take: 60,
+      take: page.limit,
+      skip: page.offset,
     }),
   );
 });
@@ -2501,11 +2541,15 @@ app.get("/api/v1/habits", async (c) => {
       { error: "UNAUTHORIZED", message: "Authentication required." },
       401,
     );
+  const page = readPagination(c, { defaultLimit: 50, maxLimit: 100 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.habit.findMany({
       where: { userId },
       include: { entries: { orderBy: { entryDate: "desc" }, take: 30 } },
       orderBy: { createdAt: "desc" },
+      take: page.limit,
+      skip: page.offset,
     }),
   );
 });
@@ -2727,6 +2771,8 @@ app.get("/api/v1/admin/content/revisions", async (c) => {
       400,
     );
   }
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.contentRevision.findMany({
       where:
@@ -2734,7 +2780,8 @@ app.get("/api/v1/admin/content/revisions", async (c) => {
           ? { status: parsedStatus.data }
           : undefined,
       orderBy: { updatedAt: "desc" },
-      take: 100,
+      take: page.limit,
+      skip: page.offset,
       include: {
         author: {
           select: { email: true, profile: { select: { displayName: true } } },
@@ -2747,9 +2794,13 @@ app.get("/api/v1/admin/content/revisions", async (c) => {
 app.get("/api/v1/admin/courses", async (c) => {
   const auth = await requirePermission(c, "content.view");
   if ("denied" in auth) return auth.denied;
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.course.findMany({
       orderBy: { order: "asc" },
+      take: page.limit,
+      skip: page.offset,
       include: {
         translations: true,
         modules: {
@@ -2770,9 +2821,13 @@ app.get("/api/v1/admin/courses", async (c) => {
 app.get("/api/v1/admin/topics", async (c) => {
   const auth = await requirePermission(c, "content.view");
   if ("denied" in auth) return auth.denied;
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.topic.findMany({
       orderBy: [{ order: "asc" }, { slug: "asc" }],
+      take: page.limit,
+      skip: page.offset,
       include: {
         translations: true,
         _count: { select: { modules: true } },
@@ -2983,12 +3038,16 @@ app.delete("/api/v1/admin/topics/:id", async (c) => {
 app.get("/api/v1/admin/modules", async (c) => {
   const auth = await requirePermission(c, "content.view");
   if ("denied" in auth) return auth.denied;
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.learningModule.findMany({
       where: c.req.query("courseId")
         ? { courseId: c.req.query("courseId") }
         : undefined,
       orderBy: [{ course: { order: "asc" } }, { order: "asc" }],
+      take: page.limit,
+      skip: page.offset,
       include: {
         translations: true,
         topics: {
@@ -3095,12 +3154,16 @@ app.put("/api/v1/admin/modules/:id/card-flow", async (c) => {
 app.get("/api/v1/admin/lessons", async (c) => {
   const auth = await requirePermission(c, "content.view");
   if ("denied" in auth) return auth.denied;
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.lesson.findMany({
       where: c.req.query("moduleId")
         ? { moduleId: c.req.query("moduleId") }
         : undefined,
       orderBy: [{ module: { order: "asc" } }, { order: "asc" }],
+      take: page.limit,
+      skip: page.offset,
       include: {
         translations: true,
         module: {
@@ -3756,9 +3819,13 @@ const quizUpdateInput = quizBaseInput
 app.get("/api/v1/admin/quizzes", async (c) => {
   const auth = await requirePermission(c, "content.view");
   if ("denied" in auth) return auth.denied;
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.quiz.findMany({
       orderBy: [{ lesson: { order: "asc" } }, { version: "desc" }],
+      take: page.limit,
+      skip: page.offset,
       include: {
         _count: { select: { attempts: true } },
         lesson: {
@@ -4143,9 +4210,13 @@ const createAssessmentSections = (
 app.get("/api/v1/admin/assessments", async (c) => {
   const auth = await requirePermission(c, "content.view");
   if ("denied" in auth) return auth.denied;
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.assessmentDefinition.findMany({
       orderBy: [{ assessmentType: "asc" }, { version: "desc" }],
+      take: page.limit,
+      skip: page.offset,
       include: {
         _count: { select: { attempts: true } },
         sections: {
@@ -4355,10 +4426,14 @@ app.post("/api/v1/admin/assessments/:id/publish", async (c) => {
 app.get("/api/v1/admin/editors", async (c) => {
   const auth = await requirePermission(c, "users.manage");
   if ("denied" in auth) return auth.denied;
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   const [users, roles, permissions] = await Promise.all([
     prisma.user.findMany({
       where: { deletedAt: null },
       orderBy: { createdAt: "desc" },
+      take: page.limit,
+      skip: page.offset,
       select: {
         id: true,
         email: true,
@@ -4664,10 +4739,14 @@ app.get("/api/v1/admin/media", async (c) => {
       400,
     );
   }
+  const page = readPagination(c, { defaultLimit: 100, maxLimit: 200 });
+  if (page instanceof Response) return page;
   return c.json(
     await prisma.mediaAsset.findMany({
       where: mediaType ? { mediaType } : undefined,
       orderBy: { createdAt: "desc" },
+      take: page.limit,
+      skip: page.offset,
     }),
   );
 });
