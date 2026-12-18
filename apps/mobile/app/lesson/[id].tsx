@@ -556,11 +556,6 @@ const styles = StyleSheet.create({
   },
   block: { paddingVertical: 16 },
   objectives: {
-    backgroundColor: colors.parchmentSubtle,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.parchmentBorder,
-    padding: 16,
     marginTop: 20,
   },
   knowledge: {

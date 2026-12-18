@@ -397,10 +397,6 @@ export function ModulesPage() {
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [flowModule, setFlowModule] = useState<ModuleResource | null>(null);
-  const [flowCards, setFlowCards] = useState<ModuleFlowCard[]>([]);
-  const [flowLocale, setFlowLocale] = useState<FlowLocale>("am");
-  const [flowShowErrors, setFlowShowErrors] = useState(false);
   const pagination = usePagination(modules);
 
   const closeModuleDrawer = useCallback(() => {
@@ -430,22 +426,6 @@ export function ModulesPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => {
-    setFlowModule((current) => {
-      if (!current) return current;
-      const fresh = modules.find((item) => item.id === current.id);
-      if (
-        !fresh ||
-        (fresh.lessons === current.lessons &&
-          fresh.status === current.status &&
-          fresh.translations === current.translations &&
-          fresh.course === current.course)
-      )
-        return current;
-      return { ...fresh, cardFlow: current.cardFlow };
-    });
-  }, [modules]);
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -594,183 +574,6 @@ export function ModulesPage() {
     setModuleDrawerMode(mode);
   };
 
-  const savedFlow = asFlowCards(flowModule?.cardFlow);
-  const flowDirty = Boolean(
-    flowModule && flowSignature(flowCards) !== flowSignature(savedFlow),
-  );
-  const cardIssues = flowIssues(flowCards);
-  const visibleIssues = flowShowErrors ? cardIssues : {};
-
-  useEffect(() => {
-    if (!flowDirty) return;
-    const onLeave = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onLeave);
-    return () => window.removeEventListener("beforeunload", onLeave);
-  }, [flowDirty]);
-
-  const selectFlowModule = (moduleId: string) => {
-    if (
-      flowDirty &&
-      !window.confirm("Discard unsaved changes to this learning flow?")
-    )
-      return;
-    const selected = modules.find((item) => item.id === moduleId) ?? null;
-    setFlowModule(selected);
-    setFlowCards(asFlowCards(selected?.cardFlow));
-    setFlowShowErrors(false);
-  };
-
-  const saveCardFlow = async () => {
-    if (!flowModule) return;
-    const issues = flowIssues(flowCards);
-    if (Object.keys(issues).length > 0) {
-      setFlowShowErrors(true);
-      setNotice(null);
-      const invalidCard = flowCards.find((card) => issues[card.id]);
-      const localeWithIssue = invalidCard
-        ? (FLOW_LOCALES.find(
-            (locale) => issues[invalidCard.id]?.translations[locale],
-          ) ?? flowLocale)
-        : flowLocale;
-      if (localeWithIssue !== flowLocale) setFlowLocale(localeWithIssue);
-      setError("Finish the highlighted cards before saving the learning flow.");
-      requestAnimationFrame(() =>
-        document
-          .querySelector<HTMLElement>("[data-flow-invalid='true']")
-          ?.focus(),
-      );
-      return;
-    }
-    setWorking(`flow:${flowModule.id}`);
-    setError(null);
-    try {
-      const result = await adminApi<{ cardFlow: ModuleFlowCard[] }>(
-        `/api/v1/admin/modules/${flowModule.id}/card-flow`,
-        {
-          method: "PUT",
-          body: JSON.stringify({ cards: cardsForSave(flowCards) }),
-        },
-      );
-      const saved = asFlowCards(result.cardFlow);
-      setFlowCards(saved);
-      setFlowModule((current) =>
-        current ? { ...current, cardFlow: saved } : current,
-      );
-      setFlowShowErrors(false);
-      await load();
-      setNotice("Module learning flow saved. Learners will see this sequence.");
-    } catch (requestError) {
-      setError(messageOf(requestError, "Could not save module flow."));
-    } finally {
-      setWorking(null);
-    }
-  };
-
-  const addFlowCard = (type: ModuleFlowCard["type"]) =>
-    setFlowCards((cards) => {
-      const translations = defaultFlowTranslations(type);
-      const amharic = translations.find((item) => item.locale === "am")!;
-      return [
-        ...cards,
-        {
-          id: crypto.randomUUID(),
-          type,
-          title: amharic.title,
-          description: amharic.description,
-          translations,
-        },
-      ];
-    });
-
-  const updateFlowCard = (id: string, patch: Partial<ModuleFlowCard>) => {
-    setFlowCards((items) =>
-      items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-    );
-  };
-
-  const updateFlowTranslation = (
-    id: string,
-    locale: FlowLocale,
-    patch: Partial<Pick<FlowTranslation, "title" | "description">>,
-  ) => {
-    setFlowCards((items) =>
-      items.map((item) => {
-        if (item.id !== id) return item;
-        const normalized = normalizeFlowCard(item);
-        const translations = FLOW_LOCALES.map((itemLocale): FlowTranslation => {
-          const current = flowTranslation(normalized, itemLocale);
-          return itemLocale === locale
-            ? { ...current, ...patch, locale: itemLocale }
-            : {
-                locale: itemLocale,
-                title: current.title,
-                description: current.description,
-              };
-        });
-        const amharic = translations.find((itemLocale) => itemLocale.locale === "am")!;
-        return {
-          ...normalized,
-          title: amharic.title,
-          description: amharic.description,
-          translations,
-        };
-      }),
-    );
-  };
-
-  const moveFlowCard = (index: number, direction: -1 | 1) => {
-    setFlowCards((items) => {
-      const target = index + direction;
-      if (target < 0 || target >= items.length) return items;
-      const next = [...items];
-      const current = next[index];
-      const neighbor = next[target];
-      if (!current || !neighbor) return items;
-      next[index] = neighbor;
-      next[target] = current;
-      return next;
-    });
-  };
-
-  const removeFlowCard = (card: ModuleFlowCard) => {
-    const name =
-      flowTranslation(normalizeFlowCard(card), flowLocale).title.trim() ||
-      flowTypeLabel[card.type];
-    if (
-      !window.confirm(
-        `Remove “${name}” from this sequence? The change is kept as a draft until you save.`,
-      )
-    )
-      return;
-    setFlowCards((items) => items.filter((item) => item.id !== card.id));
-  };
-
-  const lessonLinkCounts = new Map<string, number>();
-  const quizLinkCounts = new Map<string, number>();
-  for (const card of flowCards) {
-    if (card.type === "LESSON" && card.lessonId)
-      lessonLinkCounts.set(
-        card.lessonId,
-        (lessonLinkCounts.get(card.lessonId) ?? 0) + 1,
-      );
-    if (card.type === "QUIZ" && card.quizId)
-      quizLinkCounts.set(
-        card.quizId,
-        (quizLinkCounts.get(card.quizId) ?? 0) + 1,
-      );
-  }
-  const flowLessons = flowModule?.lessons ?? [];
-  const flowQuizzes = flowLessons.flatMap((lesson) =>
-    (lesson.quizzes ?? []).map((quiz) => ({
-      ...quiz,
-      lessonTitle: titleOf(lesson.translations),
-    })),
-  );
-  const savingFlow = working === `flow:${flowModule?.id ?? ""}`;
-
   return (
     <Page
       eyebrow="Curriculum"
@@ -794,454 +597,6 @@ export function ModulesPage() {
     >
       <Feedback error={error} notice={notice} />
       <div className="cmsStack">
-        <section
-          className="cmsCard cmsFlowWorkspace"
-          aria-labelledby="flow-heading"
-        >
-          <div className="cmsFlowHeader">
-            <div>
-              <p className="cmsEyebrow">Curriculum builder</p>
-              <h2 id="flow-heading">Module learning flow</h2>
-              <p className="cmsMuted">
-                Arrange lessons, reflections, practical strategies, and
-                knowledge checks in the order learners follow. This follows the
-                curriculum structure in the lesson guide and does not diagnose
-                ADHD.
-              </p>
-            </div>
-            {flowModule && (
-              <span
-                className={`cmsFlowSaveState${flowDirty ? " isDirty" : ""}`}
-                role="status"
-                aria-live="polite"
-              >
-                {savingFlow
-                  ? "Saving changes"
-                  : flowDirty
-                    ? "Unsaved changes"
-                    : "All changes saved"}
-              </span>
-            )}
-          </div>
-          <div className="cmsFlowSelectRow">
-            <label className="cmsField">
-              Choose module
-              <select
-                value={flowModule?.id ?? ""}
-                onChange={(event) => selectFlowModule(event.target.value)}
-              >
-                <option value="">Select a module to edit its flow</option>
-                {modules.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {titleOf(item.translations)} · {item.slug}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {flowModule && (
-              <div className="cmsFlowSummary" aria-live="polite">
-                <span>{flowCards.length}</span>
-                <small>
-                  {flowCards.length === 1
-                    ? "card in sequence"
-                    : "cards in sequence"}
-                </small>
-              </div>
-            )}
-          </div>
-          {!flowModule && (
-            <p className="cmsFlowPrompt">
-              Select a module to arrange its cards. Lesson and quiz cards link
-              to items in that module. Reflection and brain-hack cards carry
-              their own learner text.
-            </p>
-          )}
-          {flowModule && (
-            <div className="cmsFlowBuilder">
-              <aside
-                className="cmsFlowPalette"
-                aria-label="Add a card to the flow"
-              >
-                <div>
-                  <h3>Add to sequence</h3>
-                  <p>Choose a card type. It is inserted at the end.</p>
-                </div>
-                {FLOW_TYPES.map((type) => (
-                  <button
-                    className={`cmsFlowAdd cmsFlowType-${type.toLowerCase()}`}
-                    type="button"
-                    key={type}
-                    onClick={() => addFlowCard(type)}
-                  >
-                    <span className="cmsFlowTypeIcon">
-                      <FlowTypeIcon type={type} />
-                    </span>
-                    <span>
-                      <strong>{flowTypeLabel[type]}</strong>
-                      <small>{flowTypeHint[type]}</small>
-                    </span>
-                    <Plus size={17} aria-hidden="true" />
-                  </button>
-                ))}
-              </aside>
-              <div className="cmsFlowSequence">
-                <div className="cmsFlowSequenceHeader">
-                  <div>
-                    <h3>Learning sequence</h3>
-                    <p>
-                      Use the arrow buttons to change the order. Each control
-                      has a name for keyboard and screen-reader use.
-                    </p>
-                  </div>
-                  <div className="cmsFlowSequenceMeta">
-                    <div
-                      className="cmsFlowLocaleSwitch"
-                      role="group"
-                      aria-label="Card language"
-                    >
-                      {FLOW_LOCALES.map((locale) => {
-                        const localeHasIssues = flowCards.some((card) =>
-                          Boolean(
-                            visibleIssues[card.id]?.translations[locale],
-                          ),
-                        );
-                        return (
-                          <button
-                            type="button"
-                            key={locale}
-                            className={
-                              flowLocale === locale ? "isActive" : undefined
-                            }
-                            aria-pressed={flowLocale === locale}
-                            onClick={() => setFlowLocale(locale)}
-                          >
-                            {flowLocaleLabel[locale]}
-                            {localeHasIssues && (
-                              <span
-                                className="cmsFlowLocaleError"
-                                aria-label="Has validation issues"
-                              >
-                                !
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {flowDirty && (
-                      <span className="cmsFlowDraftDot">Draft edits</span>
-                    )}
-                  </div>
-                </div>
-                {flowCards.length === 0 ? (
-                  <div className="cmsFlowEmpty" role="status">
-                    <div className="cmsFlowEmptyIcon">
-                      <BookOpen size={22} aria-hidden="true" />
-                    </div>
-                    <strong>This module has no cards yet</strong>
-                    <p>
-                      Add a lesson, reflection, brain hack, or quiz to start the
-                      learner journey.
-                    </p>
-                  </div>
-                ) : (
-                  <ol className="cmsFlowList">
-                    {flowCards.map((card, index) => {
-                      const cardIssue = visibleIssues[card.id];
-                      const issue = cardIssue ?? {
-                        translations: {},
-                      };
-                      const localeIssue =
-                        issue.translations?.[flowLocale] ?? {};
-                      const titleErrorId = `flow-${card.id}-${flowLocale}-title-error`;
-                      const linkErrorId = `flow-${card.id}-link-error`;
-                      const descriptionErrorId = `flow-${card.id}-${flowLocale}-description-error`;
-                      const descriptionHintId = `flow-${card.id}-${flowLocale}-description-hint`;
-                      const translation = flowTranslation(card, flowLocale);
-                      const cardName =
-                        translation.title.trim() || flowTypeLabel[card.type];
-                      const duplicateLesson =
-                        card.type === "LESSON" &&
-                        card.lessonId &&
-                        (lessonLinkCounts.get(card.lessonId) ?? 0) > 1;
-                      const duplicateQuiz =
-                        card.type === "QUIZ" &&
-                        card.quizId &&
-                        (quizLinkCounts.get(card.quizId) ?? 0) > 1;
-                      return (
-                        <li
-                          className={`cmsFlowCard cmsFlowType-${card.type.toLowerCase()}`}
-                          key={card.id}
-                        >
-                          <div className="cmsFlowCardRail" aria-hidden="true">
-                            <span className="cmsFlowIndex">
-                              {String(index + 1).padStart(2, "0")}
-                            </span>
-                            <span className="cmsFlowConnector" />
-                          </div>
-                          <div className="cmsFlowCardBody">
-                            <div className="cmsFlowCardHeading">
-                              <span className="cmsFlowBadge">
-                                <FlowTypeIcon type={card.type} />
-                                {flowTypeLabel[card.type]}
-                              </span>
-                              <div
-                                className="cmsFlowCardTools"
-                                role="group"
-                                aria-label={`Reorder and remove ${cardName}`}
-                              >
-                                <button
-                                  type="button"
-                                  className="cmsIconButton"
-                                  aria-label={`Move ${cardName} up`}
-                                  title="Move up"
-                                  disabled={index === 0}
-                                  onClick={() => moveFlowCard(index, -1)}
-                                >
-                                  <ArrowUp size={16} aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="cmsIconButton"
-                                  aria-label={`Move ${cardName} down`}
-                                  title="Move down"
-                                  disabled={index === flowCards.length - 1}
-                                  onClick={() => moveFlowCard(index, 1)}
-                                >
-                                  <ArrowDown size={16} aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="cmsIconButton cmsFlowDelete"
-                                  aria-label={`Remove ${cardName}`}
-                                  title="Remove card"
-                                  onClick={() => removeFlowCard(card)}
-                                >
-                                  <Trash2 size={16} aria-hidden="true" />
-                                </button>
-                              </div>
-                            </div>
-                            <div className="cmsForm cmsFlowCardFields">
-                              <label
-                                className={`cmsField${localeIssue.title ? " isInvalid" : ""}`}
-                              >
-                                Card title · {flowLocaleLabel[flowLocale]}
-                                <input
-                                  value={translation.title}
-                                  maxLength={160}
-                                  aria-invalid={
-                                    localeIssue.title ? true : undefined
-                                  }
-                                  aria-describedby={
-                                    localeIssue.title ? titleErrorId : undefined
-                                  }
-                                  data-flow-invalid={
-                                    localeIssue.title ? "true" : undefined
-                                  }
-                                  onChange={(event) =>
-                                    updateFlowTranslation(
-                                      card.id,
-                                      flowLocale,
-                                      { title: event.target.value },
-                                    )
-                                  }
-                                />
-                                {localeIssue.title && (
-                                  <small
-                                    className="cmsFieldError"
-                                    id={titleErrorId}
-                                  >
-                                    {localeIssue.title}
-                                  </small>
-                                )}
-                              </label>
-                              {card.type === "LESSON" && (
-                                <label
-                                  className={`cmsField${issue.lessonId ? " isInvalid" : ""}`}
-                                >
-                                  Linked lesson
-                                  <select
-                                    value={card.lessonId ?? ""}
-                                    aria-invalid={
-                                      issue.lessonId ? true : undefined
-                                    }
-                                    aria-describedby={
-                                      issue.lessonId ? linkErrorId : undefined
-                                    }
-                                    data-flow-invalid={
-                                      issue.lessonId ? "true" : undefined
-                                    }
-                                    onChange={(event) =>
-                                      updateFlowCard(card.id, {
-                                        lessonId: event.target.value,
-                                      })
-                                    }
-                                  >
-                                    <option value="">Select a lesson</option>
-                                    {flowLessons.map((lesson) => (
-                                      <option key={lesson.id} value={lesson.id}>
-                                        {titleOf(lesson.translations)} ·{" "}
-                                        {lesson.status}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  {flowLessons.length === 0 && (
-                                    <small className="cmsFieldHint">
-                                      This module has no lessons yet. Create
-                                      one, then link it here.
-                                    </small>
-                                  )}
-                                  {issue.lessonId && (
-                                    <small
-                                      className="cmsFieldError"
-                                      id={linkErrorId}
-                                    >
-                                      {issue.lessonId}
-                                    </small>
-                                  )}
-                                  {duplicateLesson && (
-                                    <small className="cmsFieldHint">
-                                      This lesson is already used earlier in the
-                                      sequence.
-                                    </small>
-                                  )}
-                                </label>
-                              )}
-                              {card.type === "QUIZ" && (
-                                <label
-                                  className={`cmsField${issue.quizId ? " isInvalid" : ""}`}
-                                >
-                                  Linked quiz
-                                  <select
-                                    value={card.quizId ?? ""}
-                                    aria-invalid={
-                                      issue.quizId ? true : undefined
-                                    }
-                                    aria-describedby={
-                                      issue.quizId ? linkErrorId : undefined
-                                    }
-                                    data-flow-invalid={
-                                      issue.quizId ? "true" : undefined
-                                    }
-                                    onChange={(event) =>
-                                      updateFlowCard(card.id, {
-                                        quizId: event.target.value,
-                                      })
-                                    }
-                                  >
-                                    <option value="">Select a quiz</option>
-                                    {flowQuizzes.map((quiz) => (
-                                      <option key={quiz.id} value={quiz.id}>
-                                        {quiz.title} · {quiz.lessonTitle} ·{" "}
-                                        {quiz.status}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  {flowQuizzes.length === 0 && (
-                                    <small className="cmsFieldHint">
-                                      This module has no quizzes yet. Add a
-                                      knowledge check to a lesson, then link it
-                                      here.
-                                    </small>
-                                  )}
-                                  {issue.quizId && (
-                                    <small
-                                      className="cmsFieldError"
-                                      id={linkErrorId}
-                                    >
-                                      {issue.quizId}
-                                    </small>
-                                  )}
-                                  {duplicateQuiz && (
-                                    <small className="cmsFieldHint">
-                                      This quiz is already used earlier in the
-                                      sequence.
-                                    </small>
-                                  )}
-                                </label>
-                              )}
-                              <label
-                                className={`cmsField full${localeIssue.description ? " isInvalid" : ""}`}
-                              >
-                                {card.type === "REFLECTION"
-                                  ? "Reflection prompt"
-                                  : card.type === "BRAIN_HACK"
-                                    ? "Strategy content"
-                                    : "Card description (optional)"}{" "}
-                                · {flowLocaleLabel[flowLocale]}
-                                <textarea
-                                  rows={3}
-                                  maxLength={2000}
-                                  value={translation.description}
-                                  placeholder={
-                                    card.type === "REFLECTION"
-                                      ? "Ask what the learner noticed, without labeling or diagnosing them."
-                                      : card.type === "BRAIN_HACK"
-                                        ? "Describe one practical strategy the learner can try."
-                                        : "Optional supporting text shown on this card."
-                                  }
-                                  aria-invalid={
-                                    localeIssue.description ? true : undefined
-                                  }
-                                  aria-describedby={
-                                    localeIssue.description
-                                      ? descriptionErrorId
-                                      : descriptionHintId
-                                  }
-                                  data-flow-invalid={
-                                    localeIssue.description ? "true" : undefined
-                                  }
-                                  onChange={(event) =>
-                                    updateFlowTranslation(
-                                      card.id,
-                                      flowLocale,
-                                      { description: event.target.value },
-                                    )
-                                  }
-                                />
-                                <small
-                                  className="cmsFieldHint"
-                                  id={descriptionHintId}
-                                >
-                                  {translation.description.length}/2000
-                                  characters
-                                </small>
-                                {localeIssue.description && (
-                                  <small
-                                    className="cmsFieldError"
-                                    id={descriptionErrorId}
-                                  >
-                                    {localeIssue.description}
-                                  </small>
-                                )}
-                              </label>
-                            </div>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
-                <div className="cmsFlowFooter">
-                  <span>
-                    Saving applies this ordered sequence and its Amharic and
-                    English card text for learners. It is stored on the module
-                    and does not create a translation revision.
-                  </span>
-                  <button
-                    className="cmsPrimary cmsFlowSave"
-                    type="button"
-                    disabled={!flowDirty || savingFlow}
-                    onClick={() => void saveCardFlow()}
-                  >
-                    <Save size={16} aria-hidden="true" />
-                    {savingFlow ? "Saving flow…" : "Save learning flow"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
         <section className="cmsCard">
           <div className="cmsCardHeader">
             <div>
@@ -1705,6 +1060,691 @@ export function ModulesPage() {
             </section>
           )}
         </CmsDrawer>
+      )}
+    </Page>
+  );
+}
+
+export function ModuleFlowPage() {
+  const [modules, setModules] = useState<ModuleResource[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [flowModule, setFlowModule] = useState<ModuleResource | null>(null);
+  const [flowCards, setFlowCards] = useState<ModuleFlowCard[]>([]);
+  const [flowLocale, setFlowLocale] = useState<FlowLocale>("am");
+  const [flowShowErrors, setFlowShowErrors] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setModules(await adminApi<ModuleResource[]>("/api/v1/admin/modules"));
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load modules."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    setFlowModule((current) => {
+      if (!current) return current;
+      const fresh = modules.find((item) => item.id === current.id);
+      if (
+        !fresh ||
+        (fresh.lessons === current.lessons &&
+          fresh.status === current.status &&
+          fresh.translations === current.translations &&
+          fresh.course === current.course)
+      )
+        return current;
+      return { ...fresh, cardFlow: current.cardFlow };
+    });
+  }, [modules]);
+
+  const savedFlow = asFlowCards(flowModule?.cardFlow);
+  const flowDirty = Boolean(
+    flowModule && flowSignature(flowCards) !== flowSignature(savedFlow),
+  );
+  const cardIssues = flowIssues(flowCards);
+  const visibleIssues = flowShowErrors ? cardIssues : {};
+
+  useEffect(() => {
+    if (!flowDirty) return;
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [flowDirty]);
+
+  const selectFlowModule = (moduleId: string) => {
+    if (
+      flowDirty &&
+      !window.confirm("Discard unsaved changes to this learning flow?")
+    )
+      return;
+    const selected = modules.find((item) => item.id === moduleId) ?? null;
+    setFlowModule(selected);
+    setFlowCards(asFlowCards(selected?.cardFlow));
+    setFlowShowErrors(false);
+  };
+
+  const saveCardFlow = async () => {
+    if (!flowModule) return;
+    const issues = flowIssues(flowCards);
+    if (Object.keys(issues).length > 0) {
+      setFlowShowErrors(true);
+      setNotice(null);
+      const invalidCard = flowCards.find((card) => issues[card.id]);
+      const localeWithIssue = invalidCard
+        ? (FLOW_LOCALES.find(
+            (locale) => issues[invalidCard.id]?.translations[locale],
+          ) ?? flowLocale)
+        : flowLocale;
+      if (localeWithIssue !== flowLocale) setFlowLocale(localeWithIssue);
+      setError("Finish the highlighted cards before saving the learning flow.");
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>("[data-flow-invalid='true']")
+          ?.focus(),
+      );
+      return;
+    }
+    setWorking(`flow:${flowModule.id}`);
+    setError(null);
+    try {
+      const result = await adminApi<{ cardFlow: ModuleFlowCard[] }>(
+        `/api/v1/admin/modules/${flowModule.id}/card-flow`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ cards: cardsForSave(flowCards) }),
+        },
+      );
+      const saved = asFlowCards(result.cardFlow);
+      setFlowCards(saved);
+      setFlowModule((current) =>
+        current ? { ...current, cardFlow: saved } : current,
+      );
+      setFlowShowErrors(false);
+      await load();
+      setNotice("Module learning flow saved. Learners will see this sequence.");
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not save module flow."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const addFlowCard = (type: ModuleFlowCard["type"]) =>
+    setFlowCards((cards) => {
+      const translations = defaultFlowTranslations(type);
+      const amharic = translations.find((item) => item.locale === "am")!;
+      return [
+        ...cards,
+        {
+          id: crypto.randomUUID(),
+          type,
+          title: amharic.title,
+          description: amharic.description,
+          translations,
+        },
+      ];
+    });
+
+  const updateFlowCard = (id: string, patch: Partial<ModuleFlowCard>) => {
+    setFlowCards((items) =>
+      items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    );
+  };
+
+  const updateFlowTranslation = (
+    id: string,
+    locale: FlowLocale,
+    patch: Partial<Pick<FlowTranslation, "title" | "description">>,
+  ) => {
+    setFlowCards((items) =>
+      items.map((item) => {
+        if (item.id !== id) return item;
+        const normalized = normalizeFlowCard(item);
+        const translations = FLOW_LOCALES.map((itemLocale): FlowTranslation => {
+          const current = flowTranslation(normalized, itemLocale);
+          return itemLocale === locale
+            ? { ...current, ...patch, locale: itemLocale }
+            : {
+                locale: itemLocale,
+                title: current.title,
+                description: current.description,
+              };
+        });
+        const amharic = translations.find((itemLocale) => itemLocale.locale === "am")!;
+        return {
+          ...normalized,
+          title: amharic.title,
+          description: amharic.description,
+          translations,
+        };
+      }),
+    );
+  };
+
+  const moveFlowCard = (index: number, direction: -1 | 1) => {
+    setFlowCards((items) => {
+      const target = index + direction;
+      if (target < 0 || target >= items.length) return items;
+      const next = [...items];
+      const current = next[index];
+      const neighbor = next[target];
+      if (!current || !neighbor) return items;
+      next[index] = neighbor;
+      next[target] = current;
+      return next;
+    });
+  };
+
+  const removeFlowCard = (card: ModuleFlowCard) => {
+    const name =
+      flowTranslation(normalizeFlowCard(card), flowLocale).title.trim() ||
+      flowTypeLabel[card.type];
+    if (
+      !window.confirm(
+        `Remove “${name}” from this sequence? The change is kept as a draft until you save.`,
+      )
+    )
+      return;
+    setFlowCards((items) => items.filter((item) => item.id !== card.id));
+  };
+
+  const lessonLinkCounts = new Map<string, number>();
+  const quizLinkCounts = new Map<string, number>();
+  for (const card of flowCards) {
+    if (card.type === "LESSON" && card.lessonId)
+      lessonLinkCounts.set(
+        card.lessonId,
+        (lessonLinkCounts.get(card.lessonId) ?? 0) + 1,
+      );
+    if (card.type === "QUIZ" && card.quizId)
+      quizLinkCounts.set(
+        card.quizId,
+        (quizLinkCounts.get(card.quizId) ?? 0) + 1,
+      );
+  }
+  const flowLessons = flowModule?.lessons ?? [];
+  const flowQuizzes = flowLessons.flatMap((lesson) =>
+    (lesson.quizzes ?? []).map((quiz) => ({
+      ...quiz,
+      lessonTitle: titleOf(lesson.translations),
+    })),
+  );
+  const savingFlow = working === `flow:${flowModule?.id ?? ""}`;
+
+  return (
+    <Page
+      eyebrow="Curriculum builder"
+      title="Module learning flow"
+      description="Arrange lessons, reflections, practical strategies, and knowledge checks in the order learners follow. This follows the curriculum structure in the lesson guide and does not diagnose ADHD."
+    >
+      <Feedback error={error} notice={notice} />
+      {loading ? (
+        <p className="cmsMuted">Loading modules…</p>
+      ) : (
+        <div className="cmsStack">
+        <section
+          className="cmsCard cmsFlowWorkspace"
+          aria-labelledby="flow-heading"
+        >
+          <div className="cmsFlowHeader">
+            <div>
+              <p className="cmsEyebrow">Curriculum builder</p>
+              <h2 id="flow-heading">Module learning flow</h2>
+              <p className="cmsMuted">
+                Arrange lessons, reflections, practical strategies, and
+                knowledge checks in the order learners follow. This follows the
+                curriculum structure in the lesson guide and does not diagnose
+                ADHD.
+              </p>
+            </div>
+            {flowModule && (
+              <span
+                className={`cmsFlowSaveState${flowDirty ? " isDirty" : ""}`}
+                role="status"
+                aria-live="polite"
+              >
+                {savingFlow
+                  ? "Saving changes"
+                  : flowDirty
+                    ? "Unsaved changes"
+                    : "All changes saved"}
+              </span>
+            )}
+          </div>
+          <div className="cmsFlowSelectRow">
+            <label className="cmsField">
+              Choose module
+              <select
+                value={flowModule?.id ?? ""}
+                onChange={(event) => selectFlowModule(event.target.value)}
+              >
+                <option value="">Select a module to edit its flow</option>
+                {modules.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {titleOf(item.translations)} · {item.slug}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {flowModule && (
+              <div className="cmsFlowSummary" aria-live="polite">
+                <span>{flowCards.length}</span>
+                <small>
+                  {flowCards.length === 1
+                    ? "card in sequence"
+                    : "cards in sequence"}
+                </small>
+              </div>
+            )}
+          </div>
+          {!flowModule && (
+            <p className="cmsFlowPrompt">
+              Select a module to arrange its cards. Lesson and quiz cards link
+              to items in that module. Reflection and brain-hack cards carry
+              their own learner text.
+            </p>
+          )}
+          {flowModule && (
+            <div className="cmsFlowBuilder">
+              <aside
+                className="cmsFlowPalette"
+                aria-label="Add a card to the flow"
+              >
+                <div>
+                  <h3>Add to sequence</h3>
+                  <p>Choose a card type. It is inserted at the end.</p>
+                </div>
+                {FLOW_TYPES.map((type) => (
+                  <button
+                    className={`cmsFlowAdd cmsFlowType-${type.toLowerCase()}`}
+                    type="button"
+                    key={type}
+                    onClick={() => addFlowCard(type)}
+                  >
+                    <span className="cmsFlowTypeIcon">
+                      <FlowTypeIcon type={type} />
+                    </span>
+                    <span>
+                      <strong>{flowTypeLabel[type]}</strong>
+                      <small>{flowTypeHint[type]}</small>
+                    </span>
+                    <Plus size={17} aria-hidden="true" />
+                  </button>
+                ))}
+              </aside>
+              <div className="cmsFlowSequence">
+                <div className="cmsFlowSequenceHeader">
+                  <div>
+                    <h3>Learning sequence</h3>
+                    <p>
+                      Use the arrow buttons to change the order. Each control
+                      has a name for keyboard and screen-reader use.
+                    </p>
+                  </div>
+                  <div className="cmsFlowSequenceMeta">
+                    <div
+                      className="cmsFlowLocaleSwitch"
+                      role="group"
+                      aria-label="Card language"
+                    >
+                      {FLOW_LOCALES.map((locale) => {
+                        const localeHasIssues = flowCards.some((card) =>
+                          Boolean(
+                            visibleIssues[card.id]?.translations[locale],
+                          ),
+                        );
+                        return (
+                          <button
+                            type="button"
+                            key={locale}
+                            className={
+                              flowLocale === locale ? "isActive" : undefined
+                            }
+                            aria-pressed={flowLocale === locale}
+                            onClick={() => setFlowLocale(locale)}
+                          >
+                            {flowLocaleLabel[locale]}
+                            {localeHasIssues && (
+                              <span
+                                className="cmsFlowLocaleError"
+                                aria-label="Has validation issues"
+                              >
+                                !
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {flowDirty && (
+                      <span className="cmsFlowDraftDot">Draft edits</span>
+                    )}
+                  </div>
+                </div>
+                {flowCards.length === 0 ? (
+                  <div className="cmsFlowEmpty" role="status">
+                    <div className="cmsFlowEmptyIcon">
+                      <BookOpen size={22} aria-hidden="true" />
+                    </div>
+                    <strong>This module has no cards yet</strong>
+                    <p>
+                      Add a lesson, reflection, brain hack, or quiz to start the
+                      learner journey.
+                    </p>
+                  </div>
+                ) : (
+                  <ol className="cmsFlowList">
+                    {flowCards.map((card, index) => {
+                      const cardIssue = visibleIssues[card.id];
+                      const issue = cardIssue ?? {
+                        translations: {},
+                      };
+                      const localeIssue =
+                        issue.translations?.[flowLocale] ?? {};
+                      const titleErrorId = `flow-${card.id}-${flowLocale}-title-error`;
+                      const linkErrorId = `flow-${card.id}-link-error`;
+                      const descriptionErrorId = `flow-${card.id}-${flowLocale}-description-error`;
+                      const descriptionHintId = `flow-${card.id}-${flowLocale}-description-hint`;
+                      const translation = flowTranslation(card, flowLocale);
+                      const cardName =
+                        translation.title.trim() || flowTypeLabel[card.type];
+                      const duplicateLesson =
+                        card.type === "LESSON" &&
+                        card.lessonId &&
+                        (lessonLinkCounts.get(card.lessonId) ?? 0) > 1;
+                      const duplicateQuiz =
+                        card.type === "QUIZ" &&
+                        card.quizId &&
+                        (quizLinkCounts.get(card.quizId) ?? 0) > 1;
+                      return (
+                        <li
+                          className={`cmsFlowCard cmsFlowType-${card.type.toLowerCase()}`}
+                          key={card.id}
+                        >
+                          <div className="cmsFlowCardRail" aria-hidden="true">
+                            <span className="cmsFlowIndex">
+                              {String(index + 1).padStart(2, "0")}
+                            </span>
+                            <span className="cmsFlowConnector" />
+                          </div>
+                          <div className="cmsFlowCardBody">
+                            <div className="cmsFlowCardHeading">
+                              <span className="cmsFlowBadge">
+                                <FlowTypeIcon type={card.type} />
+                                {flowTypeLabel[card.type]}
+                              </span>
+                              <div
+                                className="cmsFlowCardTools"
+                                role="group"
+                                aria-label={`Reorder and remove ${cardName}`}
+                              >
+                                <button
+                                  type="button"
+                                  className="cmsIconButton"
+                                  aria-label={`Move ${cardName} up`}
+                                  title="Move up"
+                                  disabled={index === 0}
+                                  onClick={() => moveFlowCard(index, -1)}
+                                >
+                                  <ArrowUp size={16} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="cmsIconButton"
+                                  aria-label={`Move ${cardName} down`}
+                                  title="Move down"
+                                  disabled={index === flowCards.length - 1}
+                                  onClick={() => moveFlowCard(index, 1)}
+                                >
+                                  <ArrowDown size={16} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="cmsIconButton cmsFlowDelete"
+                                  aria-label={`Remove ${cardName}`}
+                                  title="Remove card"
+                                  onClick={() => removeFlowCard(card)}
+                                >
+                                  <Trash2 size={16} aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="cmsForm cmsFlowCardFields">
+                              <label
+                                className={`cmsField${localeIssue.title ? " isInvalid" : ""}`}
+                              >
+                                Card title · {flowLocaleLabel[flowLocale]}
+                                <input
+                                  value={translation.title}
+                                  maxLength={160}
+                                  aria-invalid={
+                                    localeIssue.title ? true : undefined
+                                  }
+                                  aria-describedby={
+                                    localeIssue.title ? titleErrorId : undefined
+                                  }
+                                  data-flow-invalid={
+                                    localeIssue.title ? "true" : undefined
+                                  }
+                                  onChange={(event) =>
+                                    updateFlowTranslation(
+                                      card.id,
+                                      flowLocale,
+                                      { title: event.target.value },
+                                    )
+                                  }
+                                />
+                                {localeIssue.title && (
+                                  <small
+                                    className="cmsFieldError"
+                                    id={titleErrorId}
+                                  >
+                                    {localeIssue.title}
+                                  </small>
+                                )}
+                              </label>
+                              {card.type === "LESSON" && (
+                                <label
+                                  className={`cmsField${issue.lessonId ? " isInvalid" : ""}`}
+                                >
+                                  Linked lesson
+                                  <select
+                                    value={card.lessonId ?? ""}
+                                    aria-invalid={
+                                      issue.lessonId ? true : undefined
+                                    }
+                                    aria-describedby={
+                                      issue.lessonId ? linkErrorId : undefined
+                                    }
+                                    data-flow-invalid={
+                                      issue.lessonId ? "true" : undefined
+                                    }
+                                    onChange={(event) =>
+                                      updateFlowCard(card.id, {
+                                        lessonId: event.target.value,
+                                      })
+                                    }
+                                  >
+                                    <option value="">Select a lesson</option>
+                                    {flowLessons.map((lesson) => (
+                                      <option key={lesson.id} value={lesson.id}>
+                                        {titleOf(lesson.translations)} ·{" "}
+                                        {lesson.status}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  {flowLessons.length === 0 && (
+                                    <small className="cmsFieldHint">
+                                      This module has no lessons yet. Create
+                                      one, then link it here.
+                                    </small>
+                                  )}
+                                  {issue.lessonId && (
+                                    <small
+                                      className="cmsFieldError"
+                                      id={linkErrorId}
+                                    >
+                                      {issue.lessonId}
+                                    </small>
+                                  )}
+                                  {duplicateLesson && (
+                                    <small className="cmsFieldHint">
+                                      This lesson is already used earlier in the
+                                      sequence.
+                                    </small>
+                                  )}
+                                </label>
+                              )}
+                              {card.type === "QUIZ" && (
+                                <label
+                                  className={`cmsField${issue.quizId ? " isInvalid" : ""}`}
+                                >
+                                  Linked quiz
+                                  <select
+                                    value={card.quizId ?? ""}
+                                    aria-invalid={
+                                      issue.quizId ? true : undefined
+                                    }
+                                    aria-describedby={
+                                      issue.quizId ? linkErrorId : undefined
+                                    }
+                                    data-flow-invalid={
+                                      issue.quizId ? "true" : undefined
+                                    }
+                                    onChange={(event) =>
+                                      updateFlowCard(card.id, {
+                                        quizId: event.target.value,
+                                      })
+                                    }
+                                  >
+                                    <option value="">Select a quiz</option>
+                                    {flowQuizzes.map((quiz) => (
+                                      <option key={quiz.id} value={quiz.id}>
+                                        {quiz.title} · {quiz.lessonTitle} ·{" "}
+                                        {quiz.status}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  {flowQuizzes.length === 0 && (
+                                    <small className="cmsFieldHint">
+                                      This module has no quizzes yet. Add a
+                                      knowledge check to a lesson, then link it
+                                      here.
+                                    </small>
+                                  )}
+                                  {issue.quizId && (
+                                    <small
+                                      className="cmsFieldError"
+                                      id={linkErrorId}
+                                    >
+                                      {issue.quizId}
+                                    </small>
+                                  )}
+                                  {duplicateQuiz && (
+                                    <small className="cmsFieldHint">
+                                      This quiz is already used earlier in the
+                                      sequence.
+                                    </small>
+                                  )}
+                                </label>
+                              )}
+                              <label
+                                className={`cmsField full${localeIssue.description ? " isInvalid" : ""}`}
+                              >
+                                {card.type === "REFLECTION"
+                                  ? "Reflection prompt"
+                                  : card.type === "BRAIN_HACK"
+                                    ? "Strategy content"
+                                    : "Card description (optional)"}{" "}
+                                · {flowLocaleLabel[flowLocale]}
+                                <textarea
+                                  rows={3}
+                                  maxLength={2000}
+                                  value={translation.description}
+                                  placeholder={
+                                    card.type === "REFLECTION"
+                                      ? "Ask what the learner noticed, without labeling or diagnosing them."
+                                      : card.type === "BRAIN_HACK"
+                                        ? "Describe one practical strategy the learner can try."
+                                        : "Optional supporting text shown on this card."
+                                  }
+                                  aria-invalid={
+                                    localeIssue.description ? true : undefined
+                                  }
+                                  aria-describedby={
+                                    localeIssue.description
+                                      ? descriptionErrorId
+                                      : descriptionHintId
+                                  }
+                                  data-flow-invalid={
+                                    localeIssue.description ? "true" : undefined
+                                  }
+                                  onChange={(event) =>
+                                    updateFlowTranslation(
+                                      card.id,
+                                      flowLocale,
+                                      { description: event.target.value },
+                                    )
+                                  }
+                                />
+                                <small
+                                  className="cmsFieldHint"
+                                  id={descriptionHintId}
+                                >
+                                  {translation.description.length}/2000
+                                  characters
+                                </small>
+                                {localeIssue.description && (
+                                  <small
+                                    className="cmsFieldError"
+                                    id={descriptionErrorId}
+                                  >
+                                    {localeIssue.description}
+                                  </small>
+                                )}
+                              </label>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+                <div className="cmsFlowFooter">
+                  <span>
+                    Saving applies this ordered sequence and its Amharic and
+                    English card text for learners. It is stored on the module
+                    and does not create a translation revision.
+                  </span>
+                  <button
+                    className="cmsPrimary cmsFlowSave"
+                    type="button"
+                    disabled={!flowDirty || savingFlow}
+                    onClick={() => void saveCardFlow()}
+                  >
+                    <Save size={16} aria-hidden="true" />
+                    {savingFlow ? "Saving flow…" : "Save learning flow"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+        </div>
       )}
     </Page>
   );

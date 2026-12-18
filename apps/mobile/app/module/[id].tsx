@@ -663,11 +663,6 @@ const styles = StyleSheet.create({
   },
   description: { color: colors.inkMuted, lineHeight: 23, marginBottom: 8 },
   objectives: {
-    backgroundColor: colors.forestMuted,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: `${colors.forest}25`,
-    padding: 16,
     marginTop: 20,
     gap: 8,
   },
