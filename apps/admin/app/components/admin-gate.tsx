@@ -17,6 +17,7 @@ import {
   PanelLeftOpen,
   Shield,
   Tags,
+  Users,
   Workflow,
   X,
   type LucideIcon,
@@ -52,6 +53,7 @@ const navigationGroups: Array<{
   {
     label: "Management",
     items: [
+      { label: "Users", href: "/users", icon: Users },
       { label: "Media library", href: "/media", icon: Files },
       { label: "Editors & roles", href: "/editors", icon: Shield },
       { label: "Revision history", href: "/revisions", icon: FileClock },

@@ -87,7 +87,7 @@ export function PaginationControls({
       <p className="cmsMuted">
         Showing {start}–{end} of {pagination.total}
       </p>
-      <Pagination className="mx-0 w-auto">
+      <Pagination>
         <PaginationContent>
           <PaginationItem>
             <PaginationPrevious

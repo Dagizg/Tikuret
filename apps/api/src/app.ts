@@ -4465,6 +4465,126 @@ app.get("/api/v1/admin/editors", async (c) => {
   });
 });
 
+app.get("/api/v1/admin/users/:id", async (c) => {
+  const auth = await requirePermission(c, "users.manage");
+  if ("denied" in auth) return auth.denied;
+  const userId = c.req.param("id");
+  const user = await prisma.user.findFirst({
+    where: { id: userId, deletedAt: null },
+    select: {
+      id: true,
+      email: true,
+      status: true,
+      createdAt: true,
+      profile: {
+        select: {
+          displayName: true,
+          preferredLanguage: true,
+          timezone: true,
+          dateOfBirth: true,
+          learningPreferences: true,
+        },
+      },
+      roles: { include: { role: { select: { id: true, name: true } } } },
+      lessonProgress: {
+        select: {
+          status: true,
+          completedStages: true,
+          completedAt: true,
+          updatedAt: true,
+          lesson: {
+            select: {
+              id: true,
+              slug: true,
+              translations: { select: { locale: true, title: true } },
+            },
+          },
+        },
+        orderBy: { updatedAt: "desc" },
+      },
+      moduleProgress: {
+        select: {
+          status: true,
+          completionPercentage: true,
+          startedAt: true,
+          completedAt: true,
+          module: {
+            select: {
+              id: true,
+              slug: true,
+              translations: { select: { locale: true, title: true } },
+            },
+          },
+        },
+        orderBy: { completedAt: "desc" },
+      },
+      assessments: {
+        select: {
+          id: true,
+          status: true,
+          startedAt: true,
+          completedAt: true,
+          assessmentVersion: true,
+          assessment: { select: { id: true, title: true, assessmentType: true } },
+          result: {
+            select: {
+              inattentionScore: true,
+              hyperactivityScore: true,
+              emotionalRegulationScore: true,
+              recommendationSummary: true,
+              calculatedAt: true,
+            },
+          },
+        },
+        orderBy: { startedAt: "desc" },
+      },
+    },
+  });
+  if (!user) {
+    return c.json({ error: "NOT_FOUND", message: "User not found." }, 404);
+  }
+  return c.json(user);
+});
+
+app.patch("/api/v1/admin/users/:id/status", async (c) => {
+  const auth = await requirePermission(c, "users.manage");
+  if ("denied" in auth) return auth.denied;
+  const userId = c.req.param("id");
+  const body = await validatedJson(
+    c,
+    z.object({ status: z.enum(["ACTIVE", "DISABLED"]) }),
+  );
+  if ("denied" in body) return body.denied;
+  if (userId === auth.userId) {
+    return c.json(
+      { error: "FORBIDDEN", message: "You cannot change your own account status." },
+      403,
+    );
+  }
+  const user = await prisma.user.findFirst({
+    where: { id: userId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!user) {
+    return c.json({ error: "NOT_FOUND", message: "User not found." }, 404);
+  }
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: { status: body.input.status },
+    select: { id: true, status: true },
+  });
+  await prisma.auditLog.create({
+    data: {
+      actorId: auth.userId,
+      action: "CMS_USER_STATUS_UPDATED",
+      resourceType: "user",
+      resourceId: userId,
+      metadata: { status: body.input.status },
+    },
+  });
+  return c.json(updated);
+});
+
 const roleInput = z
   .object({
     name: z

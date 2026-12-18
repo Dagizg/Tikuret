@@ -2,6 +2,18 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 
+@layer base {
+  :root,
+  :host {
+    --tw-border-style: solid;
+  }
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -12,6 +24,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
 }
 
 :root {
@@ -29,6 +43,8 @@
   --input: #c6d0c9;
   --ring: #173d32;
   --border: #c6d0c9;
+  --muted: #eef4f1;
+  --muted-foreground: #777777;
 }
 
 * {
@@ -402,11 +418,10 @@ select {
 }
 .cmsPaginationFooter {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-top: 12px;
+  gap: 8px;
+  padding: 16px 0 4px;
 }
 .cmsPaginationFooter p {
   margin: 0;

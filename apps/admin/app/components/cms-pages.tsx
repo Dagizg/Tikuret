@@ -9,6 +9,8 @@ import {
   Brain,
   ClipboardCheck,
   Eye,
+  Lock,
+  Unlock,
   Lightbulb,
   Pencil,
   Plus,
@@ -20,6 +22,14 @@ import { FormEvent, Fragment, useCallback, useEffect, useState } from "react";
 import { AdminApiError, adminApi } from "../../lib/api";
 import { CmsDrawer } from "./cms-drawer";
 import { PaginationControls, usePagination } from "./cms-pagination";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../components/ui/table";
 
 type Translation = {
   locale: string;
@@ -5450,6 +5460,7 @@ type EditorUser = {
   id: string;
   email: string;
   status: string;
+  createdAt: string;
   profile: { displayName: string | null } | null;
   roles: Array<{ role: { id: string; name: string } }>;
 };
@@ -5458,6 +5469,401 @@ type EditorsData = {
   roles: EditorRole[];
   permissions: Array<{ key: string; description: string | null }>;
 };
+
+type UserDetail = {
+  id: string;
+  email: string;
+  status: string;
+  createdAt: string;
+  profile: {
+    displayName: string;
+    preferredLanguage: string;
+    timezone: string;
+    dateOfBirth: string | null;
+    learningPreferences: unknown;
+  } | null;
+  roles: Array<{ role: { id: string; name: string } }>;
+  lessonProgress: Array<{
+    status: string;
+    completedStages: string[];
+    completedAt: string | null;
+    updatedAt: string;
+    lesson: { id: string; slug: string; translations: Translation[] };
+  }>;
+  moduleProgress: Array<{
+    status: string;
+    completionPercentage: number;
+    startedAt: string | null;
+    completedAt: string | null;
+    module: { id: string; slug: string; translations: Translation[] };
+  }>;
+  assessments: Array<{
+    id: string;
+    status: string;
+    startedAt: string;
+    completedAt: string | null;
+    assessmentVersion: number;
+    assessment: { id: string; title: string; assessmentType: string };
+    result: {
+      inattentionScore: number;
+      hyperactivityScore: number;
+      emotionalRegulationScore: number;
+      recommendationSummary: string;
+      calculatedAt: string;
+    } | null;
+  }>;
+};
+
+export function UsersPage() {
+  const [users, setUsers] = useState<EditorUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const pagination = usePagination(users);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await adminApi<EditorsData>("/api/v1/admin/editors");
+      setUsers(result.users);
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load users."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const openUser = async (user: EditorUser) => {
+    setSelectedUser(null);
+    setDetailError(null);
+    setDetailLoading(true);
+    try {
+      const result = await adminApi<UserDetail>(
+        `/api/v1/admin/users/${user.id}`,
+      );
+      setSelectedUser(result);
+    } catch (requestError) {
+      setDetailError(messageOf(requestError, "Could not load user details."));
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const toggleStatus = async (user: EditorUser) => {
+    setWorking(user.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const nextStatus = user.status === "ACTIVE" ? "DISABLED" : "ACTIVE";
+      await adminApi(`/api/v1/admin/users/${user.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setNotice(
+        `${user.email} was ${nextStatus === "DISABLED" ? "locked" : "unlocked"}.`,
+      );
+      await load();
+      if (selectedUser?.id === user.id) {
+        setSelectedUser((current) =>
+          current ? { ...current, status: nextStatus } : current,
+        );
+      }
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not update this user."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const lessonTitle = (lesson: {
+    translations: Translation[];
+    slug: string;
+  }) => titleOf(lesson.translations);
+  const moduleTitle = (module: {
+    translations: Translation[];
+    slug: string;
+  }) => titleOf(module.translations);
+
+  return (
+    <Page
+      eyebrow="Access control"
+      title="Users"
+      description="Registered user accounts, their roles, lesson progress, and assessment data."
+      action={
+        <button
+          type="button"
+          className="cmsSecondary cmsHeaderAction"
+          disabled={loading}
+          onClick={() => void load()}
+        >
+          Refresh
+        </button>
+      }
+    >
+      <Feedback error={error} notice={notice} />
+      {loading ? (
+        <p className="cmsMuted">Loading users…</p>
+      ) : users.length === 0 ? (
+        <p className="cmsMuted">No user accounts found.</p>
+      ) : (
+        <div className="cmsStack">
+          <section className="cmsCard">
+            <div className="cmsCardHeader">
+              <div>
+                <p className="cmsEyebrow">Accounts</p>
+                <h2>{users.length} users</h2>
+              </div>
+            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>User</TableHead>
+                  <TableHead>Account</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Roles</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pagination.items.map((user) => (
+                  <TableRow key={user.id}>
+                    <TableCell>
+                      <strong>
+                        {user.profile?.displayName || user.email}
+                      </strong>
+                    </TableCell>
+                    <TableCell>{user.email}</TableCell>
+                    <TableCell>
+                      <span className="cmsStatus" data-status={user.status}>
+                        {user.status}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      {user.roles
+                        .map((assignment) => assignment.role.name)
+                        .join(", ") || "No roles assigned"}
+                    </TableCell>
+                    <TableCell>
+                      {new Date(user.createdAt).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell>
+                      <div className="cmsRowActions">
+                        <button
+                          type="button"
+                          className="cmsIconButton"
+                          title="View user"
+                          aria-label={`View ${user.email}`}
+                          onClick={() => void openUser(user)}
+                        >
+                          <Eye size={17} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="cmsIconButton"
+                          title="User details"
+                          aria-label={`Details for ${user.email}`}
+                          onClick={() => void openUser(user)}
+                        >
+                          <ClipboardCheck size={17} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="cmsIconButton"
+                          title={
+                            user.status === "ACTIVE" ? "Lock user" : "Unlock user"
+                          }
+                          aria-label={`${user.status === "ACTIVE" ? "Lock" : "Unlock"} ${user.email}`}
+                          disabled={working === user.id}
+                          onClick={() => void toggleStatus(user)}
+                        >
+                          {user.status === "ACTIVE" ? (
+                            <Lock size={17} aria-hidden="true" />
+                          ) : (
+                            <Unlock size={17} aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <PaginationControls pagination={pagination} />
+          </section>
+        </div>
+      )}
+      {(detailLoading || selectedUser || detailError) && (
+        <CmsDrawer
+          eyebrow="User details"
+          title={selectedUser?.email ?? "Loading user"}
+          onClose={() => {
+            setSelectedUser(null);
+            setDetailError(null);
+          }}
+        >
+          {detailLoading ? (
+            <p className="cmsMuted">Loading user details…</p>
+          ) : detailError ? (
+            <p className="cmsError" role="alert">
+              {detailError}
+            </p>
+          ) : selectedUser ? (
+            <div className="cmsStack">
+              <section className="cmsCard">
+                <div className="cmsCardHeader">
+                  <div>
+                    <p className="cmsEyebrow">Profile</p>
+                    <h2>
+                      {selectedUser.profile?.displayName || selectedUser.email}
+                    </h2>
+                  </div>
+                </div>
+                <dl className="cmsForm" style={{ gridTemplateColumns: "1fr" }}>
+                  <div>
+                    <dt className="cmsEyebrow">Email</dt>
+                    <dd>{selectedUser.email}</dd>
+                  </div>
+                  <div>
+                    <dt className="cmsEyebrow">Status</dt>
+                    <dd>{selectedUser.status}</dd>
+                  </div>
+                  <div>
+                    <dt className="cmsEyebrow">Created</dt>
+                    <dd>
+                      {new Date(selectedUser.createdAt).toLocaleString()}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="cmsEyebrow">Language</dt>
+                    <dd>
+                      {selectedUser.profile?.preferredLanguage ?? "am"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="cmsEyebrow">Timezone</dt>
+                    <dd>
+                      {selectedUser.profile?.timezone ?? "Africa/Addis_Ababa"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="cmsEyebrow">Roles</dt>
+                    <dd>
+                      {selectedUser.roles
+                        .map((assignment) => assignment.role.name)
+                        .join(", ") || "No roles assigned"}
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+              <section className="cmsCard">
+                <div className="cmsCardHeader">
+                  <div>
+                    <p className="cmsEyebrow">Lesson progress</p>
+                    <h2>{selectedUser.lessonProgress.length} lessons</h2>
+                  </div>
+                </div>
+                {selectedUser.lessonProgress.length === 0 ? (
+                  <p className="cmsMuted">No lesson progress yet.</p>
+                ) : (
+                  <ul className="cmsAuditList">
+                    {selectedUser.lessonProgress.map((progress) => (
+                      <li key={`${progress.lesson.id}-${progress.updatedAt}`}>
+                        <strong>{lessonTitle(progress.lesson)}</strong>
+                        <span>
+                          {progress.status} · {progress.completedStages.length} stages
+                          completed
+                        </span>
+                        <small>
+                          {progress.completedAt
+                            ? `Completed ${new Date(progress.completedAt).toLocaleString()}`
+                            : `Updated ${new Date(progress.updatedAt).toLocaleString()}`}
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <section className="cmsCard">
+                <div className="cmsCardHeader">
+                  <div>
+                    <p className="cmsEyebrow">Module progress</p>
+                    <h2>{selectedUser.moduleProgress.length} modules</h2>
+                  </div>
+                </div>
+                {selectedUser.moduleProgress.length === 0 ? (
+                  <p className="cmsMuted">No module progress yet.</p>
+                ) : (
+                  <ul className="cmsAuditList">
+                    {selectedUser.moduleProgress.map((progress) => (
+                      <li key={`${progress.module.id}-${progress.completedAt ?? progress.startedAt}`}>
+                        <strong>{moduleTitle(progress.module)}</strong>
+                        <span>
+                          {progress.status} · {progress.completionPercentage}%
+                        </span>
+                        <small>
+                          {progress.completedAt
+                            ? `Completed ${new Date(progress.completedAt).toLocaleString()}`
+                            : progress.startedAt
+                              ? `Started ${new Date(progress.startedAt).toLocaleString()}`
+                              : "Not started"}
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <section className="cmsCard">
+                <div className="cmsCardHeader">
+                  <div>
+                    <p className="cmsEyebrow">Assessment attempts</p>
+                    <h2>{selectedUser.assessments.length} attempts</h2>
+                  </div>
+                </div>
+                {selectedUser.assessments.length === 0 ? (
+                  <p className="cmsMuted">No assessment attempts yet.</p>
+                ) : (
+                  <ul className="cmsAuditList">
+                    {selectedUser.assessments.map((attempt) => (
+                      <li key={attempt.id}>
+                        <strong>{attempt.assessment.title}</strong>
+                        <span>
+                          {attempt.status} · version {attempt.assessmentVersion}
+                        </span>
+                        <small>
+                          {attempt.completedAt
+                            ? `Completed ${new Date(attempt.completedAt).toLocaleString()}`
+                            : `Started ${new Date(attempt.startedAt).toLocaleString()}`}
+                        </small>
+                        {attempt.result && (
+                          <small>
+                            Inattention {attempt.result.inattentionScore},
+                            hyperactivity {attempt.result.hyperactivityScore},
+                            emotional regulation{" "}
+                            {attempt.result.emotionalRegulationScore}
+                          </small>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+                         </div>
+           ) : null}
+         </CmsDrawer>
+      )}
+    </Page>
+  );
+}
 
 export function EditorsPage() {
   const [data, setData] = useState<EditorsData>({
