@@ -5,8 +5,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as Crypto from "expo-crypto";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { OfflineBanner } from "../../components/OfflineBanner";
+import { useScrollHeader } from "../../hooks/useScrollHeader";
 import {
   ApiError,
   apiRequest,
@@ -64,6 +67,7 @@ function isNetworkFailure(error: unknown) {
 export default function QuizScreen() {
   const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
   const { t, i18n } = useTranslation();
+  const { scrollY, onScroll } = useScrollHeader();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [attempt, setAttempt] = useState<{ id: string; offline: boolean } | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
@@ -313,10 +317,12 @@ export default function QuizScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Pressable onPress={() => router.back()}><Text style={styles.back}>‹ {t("readLesson")}</Text></Pressable>
-        <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
-        <Text style={styles.title}>{quiz?.title ?? t("quiz")}</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.headerSpacer} />
         <SabaeanDivider />
         <OfflineBanner />
         {loading && <ActivityIndicator color={colors.forest} style={styles.loading} />}
@@ -495,6 +501,12 @@ export default function QuizScreen() {
           </>
         )}
       </ScrollView>
+      <PageStickyHeader
+        scrollY={scrollY}
+        title={quiz?.title ?? t("quiz")}
+        onBack={() => router.back()}
+        backLabel={t("readLesson")}
+      />
     </SafeAreaView>
   );
 }
@@ -518,10 +530,8 @@ function questionTypeLabel(type: Question["questionType"], t: (key: string) => s
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 44 },
-  back: { color: colors.forest, fontWeight: "800", paddingBottom: 20 },
-  eyebrow: { color: colors.terracotta, fontWeight: "800", fontSize: 12, letterSpacing: 0.5 },
-  title: { color: colors.forest, fontSize: 26, fontWeight: "800", marginTop: 6 },
+  content: { paddingHorizontal: 20, paddingBottom: 44 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   loading: { marginTop: 40 },
   error: { color: colors.terracotta, marginTop: 12, marginBottom: 12, lineHeight: 20 },
   card: { backgroundColor: colors.parchmentCard, borderRadius: 20, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 17, marginBottom: 13 },

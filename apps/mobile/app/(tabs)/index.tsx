@@ -1,21 +1,25 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import type { LessonStage } from "@tikuret/contracts";
+import {
+  HomeStickyHeader,
+  HOME_HEADER_SPACER_HEIGHT,
+} from "../../components/HomeStickyHeader";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
-import { ScrollStickyHeader } from "../../components/ScrollStickyHeader";
-import { TikuretLogo } from "../../components/TikuretLogo";
-import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../../services/api";
 
 type HomeData = {
@@ -36,11 +40,18 @@ type Course = { modules: Array<{ lessons: Array<{ id: string }> }> };
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
-  const { onScroll, headerVisible, headerOpacity } = useScrollHeader();
+  const scrollY = useRef(new Animated.Value(0)).current;
   const [data, setData] = useState<HomeData | null>(null);
   const [totalLessons, setTotalLessons] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollY.setValue(event.nativeEvent.contentOffset.y);
+    },
+    [scrollY],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,161 +96,161 @@ export default function HomeScreen() {
       style={styles.safe}
     >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.scrollContent}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
-        <View style={styles.brandRow}>
-          <View style={styles.brandMark}>
-            <TikuretLogo
-              width={34}
-              height={34}
-              color={colors.parchmentCard}
-              symbolOnly
-            />
-          </View>
-          <View>
-            <Text style={styles.brand}>ትኩረት</Text>
-            <Text style={styles.brandSub}>TIKURET · LEARN AT YOUR PACE</Text>
-          </View>
-        </View>
-        <Text style={styles.greeting}>
-          ሰላም{data?.greetingName ? `, ${data.greetingName}` : ""} · Welcome
-        </Text>
-        <Text style={styles.title}>{t("oneThing")}</Text>
-        {loading && (
-          <ActivityIndicator color={colors.forest} style={styles.loading} />
-        )}
-        {error && (
-          <View style={styles.card}>
-            <Text style={styles.heroText}>{error}</Text>
-            <Pressable onPress={() => router.push("/account")}>
-              <Text style={styles.link}>Sign in or create account</Text>
-            </Pressable>
-            <Pressable onPress={() => void load()}>
-              <Text style={styles.link}>{t("tryAgain")}</Text>
-            </Pressable>
-          </View>
-        )}
-        {data && (
-          <>
+        <View style={styles.headerSpacer} />
+        <View style={styles.body}>
+          <Text style={styles.greeting}>
+            ሰላም{data?.greetingName ? `, ${data.greetingName}` : ""}
+          </Text>
+          <Text style={styles.title}>{t("oneThing")}</Text>
+          {loading && (
+            <ActivityIndicator color={colors.forest} style={styles.loading} />
+          )}
+          {error && (
             <View style={styles.card}>
-              <Text style={styles.eyebrow}>{t("today")}&apos;s intention</Text>
-              <Text style={styles.cardTitle}>
-                {data.continueLesson
-                  ? "Continue with one small lesson"
-                  : "Choose one small next step"}
-              </Text>
-              <Text style={styles.heroText}>
-                {data.completedLessons} lessons completed. Progress at your own
-                pace.
-              </Text>
-              <View style={styles.progressSummary}>
-                <View style={styles.progressLabels}>
-                  <Text style={styles.progressLabel}>
-                    YOUR LEARNING JOURNEY
-                  </Text>
-                  <Text style={styles.progressLabel}>
-                    {data.completedLessons}/{totalLessons}
-                  </Text>
-                </View>
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        width: `${totalLessons ? Math.min(100, (data.completedLessons / totalLessons) * 100) : 0}%`,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-              {data.continueLesson && (
-                <Pressable
-                  style={styles.button}
-                  onPress={() =>
-                    data.continueLesson!.nextStage === "quiz"
-                      ? router.push({
-                          pathname: "/quiz/[lessonId]",
-                          params: { lessonId: data.continueLesson!.id },
-                        })
-                      : router.push({
-                          pathname: "/lesson/[id]",
-                          params: {
-                            id: data.continueLesson!.id,
-                            stage: data.continueLesson!.nextStage,
-                          },
-                        })
-                  }
-                >
-                  <Text style={styles.buttonText}>
-                    {data.continueLesson.translation?.title ??
-                      "Continue lesson"}{" "}
-                    · {data.continueLesson.module.translation?.title ?? ""}
-                  </Text>
-                </Pressable>
-              )}
-              {!data.continueLesson && (
-                <Pressable
-                  style={styles.button}
-                  onPress={() => router.push("/(tabs)/learn")}
-                >
-                  <Text style={styles.buttonText}>{t("learn")}</Text>
-                </Pressable>
-              )}
-            </View>
-            <SabaeanDivider />
-            <View style={styles.reflectionCard}>
-              <Text style={styles.reflectionEyebrow}>OPTIONAL SELF-REFLECTION</Text>
-              <Text style={styles.reflectionTitle}>Notice your attention patterns</Text>
-              <Text style={styles.heroText}>{t("assessmentNotice")}</Text>
-              <Pressable style={styles.secondaryButton} onPress={() => router.push("/assessment")}>
-                <Text style={styles.secondaryButtonText}>Open self-reflection</Text>
+              <Text style={styles.heroText}>{error}</Text>
+              <Pressable onPress={() => router.push("/account")}>
+                <Text style={styles.link}>Sign in or create account</Text>
+              </Pressable>
+              <Pressable onPress={() => void load()}>
+                <Text style={styles.link}>{t("tryAgain")}</Text>
               </Pressable>
             </View>
-            <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>For you</Text>
-              <Pressable onPress={() => router.push("/habits")}>
-                <Text style={styles.link}>{t("habits")}</Text>
-              </Pressable>
-            </View>
-            {data.recommendations.length > 0 ? (
-              data.recommendations.map((item) => (
-                <Pressable
-                  key={item.module.id}
-                  style={styles.recommendation}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/module/[id]",
-                      params: { id: item.module.id },
-                    })
-                  }
-                >
-                  <Text style={styles.recommendationTitle}>
-                    {item.module.translation?.title ?? "Recommended module"}
-                  </Text>
-                  <Text style={styles.recommendationText}>{item.reason}</Text>
-                </Pressable>
-              ))
-            ) : (
-              <View style={styles.empty}>
-                <Text style={styles.emptyTitle}>No recommendations yet</Text>
-                <Text style={styles.emptyText}>
-                  Choose learning goals during onboarding to get relevant module
-                  suggestions.
+          )}
+          {data && (
+            <>
+              <View style={styles.card}>
+                <Text style={styles.eyebrow}>
+                  {t("today")}&apos;s intention
                 </Text>
-                <Pressable onPress={() => router.push("/onboarding")}>
-                  <Text style={styles.link}>Set learning goals</Text>
+                <Text style={styles.cardTitle}>
+                  {data.continueLesson
+                    ? "Continue with one small lesson"
+                    : "Choose one small next step"}
+                </Text>
+                <Text style={styles.heroText}>
+                  {data.completedLessons} lessons completed. Progress at your
+                  own pace.
+                </Text>
+                <View style={styles.progressSummary}>
+                  <View style={styles.progressLabels}>
+                    <Text style={styles.progressLabel}>
+                      YOUR LEARNING JOURNEY
+                    </Text>
+                    <Text style={styles.progressLabel}>
+                      {data.completedLessons}/{totalLessons}
+                    </Text>
+                  </View>
+                  <View style={styles.progressTrack}>
+                    <View
+                      style={[
+                        styles.progressFill,
+                        {
+                          width: `${totalLessons ? Math.min(100, (data.completedLessons / totalLessons) * 100) : 0}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+                {data.continueLesson && (
+                  <Pressable
+                    style={styles.button}
+                    onPress={() =>
+                      data.continueLesson!.nextStage === "quiz"
+                        ? router.push({
+                            pathname: "/quiz/[lessonId]",
+                            params: { lessonId: data.continueLesson!.id },
+                          })
+                        : router.push({
+                            pathname: "/lesson/[id]",
+                            params: {
+                              id: data.continueLesson!.id,
+                              stage: data.continueLesson!.nextStage,
+                            },
+                          })
+                    }
+                  >
+                    <Text style={styles.buttonText}>
+                      {data.continueLesson.translation?.title ??
+                        "Continue lesson"}{" "}
+                      · {data.continueLesson.module.translation?.title ?? ""}
+                    </Text>
+                  </Pressable>
+                )}
+                {!data.continueLesson && (
+                  <Pressable
+                    style={styles.button}
+                    onPress={() => router.push("/(tabs)/learn")}
+                  >
+                    <Text style={styles.buttonText}>{t("learn")}</Text>
+                  </Pressable>
+                )}
+              </View>
+              <SabaeanDivider />
+              <View style={styles.reflectionCard}>
+                <Text style={styles.reflectionEyebrow}>
+                  OPTIONAL SELF-REFLECTION
+                </Text>
+                <Text style={styles.reflectionTitle}>
+                  Notice your attention patterns
+                </Text>
+                <Text style={styles.heroText}>{t("assessmentNotice")}</Text>
+                <Pressable
+                  style={styles.secondaryButton}
+                  onPress={() => router.push("/assessment")}
+                >
+                  <Text style={styles.secondaryButtonText}>
+                    Open self-reflection
+                  </Text>
                 </Pressable>
               </View>
-            )}
-          </>
-        )}
+              <View style={styles.sectionHead}>
+                <Text style={styles.sectionTitle}>For you</Text>
+                <Pressable onPress={() => router.push("/habits")}>
+                  <Text style={styles.link}>{t("habits")}</Text>
+                </Pressable>
+              </View>
+              {data.recommendations.length > 0 ? (
+                data.recommendations.map((item) => (
+                  <Pressable
+                    key={item.module.id}
+                    style={styles.recommendation}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/module/[id]",
+                        params: { id: item.module.id },
+                      })
+                    }
+                  >
+                    <Text style={styles.recommendationTitle}>
+                      {item.module.translation?.title ?? "Recommended module"}
+                    </Text>
+                    <Text style={styles.recommendationText}>{item.reason}</Text>
+                  </Pressable>
+                ))
+              ) : (
+                <View style={styles.empty}>
+                  <Text style={styles.emptyTitle}>No recommendations yet</Text>
+                  <Text style={styles.emptyText}>
+                    Choose learning goals during onboarding to get relevant
+                    module suggestions.
+                  </Text>
+                  <Pressable onPress={() => router.push("/onboarding")}>
+                    <Text style={styles.link}>Set learning goals</Text>
+                  </Pressable>
+                </View>
+              )}
+            </>
+          )}
+        </View>
       </ScrollView>
-      <ScrollStickyHeader
-        title={t("home")}
-        visible={headerVisible}
-        opacity={headerOpacity}
+      <HomeStickyHeader
+        scrollY={scrollY}
+        title="ትኩረት"
+        subtitle="TIKURET · LEARN AT YOUR PACE"
       />
     </SafeAreaView>
   );
@@ -247,31 +258,11 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 36 },
+  scrollContent: { paddingBottom: 36 },
+  headerSpacer: { height: HOME_HEADER_SPACER_HEIGHT },
+  body: { paddingHorizontal: 20 },
   loading: { marginTop: 28 },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 20,
-  },
-  brandMark: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: colors.forest,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brand: { color: colors.forest, fontSize: 17, fontWeight: "800" },
-  brandSub: {
-    color: colors.inkMuted,
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 1.4,
-    marginTop: 2,
-  },
-  greeting: { color: colors.terracotta, fontWeight: "700" },
+  greeting: { color: colors.terracotta, fontWeight: "700", marginTop: 16 },
   title: {
     color: colors.ink,
     fontSize: 28,
@@ -295,7 +286,12 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
-  reflectionTitle: { color: colors.ink, fontSize: 20, fontWeight: "800", marginTop: 8 },
+  reflectionTitle: {
+    color: colors.ink,
+    fontSize: 20,
+    fontWeight: "800",
+    marginTop: 8,
+  },
   secondaryButton: {
     borderWidth: 1,
     borderColor: colors.forest,

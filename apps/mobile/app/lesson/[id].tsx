@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Stack, useLocalSearchParams, router } from "expo-router";
+import { useLocalSearchParams, router } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
@@ -17,7 +17,10 @@ import {
   lessonStageNames,
   type LessonStage,
 } from "@tikuret/contracts";
+import { PageStickyHeader } from "../../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { useScrollHeader } from "../../hooks/useScrollHeader";
 import {
   ApiError,
   apiRequest,
@@ -75,8 +78,15 @@ export default function LessonScreen() {
     stage?: string;
   }>();
   const { t, i18n } = useTranslation();
+  const { scrollY, onScroll } = useScrollHeader();
   const stageParam = Array.isArray(rawStage) ? rawStage[0] : rawStage;
   const stage = lessonStageNames.find((item) => item === stageParam) ?? "reading";
+  const stageTitle =
+    stage === "reading"
+      ? t("lessonContent")
+      : stage === "takeaway"
+        ? t("lessonTakeaway")
+        : t("lessonReflection");
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -282,27 +292,22 @@ export default function LessonScreen() {
       router.back();
     }
   };
+  const goBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)/learn");
+    }
+  };
 
   return (
-    <SafeAreaView edges={["left", "right", "bottom"]} style={styles.safe}>
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: lesson
-            ? `${stage === "reading" ? t("lessonContent") : stage === "takeaway" ? t("lessonTakeaway") : t("lessonReflection")} · ${lesson.translation?.title ?? t("readLesson")}`
-            : t("readLesson"),
-          headerBackTitle: lesson?.module.translation?.title ?? t("lessons"),
-          headerTintColor: colors.forest,
-          headerStyle: { backgroundColor: colors.supportingNeutral },
-          headerTitleStyle: {
-            color: colors.forest,
-            fontSize: 16,
-            fontWeight: "800",
-          },
-          headerShadowVisible: false,
-        }}
-      />
-      <ScrollView contentContainerStyle={styles.content}>
+    <SafeAreaView edges={["top", "left", "right", "bottom"]} style={styles.safe}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.headerSpacer} />
         {loading && (
           <ActivityIndicator color={colors.forest} style={styles.loading} />
         )}
@@ -340,14 +345,7 @@ export default function LessonScreen() {
             <Text style={styles.module}>
               {lesson.module.translation?.title}
             </Text>
-            <Text style={styles.stageLabel}>
-              {stage === "reading"
-                ? t("lessonContent")
-                : stage === "takeaway"
-                  ? t("lessonTakeaway")
-                  : t("lessonReflection")}
-            </Text>
-            <Text style={styles.title}>{lesson.translation.title}</Text>
+            <Text style={styles.stageLabel}>{stageTitle}</Text>
             {!stageUnlocked && moduleLessons !== null && (
               <View style={styles.lockedCard}>
                 <Text style={styles.lockedText}>{t("lessonSequenceLocked")}</Text>
@@ -446,6 +444,13 @@ export default function LessonScreen() {
           </Pressable>
         </View>
       )}
+      <PageStickyHeader
+        scrollY={scrollY}
+        title={lesson?.translation?.title ?? t("readLesson")}
+        subtitle={stageTitle}
+        onBack={goBack}
+        backLabel={t("back")}
+      />
     </SafeAreaView>
   );
 }
@@ -520,7 +525,8 @@ function ContentBlock({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 32 },
+  content: { paddingHorizontal: 20, paddingBottom: 32 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   loading: { marginTop: 40 },
   error: { color: colors.terracotta, marginBottom: 12 },
   retry: { color: colors.forest, fontWeight: "800", marginBottom: 12 },
@@ -540,14 +546,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     letterSpacing: 0.4,
   },
-  title: {
-    color: colors.ink,
-    fontWeight: "800",
-    fontSize: 28,
-    lineHeight: 38,
-    marginTop: 8,
-  },
-  duration: { color: colors.inkMuted, marginTop: 8 },
+  duration: { color: colors.inkMuted, marginTop: 12 },
   intro: {
     color: "#5B5F59",
     fontSize: 17,

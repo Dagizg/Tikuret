@@ -14,7 +14,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as Notifications from "expo-notifications";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../components/SabaeanDivider";
+import { useScrollHeader } from "../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../services/api";
 import {
   insideQuietHours,
@@ -82,6 +85,7 @@ async function scheduleLocalReminders(preferences: Preference[]) {
 
 export default function NotificationSettingsScreen() {
   const { t, i18n } = useTranslation();
+  const { scrollY, onScroll } = useScrollHeader();
   const [preferences, setPreferences] = useState<Preference[]>([]);
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -175,10 +179,12 @@ export default function NotificationSettingsScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Pressable onPress={() => router.back()}><Text style={styles.back}>‹ {t("back")}</Text></Pressable>
-        <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
-        <Text style={styles.title}>Reminders</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.headerSpacer} />
         <SabaeanDivider />
         <Text style={styles.lead}>
           Choose the reminders that help you. Quiet hours are respected automatically, and you can change or stop reminders at any time.
@@ -243,16 +249,20 @@ export default function NotificationSettingsScreen() {
           </Pressable>
         ))}
       </ScrollView>
+      <PageStickyHeader
+        scrollY={scrollY}
+        title={t("reminders")}
+        onBack={() => router.back()}
+        backLabel={t("back")}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 44 },
-  back: { color: colors.forest, fontWeight: "800", paddingBottom: 20 },
-  eyebrow: { color: colors.terracotta, fontWeight: "800", fontSize: 12, letterSpacing: 0.5 },
-  title: { color: colors.forest, fontSize: 27, fontWeight: "800", marginTop: 6 },
+  content: { paddingHorizontal: 20, paddingBottom: 44 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   lead: { color: colors.inkMuted, lineHeight: 21, marginTop: 12 },
   loading: { marginTop: 30 },
   error: { color: colors.terracotta, marginTop: 12, lineHeight: 20 },

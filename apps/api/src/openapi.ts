@@ -131,6 +131,9 @@ const paths: Record<string, Record<string, Operation>> = {
   "/api/v1/courses": {
     get: op("List published courses", "Content", { security: [], parameters: [localeParameter] }),
   },
+  "/api/v1/topics": {
+    get: op("List topic categories with their published modules", "Content", { security: [], parameters: [localeParameter] }),
+  },
   "/api/v1/courses/{id}": {
     get: op("Get a published course", "Content", { security: [], parameters: [pathParameter("id", "Course id or slug"), localeParameter] }),
   },
@@ -288,6 +291,9 @@ const paths: Record<string, Record<string, Operation>> = {
   "/api/v1/admin/modules": {
     get: op("List modules for the CMS", "Admin"),
     post: op("Create a module", "Admin"),
+  },
+  "/api/v1/admin/topics": {
+    get: op("List topic categories for the CMS", "Admin"),
   },
   "/api/v1/admin/modules/{id}": {
     patch: op("Update a module", "Admin", { parameters: [pathParameter("id", "Module id")] }),

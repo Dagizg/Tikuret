@@ -37,6 +37,13 @@ type Course = {
   translations: Translation[];
   modules?: ModuleResource[];
 };
+type TopicResource = {
+  id: string;
+  slug: string;
+  order: number;
+  translations: Translation[];
+  _count?: { modules: number };
+};
 type ModuleResource = {
   id: string;
   courseId: string;
@@ -46,6 +53,11 @@ type ModuleResource = {
   status: string;
   cardFlow?: ModuleFlowCard[];
   translations: Translation[];
+  topics?: Array<{
+    moduleId: string;
+    topicId: string;
+    topic: TopicResource;
+  }>;
   course?: Course;
   _count?: { lessons: number };
   lessons?: LessonResource[];
@@ -368,6 +380,7 @@ function updateFormValues(
 export function ModulesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [modules, setModules] = useState<ModuleResource[]>([]);
+  const [topics, setTopics] = useState<TopicResource[]>([]);
   const [activeModule, setActiveModule] = useState<ModuleResource | null>(null);
   const [moduleDrawerMode, setModuleDrawerMode] = useState<
     "view" | "edit" | "status" | null
@@ -390,12 +403,14 @@ export function ModulesPage() {
     setLoading(true);
     setError(null);
     try {
-      const [courseList, moduleList] = await Promise.all([
+      const [courseList, moduleList, topicList] = await Promise.all([
         adminApi<Course[]>("/api/v1/admin/courses"),
         adminApi<ModuleResource[]>("/api/v1/admin/modules"),
+        adminApi<TopicResource[]>("/api/v1/admin/topics"),
       ]);
       setCourses(courseList);
       setModules(moduleList);
+      setTopics(topicList);
     } catch (requestError) {
       setError(messageOf(requestError, "Could not load modules."));
     } finally {
@@ -448,6 +463,7 @@ export function ModulesPage() {
             .split("\n")
             .map((item) => item.trim())
             .filter(Boolean),
+          topicIds: data.getAll("topicIds").map(String),
         }),
       });
       form.reset();
@@ -515,6 +531,7 @@ export function ModulesPage() {
             ? Number(data.get("estimatedDuration"))
             : null,
           ...(status ? { status } : {}),
+          topicIds: data.getAll("topicIds").map(String),
         }),
       });
       await load();
@@ -1239,6 +1256,21 @@ export function ModulesPage() {
               Objectives, one per line
               <textarea name="objectives" />
             </label>
+            <div className="cmsField full">
+              <span>Topics</span>
+              <div className="cmsCheckRow">
+                {topics.map((topic) => (
+                  <label className="cmsCheck" key={topic.id}>
+                    <input
+                      type="checkbox"
+                      name="topicIds"
+                      value={topic.id}
+                    />
+                    {titleOf(topic.translations)}
+                  </label>
+                ))}
+              </div>
+            </div>
             <div className="cmsActions">
               <button
                 className="cmsPrimary"
@@ -1272,6 +1304,7 @@ export function ModulesPage() {
                   <tr>
                     <th>Module</th>
                     <th>Course</th>
+                    <th>Topics</th>
                     <th>Lessons</th>
                     <th>Status</th>
                     <th>Translations</th>
@@ -1291,6 +1324,19 @@ export function ModulesPage() {
                         {module.course?.translations
                           ? titleOf(module.course.translations)
                           : (module.course?.slug ?? module.courseId)}
+                      </td>
+                      <td>
+                        <div className="cmsActions">
+                          {module.topics && module.topics.length > 0 ? (
+                            module.topics.map(({ topic }) => (
+                              <span className="cmsStatus" key={topic.id}>
+                                {titleOf(topic.translations)}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="cmsMuted">—</span>
+                          )}
+                        </div>
                       </td>
                       <td>{module._count?.lessons ?? 0}</td>
                       <td>
@@ -1411,6 +1457,14 @@ export function ModulesPage() {
                 </div>
               </div>
               <p className="cmsMuted">Slug: {activeModule.slug}</p>
+              {activeModule.topics && activeModule.topics.length > 0 && (
+                <p className="cmsMuted">
+                  Topics:{" "}
+                  {activeModule.topics
+                    .map(({ topic }) => titleOf(topic.translations))
+                    .join(", ")}
+                </p>
+              )}
               {activeModule.translations.map((translation) => (
                 <section className="cmsDrawerSection" key={translation.locale}>
                   <div className="cmsDrawerSectionHeader">
@@ -1546,6 +1600,26 @@ export function ModulesPage() {
                       defaultValue={activeModule.estimatedDuration ?? ""}
                     />
                   </label>
+                  <div className="cmsField full">
+                    <span>Topics</span>
+                    <div className="cmsCheckRow">
+                      {topics.map((topic) => (
+                        <label className="cmsCheck" key={topic.id}>
+                          <input
+                            type="checkbox"
+                            name="topicIds"
+                            value={topic.id}
+                            defaultChecked={
+                              activeModule.topics?.some(
+                                (link) => link.topicId === topic.id,
+                              ) ?? false
+                            }
+                          />
+                          {titleOf(topic.translations)}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
                   <div className="cmsActions">
                     <button
                       className="cmsPrimary"

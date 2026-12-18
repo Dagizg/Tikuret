@@ -32,11 +32,13 @@ import {
   type ModuleCardType,
 } from "@tikuret/contracts";
 import { ModuleThumbnail } from "../../components/ModuleThumbnail";
+import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { apiRequest } from "../../services/api";
 
 const HERO_HEIGHT = 300;
-const STICKY_HEADER_HEIGHT = 56;
 const STICKY_THRESHOLD = HERO_HEIGHT / 2;
+const STICKY_REVEAL_START = STICKY_THRESHOLD - 16;
+const FLOATING_BACK_FADE_START = STICKY_REVEAL_START - 16;
 const MODULE_BODY_OVERLAP = 28;
 const MODULE_BODY_PADDING_TOP = 24;
 const FLOATING_BACK_BUTTON_SIZE = 42;
@@ -126,23 +128,13 @@ export default function ModuleScreen() {
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [stickyHeaderVisible, setStickyHeaderVisible] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
-  const floatingBackFadeStart =
-    HERO_HEIGHT -
-    MODULE_BODY_OVERLAP +
-    MODULE_BODY_PADDING_TOP -
-    insets.top -
-    FLOATING_BACK_BUTTON_TOP -
-    FLOATING_BACK_BUTTON_SIZE;
   const floatingBackOpacity = scrollY.interpolate({
-    inputRange: [
-      Math.max(0, floatingBackFadeStart),
-      Math.max(1, floatingBackFadeStart + FLOATING_BACK_BUTTON_SIZE),
-    ],
+    inputRange: [FLOATING_BACK_FADE_START, STICKY_REVEAL_START],
     outputRange: [1, 0],
     extrapolate: "clamp",
   });
   const stickyHeaderOpacity = scrollY.interpolate({
-    inputRange: [0, STICKY_THRESHOLD],
+    inputRange: [STICKY_REVEAL_START, STICKY_THRESHOLD],
     outputRange: [0, 1],
     extrapolate: "clamp",
   });
@@ -545,6 +537,7 @@ export default function ModuleScreen() {
       </ScrollView>
       {module && (
         <Animated.View
+          pointerEvents={stickyHeaderVisible ? "none" : "auto"}
           style={[
             styles.floatingBackButton,
             {
@@ -564,33 +557,18 @@ export default function ModuleScreen() {
         </Animated.View>
       )}
       {module && (
-        <Animated.View
-          accessibilityElementsHidden={!stickyHeaderVisible}
-          importantForAccessibility={
-            stickyHeaderVisible ? "auto" : "no-hide-descendants"
-          }
-          pointerEvents={stickyHeaderVisible ? "auto" : "none"}
-          style={[
-            styles.stickyHeader,
-            {
-              height: STICKY_HEADER_HEIGHT + insets.top,
-              paddingTop: insets.top,
-              opacity: stickyHeaderOpacity,
-            },
-          ]}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("back")}
-            onPress={goBack}
-            style={styles.stickyBackButton}
-          >
-            <Text style={styles.stickyBackIcon}>‹</Text>
-          </Pressable>
-          <Text numberOfLines={1} style={styles.stickyTitle}>
-            {title}
-          </Text>
-        </Animated.View>
+        <PageStickyHeader
+          scrollY={scrollY}
+          title={title}
+          subtitle={t("moduleNumber", { order: module.order })}
+          onBack={goBack}
+          backLabel={t("back")}
+          titleStartSize={20}
+          titleCompactSize={16}
+          titleScrollRange={[STICKY_THRESHOLD, STICKY_THRESHOLD + 64]}
+          opacity={stickyHeaderOpacity}
+          visible={stickyHeaderVisible}
+        />
       )}
       {actionLesson && (
         <View style={styles.footer}>
@@ -792,45 +770,6 @@ const styles = StyleSheet.create({
   stageNumberCompleted: { backgroundColor: colors.forestMuted },
   stageNumberLocked: { backgroundColor: colors.parchmentSubtle },
   stageNumberText: { color: colors.forest, fontWeight: "800" },
-  stickyHeader: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 18,
-    backgroundColor: colors.supportingNeutral,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.parchmentBorder,
-    zIndex: 2,
-    elevation: 3,
-  },
-  stickyBackButton: {
-    width: FLOATING_BACK_BUTTON_SIZE,
-    height: FLOATING_BACK_BUTTON_SIZE,
-    borderRadius: FLOATING_BACK_BUTTON_SIZE / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.parchmentCard,
-    shadowColor: colors.ink,
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  stickyBackIcon: {
-    color: colors.forest,
-    fontSize: 38,
-    lineHeight: 42,
-    marginTop: -4,
-  },
-  stickyTitle: {
-    flex: 1,
-    color: colors.forest,
-    fontSize: 16,
-    fontWeight: "800",
-    marginLeft: 4,
-  },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 12,

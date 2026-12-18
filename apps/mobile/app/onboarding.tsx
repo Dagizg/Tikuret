@@ -4,7 +4,10 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../components/SabaeanDivider";
+import { useScrollHeader } from "../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../services/api";
 
 type Goal = { id: string; key: string; name: string; description: string | null };
@@ -12,6 +15,7 @@ type UserGoal = { goalId: string; priority: number };
 
 export default function OnboardingScreen() {
   const { t } = useTranslation();
+  const { scrollY, onScroll } = useScrollHeader();
   const [goals, setGoals] = useState<Goal[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,11 +76,13 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.brand}>ትኩረት · TIKURET</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.headerSpacer} />
         <View style={styles.progress}><View style={styles.progressFill} /></View>
-        <Text style={styles.eyebrow}>PERSONAL GOALS · ግቦች</Text>
-        <Text style={styles.title}>What would you like to grow?</Text>
         <Text style={styles.subtitle}>Choose one to three priorities. You can change them later.</Text>
         <SabaeanDivider />
         {loading && <ActivityIndicator color={colors.forest} />}
@@ -116,18 +122,23 @@ export default function OnboardingScreen() {
           </Pressable>
         )}
       </ScrollView>
+      <PageStickyHeader
+        scrollY={scrollY}
+        title="What would you like to grow?"
+        subtitle="PERSONAL GOALS · ግቦች"
+        titleStartSize={18}
+        titleCompactSize={15}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { flexGrow: 1, padding: 24 },
-  brand: { color: colors.forest, fontSize: 15, fontWeight: "800", marginBottom: 18 },
-  progress: { height: 6, borderRadius: 3, backgroundColor: "#DEDCCF", marginBottom: 32 },
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 24 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
+  progress: { height: 6, borderRadius: 3, backgroundColor: "#DEDCCF", marginTop: 4, marginBottom: 24 },
   progressFill: { height: 6, width: "68%", borderRadius: 3, backgroundColor: colors.antiqueGold },
-  eyebrow: { color: colors.terracotta, fontWeight: "800", fontSize: 12 },
-  title: { fontSize: 30, lineHeight: 38, color: colors.ink, fontWeight: "800", marginTop: 10 },
   subtitle: { color: colors.inkMuted, marginTop: 8, marginBottom: 20 },
   selectionHint: { color: colors.inkMuted, marginTop: 12, marginBottom: 8 },
   error: { color: colors.terracotta, marginBottom: 16 },

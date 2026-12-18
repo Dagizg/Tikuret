@@ -42,6 +42,20 @@ const supportOptions = [
   { key: "prefer_not_say", en: "Prefer not to say", am: "መናገር አልፈልግም" },
 ];
 
+const topicSeeds = [
+  { slug: "productivity", order: 1, en: "Productivity", am: "ምርታማነት", modules: [2, 3] },
+  { slug: "wellbeing", order: 2, en: "Wellbeing", am: "ደህንነት", modules: [4, 5, 6, 7] },
+  { slug: "daily-routines", order: 3, en: "Daily routines", am: "የዕለት ተዕለት ልማዶች", modules: [3, 5, 8] },
+  { slug: "adhd-challenges", order: 4, en: "ADHD challenges", am: "የADHD ተግዳሮቶች", modules: [1, 2, 8] },
+  { slug: "organization", order: 5, en: "Organization", am: "አደረጃጀት", modules: [2, 3, 8] },
+  { slug: "relationships", order: 6, en: "Relationships", am: "ግንኙነቶች", modules: [4, 6] },
+  { slug: "self-improvement", order: 7, en: "Self-improvement", am: "ራስን ማሻሻል", modules: [1, 4, 5, 7] },
+  { slug: "unique-perspectives", order: 8, en: "Unique perspectives", am: "ልዩ አመለካከቶች", modules: [1, 7] },
+  { slug: "mental-health", order: 9, en: "Mental health", am: "የአእምሮ ጤና", modules: [1, 4, 7] },
+  { slug: "lifestyle", order: 10, en: "Lifestyle", am: "የኑሮ ዘይቤ", modules: [5, 6, 8] },
+  { slug: "school-and-family", order: 11, en: "School and family", am: "ትምህርት ቤትና ቤተሰብ", modules: [3, 6, 8] },
+];
+
 const assessmentSections = [
   {
     key: "inattention",
@@ -290,6 +304,24 @@ async function main() {
     },
   });
 
+  const topicsBySlug = new Map<string, string>();
+  for (const topicSeed of topicSeeds) {
+    const topic = await prisma.topic.upsert({
+      where: { slug: topicSeed.slug },
+      update: { order: topicSeed.order },
+      create: { slug: topicSeed.slug, order: topicSeed.order },
+    });
+    topicsBySlug.set(topicSeed.slug, topic.id);
+    for (const [locale, title] of [["am", topicSeed.am], ["en", topicSeed.en]] as const) {
+      await prisma.topicTranslation.upsert({
+        where: { topicId_locale: { topicId: topic.id, locale } },
+        update: { title },
+        create: { topicId: topic.id, locale, title },
+      });
+    }
+  }
+
+  const modulesByNumber = new Map<number, string>();
   for (const curriculumModule of curriculum) {
     const slug = `module-${curriculumModule.number}`;
     const module = await prisma.learningModule.upsert({
@@ -307,6 +339,7 @@ async function main() {
         estimatedDuration: curriculumModule.lessons.length * 7,
       },
     });
+    modulesByNumber.set(curriculumModule.number, module.id);
     await prisma.moduleTranslation.upsert({
       where: { moduleId_locale: { moduleId: module.id, locale: "am" } },
       update: {
@@ -404,6 +437,20 @@ async function main() {
           });
         }
       }
+    }
+  }
+
+  for (const topicSeed of topicSeeds) {
+    const topicId = topicsBySlug.get(topicSeed.slug);
+    if (!topicId) continue;
+    for (const moduleNumber of topicSeed.modules) {
+      const moduleId = modulesByNumber.get(moduleNumber);
+      if (!moduleId) continue;
+      await prisma.moduleTopic.upsert({
+        where: { moduleId_topicId: { moduleId, topicId } },
+        update: {},
+        create: { moduleId, topicId },
+      });
     }
   }
 

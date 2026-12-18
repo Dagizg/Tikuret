@@ -397,9 +397,40 @@ model LearningModule {
   lessons          Lesson[]
   progress         ModuleProgress[]
   learningPaths    LearningPathModule[]
+  topics           ModuleTopic[]
 
   @@unique([courseId, slug])
   @@unique([courseId, order])
+}
+
+model Topic {
+  id           String             @id @default(uuid())
+  slug         String             @unique
+  order        Int                @default(0)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  translations TopicTranslation[]
+  modules      ModuleTopic[]
+}
+
+model TopicTranslation {
+  id      String @id @default(uuid())
+  topicId String
+  locale  String
+  title   String
+  topic   Topic  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, locale])
+}
+
+model ModuleTopic {
+  moduleId String
+  topicId  String
+  module   LearningModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  topic    Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([moduleId, topicId])
+  @@index([topicId])
 }
 
 model ModuleTranslation {

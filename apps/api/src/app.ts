@@ -238,6 +238,26 @@ app.post("/api/v1/auth/login", zValidator("json", loginSchema), async (c) => {
 });
 
 const localeQuery = z.object({ locale: z.enum(["am", "en"]).default("am") });
+
+type ModuleTopicLink = {
+  topic: {
+    id: string;
+    slug: string;
+    order: number;
+    translations: Array<{ locale: string; title: string }>;
+  };
+};
+
+function moduleTopicsFor(links: ModuleTopicLink[], locale: string) {
+  return links
+    .map(({ topic }) => ({
+      id: topic.id,
+      slug: topic.slug,
+      order: topic.order,
+      ...translationFor(topic.translations, locale),
+    }))
+    .sort((a, b) => a.order - b.order);
+}
 const goalsInput = z
   .object({
     goals: z
@@ -948,6 +968,9 @@ app.get("/api/v1/courses", async (c) => {
         orderBy: { order: "asc" },
         include: {
           translations: true,
+          topics: {
+            include: { topic: { include: { translations: true } } },
+          },
           lessons: {
             where: { status: "PUBLISHED" },
             orderBy: { order: "asc" },
@@ -971,6 +994,7 @@ app.get("/api/v1/courses", async (c) => {
           slug: module.slug,
           order: module.order,
           estimatedDuration: module.estimatedDuration,
+          topics: moduleTopicsFor(module.topics, locale),
           ...translationFor(module.translations, locale),
           lessons: module.lessons.map((lesson) => ({
             id: lesson.id,
@@ -983,6 +1007,66 @@ app.get("/api/v1/courses", async (c) => {
         })),
       };
     }),
+  );
+});
+
+app.get("/api/v1/topics", async (c) => {
+  const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
+  const topics = await prisma.topic.findMany({
+    orderBy: { order: "asc" },
+    include: {
+      translations: true,
+      modules: {
+        where: {
+          module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
+        },
+        include: {
+          module: {
+            include: {
+              translations: true,
+              course: {
+                select: {
+                  id: true,
+                  slug: true,
+                  order: true,
+                  translations: true,
+                },
+              },
+              lessons: {
+                where: { status: "PUBLISHED" },
+                select: { id: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  return c.json(
+    topics.map((topic) => ({
+      id: topic.id,
+      slug: topic.slug,
+      order: topic.order,
+      ...translationFor(topic.translations, locale),
+      modules: topic.modules
+        .map(({ module }) => ({
+          id: module.id,
+          slug: module.slug,
+          order: module.order,
+          estimatedDuration: module.estimatedDuration,
+          lessonCount: module.lessons.length,
+          course: {
+            id: module.course.id,
+            slug: module.course.slug,
+            order: module.course.order,
+            ...translationFor(module.course.translations, locale),
+          },
+          ...translationFor(module.translations, locale),
+        }))
+        .sort(
+          (a, b) => a.course.order - b.course.order || a.order - b.order,
+        ),
+    })),
   );
 });
 
@@ -1000,6 +1084,9 @@ app.get("/api/v1/courses/:id", async (c) => {
         orderBy: { order: "asc" },
         include: {
           translations: true,
+          topics: {
+            include: { topic: { include: { translations: true } } },
+          },
           lessons: {
             where: { status: "PUBLISHED" },
             orderBy: { order: "asc" },
@@ -1020,6 +1107,7 @@ app.get("/api/v1/courses/:id", async (c) => {
       slug: module.slug,
       order: module.order,
       estimatedDuration: module.estimatedDuration,
+      topics: moduleTopicsFor(module.topics, locale),
       ...translationFor(module.translations, locale),
       lessons: module.lessons.map((lesson) => ({
         id: lesson.id,
@@ -1040,6 +1128,9 @@ app.get("/api/v1/modules", async (c) => {
     orderBy: [{ course: { order: "asc" } }, { order: "asc" }],
     include: {
       translations: true,
+      topics: {
+        include: { topic: { include: { translations: true } } },
+      },
       lessons: {
         where: { status: "PUBLISHED" },
         orderBy: { order: "asc" },
@@ -1053,6 +1144,7 @@ app.get("/api/v1/modules", async (c) => {
       slug: module.slug,
       order: module.order,
       estimatedDuration: module.estimatedDuration,
+      topics: moduleTopicsFor(module.topics, locale),
       ...translationFor(module.translations, locale),
       lessons: module.lessons.map((lesson) => ({
         id: lesson.id,
@@ -1075,6 +1167,9 @@ app.get("/api/v1/modules/:id", async (c) => {
     },
     include: {
       translations: true,
+      topics: {
+        include: { topic: { include: { translations: true } } },
+      },
       lessons: {
         where: { status: "PUBLISHED" },
         orderBy: { order: "asc" },
@@ -1155,6 +1250,7 @@ app.get("/api/v1/modules/:id", async (c) => {
     order: module.order,
     estimatedDuration: module.estimatedDuration,
     cardFlow,
+    topics: moduleTopicsFor(module.topics, locale),
     ...translationFor(module.translations, locale),
     lessons: module.lessons.map((lesson) => ({
       id: lesson.id,
@@ -2666,6 +2762,20 @@ app.get("/api/v1/admin/courses", async (c) => {
   );
 });
 
+app.get("/api/v1/admin/topics", async (c) => {
+  const auth = await requirePermission(c, "content.view");
+  if ("denied" in auth) return auth.denied;
+  return c.json(
+    await prisma.topic.findMany({
+      orderBy: { order: "asc" },
+      include: {
+        translations: true,
+        _count: { select: { modules: true } },
+      },
+    }),
+  );
+});
+
 app.get("/api/v1/admin/modules", async (c) => {
   const auth = await requirePermission(c, "content.view");
   if ("denied" in auth) return auth.denied;
@@ -2677,6 +2787,9 @@ app.get("/api/v1/admin/modules", async (c) => {
       orderBy: [{ course: { order: "asc" } }, { order: "asc" }],
       include: {
         translations: true,
+        topics: {
+          include: { topic: { include: { translations: true } } },
+        },
         course: { select: { id: true, slug: true, translations: true } },
         lessons: {
           orderBy: { order: "asc" },
@@ -2933,6 +3046,7 @@ const createModuleInput = z.object({
   title: z.string().trim().min(1).max(160),
   description: z.string().trim().max(3000).default(""),
   objectives: z.array(z.string().trim().min(1).max(500)).max(20).default([]),
+  topicIds: z.array(z.string().uuid()).max(50).default([]),
 });
 app.post("/api/v1/admin/modules", async (c) => {
   const auth = await requirePermission(c, "content.edit");
@@ -2940,6 +3054,20 @@ app.post("/api/v1/admin/modules", async (c) => {
   const body = await validatedJson(c, createModuleInput);
   if ("denied" in body) return body.denied;
   const input = body.input;
+  const topicIds = [...new Set(input.topicIds)];
+  if (topicIds.length > 0) {
+    const topicCount = await prisma.topic.count({
+      where: { id: { in: topicIds } },
+    });
+    if (topicCount !== topicIds.length)
+      return c.json(
+        {
+          error: "INVALID_TOPIC_REFERENCE",
+          message: "One or more selected topics were not found.",
+        },
+        400,
+      );
+  }
   const module = await prisma.learningModule.create({
     data: {
       courseId: input.courseId,
@@ -2955,8 +3083,11 @@ app.post("/api/v1/admin/modules", async (c) => {
           objectives: input.objectives,
         },
       },
+      ...(topicIds.length > 0
+        ? { topics: { create: topicIds.map((topicId) => ({ topicId })) } }
+        : {}),
     },
-    include: { translations: true },
+    include: { translations: true, topics: true },
   });
   await prisma.auditLog.create({
     data: {
@@ -3036,6 +3167,7 @@ app.patch("/api/v1/admin/modules/:id/settings", async (c) => {
       order: z.number().int().min(1).max(10000),
       estimatedDuration: z.number().int().min(1).max(180).nullable(),
       status: z.enum(["DRAFT", "ARCHIVED"]).optional(),
+      topicIds: z.array(z.string().uuid()).max(50).optional(),
     }),
   );
   if ("denied" in body) return body.denied;
@@ -3060,21 +3192,51 @@ app.patch("/api/v1/admin/modules/:id/settings", async (c) => {
       },
       409,
     );
-  const updated = await prisma.learningModule.update({
-    where: { id: module.id },
-    data: {
-      order: body.input.order,
-      estimatedDuration: body.input.estimatedDuration,
-      ...(body.input.status ? { status: body.input.status } : {}),
-    },
-  });
-  await prisma.auditLog.create({
-    data: {
-      actorId: auth.userId,
-      action: "MODULE_SETTINGS_UPDATED",
-      resourceType: "module",
-      resourceId: module.id,
-    },
+  const topicIds = body.input.topicIds
+    ? [...new Set(body.input.topicIds)]
+    : null;
+  if (topicIds) {
+    const topicCount = await prisma.topic.count({
+      where: { id: { in: topicIds } },
+    });
+    if (topicCount !== topicIds.length)
+      return c.json(
+        {
+          error: "INVALID_TOPIC_REFERENCE",
+          message: "One or more selected topics were not found.",
+        },
+        400,
+      );
+  }
+  const updated = await prisma.$transaction(async (transaction) => {
+    const updatedModule = await transaction.learningModule.update({
+      where: { id: module.id },
+      data: {
+        order: body.input.order,
+        estimatedDuration: body.input.estimatedDuration,
+        ...(body.input.status ? { status: body.input.status } : {}),
+      },
+    });
+    if (topicIds) {
+      await transaction.moduleTopic.deleteMany({
+        where: { moduleId: module.id },
+      });
+      if (topicIds.length > 0) {
+        await transaction.moduleTopic.createMany({
+          data: topicIds.map((topicId) => ({ moduleId: module.id, topicId })),
+        });
+      }
+    }
+    await transaction.auditLog.create({
+      data: {
+        actorId: auth.userId,
+        action: "MODULE_SETTINGS_UPDATED",
+        resourceType: "module",
+        resourceId: module.id,
+        ...(topicIds ? { metadata: { topicIds } } : {}),
+      },
+    });
+    return updatedModule;
   });
   return c.json(updated);
 });

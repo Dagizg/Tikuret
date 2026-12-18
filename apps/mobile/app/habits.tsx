@@ -13,8 +13,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../components/SabaeanDivider";
 import { OfflineBanner } from "../components/OfflineBanner";
+import { useScrollHeader } from "../hooks/useScrollHeader";
 import { ApiError, apiRequest, queueHabitEntry } from "../services/api";
 
 type HabitEntry = { id: string; entryDate: string; completedAt: string; notes: string | null };
@@ -47,6 +50,7 @@ function isNetworkFailure(error: unknown) {
 
 export default function HabitsScreen() {
   const { t, i18n } = useTranslation();
+  const { scrollY, onScroll } = useScrollHeader();
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -152,10 +156,13 @@ export default function HabitsScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={() => router.back()}><Text style={styles.back}>‹ {t("back")}</Text></Pressable>
-        <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
-        <Text style={styles.title}>Small daily habits</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.headerSpacer} />
         <SabaeanDivider />
         <OfflineBanner />
         <Text style={styles.lead}>
@@ -254,16 +261,20 @@ export default function HabitsScreen() {
           </Pressable>
         )}
       </ScrollView>
+      <PageStickyHeader
+        scrollY={scrollY}
+        title="Small daily habits"
+        onBack={() => router.back()}
+        backLabel={t("back")}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 44 },
-  back: { color: colors.forest, fontWeight: "800", paddingBottom: 20 },
-  eyebrow: { color: colors.terracotta, fontWeight: "800", fontSize: 12, letterSpacing: 0.5 },
-  title: { color: colors.forest, fontSize: 27, fontWeight: "800", marginTop: 6 },
+  content: { paddingHorizontal: 20, paddingBottom: 44 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   lead: { color: colors.inkMuted, lineHeight: 21, marginTop: 12 },
   loading: { marginTop: 30 },
   error: { color: colors.terracotta, marginTop: 12, lineHeight: 20 },

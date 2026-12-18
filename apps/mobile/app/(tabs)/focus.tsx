@@ -16,8 +16,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import Svg, { Circle } from "react-native-svg";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
-import { ScrollStickyHeader } from "../../components/ScrollStickyHeader";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../../services/api";
 
@@ -38,7 +39,7 @@ type FocusTool = "focus" | "breathing" | "step";
 
 export default function FocusScreen() {
   const { t } = useTranslation();
-  const { onScroll, headerVisible, headerOpacity } = useScrollHeader();
+  const { scrollY, onScroll } = useScrollHeader();
   const [activeTool, setActiveTool] = useState<FocusTool>("focus");
   const [selectedDuration, setSelectedDuration] = useState(25);
   const [task, setTask] = useState("");
@@ -317,8 +318,7 @@ export default function FocusScreen() {
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
-        <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
-        <Text style={styles.title}>Focus toolkit</Text>
+        <View style={styles.headerSpacer} />
         <SabaeanDivider />
         <View style={styles.toolTabs}>
           <Pressable
@@ -645,30 +645,15 @@ export default function FocusScreen() {
           </View>
         )}
       </ScrollView>
-      <ScrollStickyHeader
-        title={t("focus")}
-        visible={headerVisible}
-        opacity={headerOpacity}
-      />
+      <PageStickyHeader scrollY={scrollY} title={t("focus")} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 36 },
-  eyebrow: {
-    color: colors.terracotta,
-    fontWeight: "800",
-    fontSize: 12,
-    letterSpacing: 0.6,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "800",
-    color: colors.forest,
-    marginTop: 6,
-  },
+  content: { paddingHorizontal: 20, paddingBottom: 36 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   subtitle: {
     color: colors.inkMuted,
     lineHeight: 22,

@@ -122,5 +122,9 @@
   "blockExample": "Example",
   "blockExercise": "Practical exercise",
   "showAnswer": "Show answer",
-  "coursesEmpty": "Published courses will appear here."
+  "coursesEmpty": "Published courses will appear here.",
+  "topics": "Topics",
+  "allTopics": "All topics",
+  "topicModuleCount": "{{count}} modules",
+  "topicModulesEmpty": "No modules are available in this topic yet."
 }

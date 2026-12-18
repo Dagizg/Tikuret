@@ -4,10 +4,14 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
+import { useScrollHeader } from "../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../services/api";
 
 export default function VerifyEmailScreen() {
   const { t } = useTranslation();
+  const { scrollY, onScroll } = useScrollHeader();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [code, setCode] = useState("");
   const [devToken, setDevToken] = useState<string | null>(null);
@@ -55,10 +59,13 @@ export default function VerifyEmailScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={() => router.back()}><Text style={styles.back}>‹ {t("back")}</Text></Pressable>
-        <Text style={styles.brand}>Tikuret · ትኩረት</Text>
-        <Text style={styles.title}>Verify your email</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.headerSpacer} />
         <View style={styles.card}>
           <Text style={styles.copy}>
             Verifying your email keeps your account secure and helps you recover it later. Enter the code from the Tikuret email,
@@ -91,16 +98,20 @@ export default function VerifyEmailScreen() {
           )}
         </View>
       </ScrollView>
+      <PageStickyHeader
+        scrollY={scrollY}
+        title="Verify your email"
+        onBack={() => router.back()}
+        backLabel={t("back")}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 24, paddingTop: 32 },
-  back: { color: colors.forest, fontWeight: "800", paddingBottom: 20 },
-  brand: { color: colors.terracotta, fontWeight: "800", marginBottom: 10 },
-  title: { color: colors.forest, fontSize: 28, fontWeight: "800", marginBottom: 20 },
+  content: { paddingHorizontal: 24, paddingTop: 4, paddingBottom: 32 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   card: { backgroundColor: colors.parchmentCard, borderRadius: 20, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 18 },
   copy: { color: colors.inkMuted, lineHeight: 21 },
   label: { color: colors.ink, fontWeight: "700", marginTop: 16, marginBottom: 6 },

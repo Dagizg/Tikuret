@@ -4,7 +4,10 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../components/SabaeanDivider";
+import { useScrollHeader } from "../hooks/useScrollHeader";
 import { ApiError, apiRequest, queueReflection } from "../services/api";
 
 type Reflection = {
@@ -22,6 +25,7 @@ function todayDate() {
 
 export default function ReflectionScreen() {
   const { t } = useTranslation();
+  const { scrollY, onScroll } = useScrollHeader();
   const [mood, setMood] = useState<number | null>(null);
   const [proudOf, setProudOf] = useState("");
   const [challenges, setChallenges] = useState("");
@@ -85,10 +89,13 @@ export default function ReflectionScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={() => router.back()}><Text style={styles.back}>‹ {t("home")}</Text></Pressable>
-        <Text style={styles.eyebrow}>PRIVATE · የግል</Text>
-        <Text style={styles.title}>{t("reflection")}</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.headerSpacer} />
         <SabaeanDivider />
         <Text style={styles.note}>A gentle learning check-in, not a diagnosis. Your responses are private to your account.</Text>
         {loading && <ActivityIndicator color={colors.forest} />}
@@ -110,6 +117,13 @@ export default function ReflectionScreen() {
         </Pressable>
         {error?.includes("Sign in") && <Pressable onPress={() => router.push("/account")}><Text style={styles.signIn}>Sign in</Text></Pressable>}
       </ScrollView>
+      <PageStickyHeader
+        scrollY={scrollY}
+        title={t("reflection")}
+        subtitle="PRIVATE · የግል"
+        onBack={() => router.back()}
+        backLabel={t("back")}
+      />
     </SafeAreaView>
   );
 }
@@ -125,10 +139,8 @@ function Field({ label, value, onChangeText }: { label: string; value: string; o
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 38 },
-  back: { color: colors.forest, fontWeight: "800", paddingBottom: 20 },
-  eyebrow: { color: colors.terracotta, fontWeight: "800", fontSize: 12 },
-  title: { color: colors.forest, fontSize: 28, fontWeight: "800", marginTop: 6 },
+  content: { paddingHorizontal: 20, paddingBottom: 38 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   note: { color: colors.inkMuted, lineHeight: 22, marginTop: 10, marginBottom: 22 },
   label: { color: colors.ink, fontWeight: "700", marginBottom: 8 },
   moods: { flexDirection: "row", justifyContent: "space-between", marginBottom: 20 },

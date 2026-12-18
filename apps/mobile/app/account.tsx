@@ -6,6 +6,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { loginSchema, registerSchema } from "@tikuret/contracts";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
+import { useScrollHeader } from "../hooks/useScrollHeader";
 import { ApiError, apiRequest, saveSession } from "../services/api";
 
 type FormFields = { email: string; password: string; displayName: string };
@@ -13,6 +16,7 @@ type SessionResponse = { accessToken: string; refreshToken: string; emailVerific
 
 export default function AccountScreen() {
   const { t, i18n } = useTranslation();
+  const { scrollY, onScroll } = useScrollHeader();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [registering, setRegistering] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,31 +68,41 @@ export default function AccountScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.brand}>Tikuret · ትኩረት</Text>
-          <Text style={styles.title}>{registering ? t("createAccount") : t("signIn")}</Text>
-          {registering && (
-            <FormInput control={control} name="displayName" label={t("displayName")} error={errors.displayName?.message} />
-          )}
-          <FormInput control={control} name="email" label={t("email")} error={errors.email?.message} keyboardType="email-address" />
-          <FormInput control={control} name="password" label={t("password")} error={errors.password?.message} secureTextEntry />
-          {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          <Pressable accessibilityRole="button" disabled={submitting} style={styles.button} onPress={() => void submit()}>
-            <Text style={styles.buttonText}>{submitting ? t("loading") : registering ? t("createAccount") : t("signIn")}</Text>
-          </Pressable>
-          <Pressable style={styles.switch} onPress={() => { setError(null); setRegistering(!registering); }}>
-            <Text style={styles.switchText}>{registering ? t("switchToLogin") : t("switchToRegister")}</Text>
-          </Pressable>
-          {!registering && (
-            <Pressable style={styles.secondaryLink} onPress={() => router.push("/forgot-password")}>
-              <Text style={styles.secondaryLinkText}>Forgot your password?</Text>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+        >
+          <View style={styles.headerSpacer} />
+          <View style={styles.form}>
+            {registering && (
+              <FormInput control={control} name="displayName" label={t("displayName")} error={errors.displayName?.message} />
+            )}
+            <FormInput control={control} name="email" label={t("email")} error={errors.email?.message} keyboardType="email-address" />
+            <FormInput control={control} name="password" label={t("password")} error={errors.password?.message} secureTextEntry />
+            {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+            <Pressable accessibilityRole="button" disabled={submitting} style={styles.button} onPress={() => void submit()}>
+              <Text style={styles.buttonText}>{submitting ? t("loading") : registering ? t("createAccount") : t("signIn")}</Text>
             </Pressable>
-          )}
-          <Pressable style={styles.secondaryLink} onPress={() => router.push("/privacy")}>
-            <Text style={styles.secondaryLinkText}>{t("privacy")}</Text>
-          </Pressable>
+            <Pressable style={styles.switch} onPress={() => { setError(null); setRegistering(!registering); }}>
+              <Text style={styles.switchText}>{registering ? t("switchToLogin") : t("switchToRegister")}</Text>
+            </Pressable>
+            {!registering && (
+              <Pressable style={styles.secondaryLink} onPress={() => router.push("/forgot-password")}>
+                <Text style={styles.secondaryLinkText}>Forgot your password?</Text>
+              </Pressable>
+            )}
+            <Pressable style={styles.secondaryLink} onPress={() => router.push("/privacy")}>
+              <Text style={styles.secondaryLinkText}>{t("privacy")}</Text>
+            </Pressable>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <PageStickyHeader
+        scrollY={scrollY}
+        title={registering ? t("createAccount") : t("signIn")}
+      />
     </SafeAreaView>
   );
 }
@@ -136,9 +150,9 @@ function FormInput({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
   flex: { flex: 1 },
-  content: { flexGrow: 1, justifyContent: "center", padding: 24 },
-  brand: { color: colors.terracotta, fontWeight: "800", marginBottom: 10 },
-  title: { color: colors.forest, fontSize: 30, fontWeight: "800", marginBottom: 24 },
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 24 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
+  form: { flex: 1, justifyContent: "center" },
   field: { marginBottom: 16 },
   label: { color: colors.ink, fontWeight: "700", marginBottom: 6 },
   input: { height: 52, borderRadius: 14, backgroundColor: colors.parchmentCard, borderWidth: 1, borderColor: colors.parchmentBorder, paddingHorizontal: 14, color: colors.ink },

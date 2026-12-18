@@ -4,8 +4,9 @@ import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
-import { ScrollStickyHeader } from "../../components/ScrollStickyHeader";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { ApiError, apiRequest, clearSession } from "../../services/api";
 
@@ -13,7 +14,7 @@ type User = { email: string; profile: { displayName: string; preferredLanguage: 
 
 export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
-  const { onScroll, headerVisible, headerOpacity } = useScrollHeader();
+  const { scrollY, onScroll } = useScrollHeader();
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,8 +73,7 @@ export default function ProfileScreen() {
       style={styles.safe}
     >
       <ScrollView contentContainerStyle={styles.content} onScroll={onScroll} scrollEventThrottle={16}>
-        <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
-        <Text style={styles.title}>{t("profile")}</Text>
+        <View style={styles.headerSpacer} />
         <SabaeanDivider />
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         {loading && <Text style={styles.copy}>Loading account…</Text>}
@@ -117,11 +117,7 @@ export default function ProfileScreen() {
         {user && <Pressable style={styles.secondary} onPress={() => void signOut()}><Text style={styles.secondaryText}>{t("signOut")}</Text></Pressable>}
         {user && <Pressable style={styles.delete} onPress={deleteAccount}><Text style={styles.deleteText}>Delete account</Text></Pressable>}
       </ScrollView>
-      <ScrollStickyHeader
-        title={t("profile")}
-        visible={headerVisible}
-        opacity={headerOpacity}
-      />
+      <PageStickyHeader scrollY={scrollY} title={t("profile")} />
     </SafeAreaView>
   );
 }
@@ -137,9 +133,8 @@ function SettingRow({ label, detail, onPress }: { label: string; detail: string;
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 36 },
-  eyebrow: { color: colors.terracotta, fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },
-  title: { color: colors.forest, fontSize: 28, fontWeight: "800", marginTop: 6 },
+  content: { paddingHorizontal: 20, paddingBottom: 36 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   error: { color: colors.terracotta, marginBottom: 10 },
   profileCard: { backgroundColor: colors.parchmentCard, borderRadius: 24, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 20, alignItems: "center", marginTop: 12 },
   avatar: { width: 68, height: 68, borderRadius: 23, backgroundColor: colors.forestMuted, borderWidth: 1, borderColor: `${colors.forest}25`, alignItems: "center", justifyContent: "center" },

@@ -12,8 +12,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { OfflineBanner } from "../../components/OfflineBanner";
+import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../../services/api";
 
 type Translation = { locale: string; title?: string; questionText?: string; label?: string; description?: string | null };
@@ -77,6 +80,7 @@ function flattenQuestions(assessment: Assessment) {
 
 export default function AssessmentScreen() {
   const { t, i18n } = useTranslation();
+  const { scrollY, onScroll } = useScrollHeader();
   const locale = i18n.language === "en" ? "en" : "am";
   const [phase, setPhase] = useState<"loading" | "intro" | "questions" | "results" | "guardian" | "unavailable">("loading");
   const [assessment, setAssessment] = useState<Assessment | null>(null);
@@ -268,10 +272,13 @@ export default function AssessmentScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={() => router.back()}><Text style={styles.back}>‹ {t("home")}</Text></Pressable>
-        <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
-        <Text style={styles.title}>{assessment?.title ?? "Self-reflection"}</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.headerSpacer} />
         <SabaeanDivider />
         <OfflineBanner />
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -474,6 +481,12 @@ export default function AssessmentScreen() {
           </>
         )}
       </ScrollView>
+      <PageStickyHeader
+        scrollY={scrollY}
+        title={assessment?.title ?? "Self-reflection"}
+        onBack={() => router.back()}
+        backLabel={t("back")}
+      />
     </SafeAreaView>
   );
 }
@@ -489,10 +502,8 @@ function Bullet({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 44 },
-  back: { color: colors.forest, fontWeight: "800", paddingBottom: 20 },
-  eyebrow: { color: colors.terracotta, fontWeight: "800", fontSize: 12, letterSpacing: 0.5 },
-  title: { color: colors.forest, fontSize: 27, fontWeight: "800", marginTop: 6 },
+  content: { paddingHorizontal: 20, paddingBottom: 44 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   loader: { marginTop: 40 },
   error: { color: colors.terracotta, marginTop: 12, marginBottom: 12, lineHeight: 20 },
   card: { backgroundColor: colors.parchmentCard, borderRadius: 22, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 18, marginBottom: 14 },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import {
   ActivityIndicator,
@@ -11,46 +11,17 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
-import { ModuleThumbnail } from "../../components/ModuleThumbnail";
+import { PageStickyHeader } from "../../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
-import { ScrollStickyHeader } from "../../components/ScrollStickyHeader";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { modulesForTopic, type TopicCategory } from "../../lib/topicGrouping";
 import { apiRequest, isOffline } from "../../services/api";
-
-type Translation = {
-  locale: string;
-  title: string;
-  description?: string | null;
-};
-type LessonPreview = {
-  id: string;
-  slug: string;
-  order: number;
-  estimatedDuration: number | null;
-  translation: Translation | null;
-  translationFallback: boolean;
-};
-type ModulePreview = {
-  id: string;
-  slug: string;
-  order: number;
-  estimatedDuration: number | null;
-  translation: Translation | null;
-  translationFallback: boolean;
-  lessons: LessonPreview[];
-};
-type Course = {
-  id: string;
-  slug: string;
-  translation: Translation | null;
-  translationFallback: boolean;
-  modules: ModulePreview[];
-};
 
 export default function LearnScreen() {
   const { t, i18n } = useTranslation();
-  const { onScroll, headerVisible, headerOpacity } = useScrollHeader();
-  const [courses, setCourses] = useState<Course[]>([]);
+  const { scrollY, onScroll } = useScrollHeader();
+  const [topics, setTopics] = useState<TopicCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
@@ -59,10 +30,10 @@ export default function LearnScreen() {
     setLoading(true);
     setError(null);
     try {
-      const result = await apiRequest<Course[]>(
-        `/api/v1/courses?locale=${i18n.language}`,
+      const result = await apiRequest<TopicCategory[]>(
+        `/api/v1/topics?locale=${i18n.language}`,
       );
-      setCourses(result);
+      setTopics(result);
       setOffline(isOffline());
     } catch {
       setError(t("errorGeneric"));
@@ -75,6 +46,15 @@ export default function LearnScreen() {
     void load();
   }, [load]);
 
+  const allModules = useMemo(() => modulesForTopic(topics, null), [topics]);
+
+  const openTopic = (slug: string | null) => {
+    router.push({
+      pathname: "/topic/[slug]",
+      params: { slug: slug ?? "all" },
+    });
+  };
+
   return (
     <SafeAreaView
       edges={["top", "left", "right", "bottom"]}
@@ -85,11 +65,10 @@ export default function LearnScreen() {
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
-        <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
-        <Text style={styles.title}>{t("learn")}</Text>
+        <View style={styles.headerSpacer} />
         <SabaeanDivider />
         {offline && <Text style={styles.offline}>{t("offline")}</Text>}
-        {loading && (
+        {loading && topics.length === 0 && (
           <ActivityIndicator color={colors.forest} style={styles.center} />
         )}
         {error && (
@@ -100,91 +79,53 @@ export default function LearnScreen() {
             </Pressable>
           </View>
         )}
-        {!loading && !error && courses.length === 0 && (
+        {!loading && !error && topics.length === 0 && (
           <View style={styles.stateCard}>
             <Text style={styles.stateText}>{t("coursesEmpty")}</Text>
           </View>
         )}
-        {courses.map((course) => (
-          <View key={course.id} style={styles.courseSection}>
-            {course.translationFallback && (
-              <Text style={styles.fallback}>{t("contentFallback")}</Text>
-            )}
-            <Text style={styles.courseTitle}>
-              {course.translation?.title ?? course.slug}
-            </Text>
-            {course.modules.map((module) => (
+        {topics.length > 0 && (
+          <>
+            <Text style={styles.sectionTitle}>{t("topics")}</Text>
+            <View style={styles.topicGrid}>
               <Pressable
                 accessibilityRole="button"
-                key={module.id}
-                style={styles.module}
-                onPress={() =>
-                  router.push({
-                    pathname: "/module/[id]",
-                    params: { id: module.id },
-                  })
-                }
+                onPress={() => openTopic(null)}
+                style={styles.topicCard}
               >
-                <ModuleThumbnail order={module.order} />
-                <View style={styles.moduleCopy}>
-                  <Text numberOfLines={2} style={styles.moduleTitle}>
-                    {module.translation?.title ?? module.slug}
-                  </Text>
-                  {module.translation?.description ? (
-                    <Text numberOfLines={2} style={styles.moduleDescription}>
-                      {module.translation.description}
-                    </Text>
-                  ) : null}
-                  {module.translationFallback && (
-                    <Text numberOfLines={1} style={styles.fallback}>
-                      {t("contentFallback")}
-                    </Text>
-                  )}
-                  <Text
-                    style={styles.lessonCount}
-                    accessibilityLabel={t("moduleLessonCount", {
-                      count: module.lessons.length,
-                    })}
-                  >
-                    {t("moduleLessonCount", { count: module.lessons.length })}
-                  </Text>
-                </View>
+                <Text style={styles.topicName}>{t("allTopics")}</Text>
+                <Text style={styles.topicCount}>
+                  {t("topicModuleCount", { count: allModules.length })}
+                </Text>
               </Pressable>
-            ))}
-          </View>
-        ))}
+              {topics.map((topic) => (
+                <Pressable
+                  accessibilityRole="button"
+                  key={topic.id}
+                  onPress={() => openTopic(topic.slug)}
+                  style={styles.topicCard}
+                >
+                  <Text style={styles.topicName}>
+                    {topic.translation?.title ?? topic.slug}
+                  </Text>
+                  <Text style={styles.topicCount}>
+                    {t("topicModuleCount", { count: topic.modules.length })}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        )}
       </ScrollView>
-      <ScrollStickyHeader
-        title={t("learn")}
-        visible={headerVisible}
-        opacity={headerOpacity}
-      />
+      <PageStickyHeader scrollY={scrollY} title={t("learn")} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 36 },
-  eyebrow: {
-    color: colors.terracotta,
-    fontWeight: "800",
-    fontSize: 12,
-    letterSpacing: 0.6,
-  },
-  title: {
-    color: colors.ink,
-    fontSize: 30,
-    fontWeight: "800",
-    marginTop: 6,
-    marginBottom: 18,
-  },
-  subtitle: {
-    color: colors.inkMuted,
-    lineHeight: 22,
-    marginTop: -10,
-    marginBottom: 12,
-  },
+  content: { paddingHorizontal: 20, paddingBottom: 36 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   offline: {
     color: colors.terracotta,
     backgroundColor: "#F8E8E2",
@@ -203,37 +144,36 @@ const styles = StyleSheet.create({
   },
   stateText: { color: colors.ink, lineHeight: 22 },
   link: { color: colors.forest, fontWeight: "800", marginTop: 12 },
-  courseSection: { gap: 12 },
-  courseTitle: {
-    fontSize: 20,
+  sectionTitle: {
+    fontSize: 18,
     color: colors.forest,
     fontWeight: "800",
-    marginBottom: 2,
+    marginBottom: 12,
   },
-  module: {
-    minHeight: 128,
+  topicGrid: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: 10,
+  },
+  topicCard: {
+    width: "48.5%",
+    minHeight: 88,
+    padding: 14,
+    justifyContent: "space-between",
     backgroundColor: colors.parchmentCard,
-    borderRadius: 22,
-    padding: 12,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.parchmentBorder,
   },
-  moduleCopy: { flex: 1, alignSelf: "stretch", justifyContent: "center" },
-  moduleTitle: { color: colors.ink, fontSize: 16, fontWeight: "800" },
-  moduleDescription: {
-    color: colors.inkMuted,
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 5,
+  topicName: {
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: "800",
   },
-  lessonCount: {
+  topicCount: {
     color: colors.inkMuted,
     fontSize: 11,
-    lineHeight: 15,
-    marginTop: 6,
+    marginTop: 8,
   },
-  fallback: { color: colors.terracotta, fontSize: 12, marginTop: 6 },
 });

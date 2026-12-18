@@ -3,8 +3,9 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-nat
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
-import { ScrollStickyHeader } from "../../components/ScrollStickyHeader";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { apiRequest } from "../../services/api";
 
@@ -20,7 +21,7 @@ type Progress = {
 
 export default function ProgressScreen() {
   const { t } = useTranslation();
-  const { onScroll, headerVisible, headerOpacity } = useScrollHeader();
+  const { scrollY, onScroll } = useScrollHeader();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,8 +39,7 @@ export default function ProgressScreen() {
       style={styles.safe}
     >
       <ScrollView contentContainerStyle={styles.content} onScroll={onScroll} scrollEventThrottle={16}>
-        <Text style={styles.eyebrow}>TIKURET · ትኩረት</Text>
-        <Text style={styles.title}>{t("progress")}</Text>
+        <View style={styles.headerSpacer} />
         <SabaeanDivider />
         {loading && <ActivityIndicator color={colors.forest} />}
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -67,20 +67,15 @@ export default function ProgressScreen() {
           </>
         )}
       </ScrollView>
-      <ScrollStickyHeader
-        title={t("progress")}
-        visible={headerVisible}
-        opacity={headerOpacity}
-      />
+      <PageStickyHeader scrollY={scrollY} title={t("progress")} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 20, paddingBottom: 36 },
-  eyebrow: { color: colors.terracotta, fontSize: 12, fontWeight: "800" },
-  title: { fontSize: 28, fontWeight: "800", color: colors.forest, marginTop: 6, marginBottom: 12 },
+  content: { paddingHorizontal: 20, paddingBottom: 36 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   error: { color: colors.terracotta },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 12 },
   stat: { width: "48%", backgroundColor: colors.parchmentCard, borderRadius: 20, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 18 },

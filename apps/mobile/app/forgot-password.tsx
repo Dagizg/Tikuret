@@ -4,10 +4,14 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { PageStickyHeader } from "../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
+import { useScrollHeader } from "../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../services/api";
 
 export default function ForgotPasswordScreen() {
   const { t } = useTranslation();
+  const { scrollY, onScroll } = useScrollHeader();
   const [step, setStep] = useState<"request" | "reset" | "done">("request");
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
@@ -64,10 +68,13 @@ export default function ForgotPasswordScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={() => router.replace("/account")}><Text style={styles.back}>‹ {t("signIn")}</Text></Pressable>
-        <Text style={styles.brand}>Tikuret · ትኩረት</Text>
-        <Text style={styles.title}>{step === "done" ? "Password reset" : "Reset your password"}</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={styles.headerSpacer} />
 
         {step === "request" && (
           <View style={styles.card}>
@@ -135,16 +142,20 @@ export default function ForgotPasswordScreen() {
           </View>
         )}
       </ScrollView>
+      <PageStickyHeader
+        scrollY={scrollY}
+        title={step === "done" ? "Password reset" : "Reset your password"}
+        onBack={() => router.replace("/account")}
+        backLabel={t("signIn")}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { padding: 24, paddingTop: 32 },
-  back: { color: colors.forest, fontWeight: "800", paddingBottom: 20 },
-  brand: { color: colors.terracotta, fontWeight: "800", marginBottom: 10 },
-  title: { color: colors.forest, fontSize: 28, fontWeight: "800", marginBottom: 20 },
+  content: { paddingHorizontal: 24, paddingTop: 4, paddingBottom: 32 },
+  headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   card: { backgroundColor: colors.parchmentCard, borderRadius: 20, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 18 },
   copy: { color: colors.inkMuted, lineHeight: 21 },
   label: { color: colors.ink, fontWeight: "700", marginTop: 16, marginBottom: 6 },

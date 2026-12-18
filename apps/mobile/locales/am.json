@@ -122,5 +122,9 @@
   "blockExample": "ምሳሌ",
   "blockExercise": "ተግባራዊ ልምምድ",
   "showAnswer": "መልሱን አሳይ",
-  "coursesEmpty": "የታተሙ ኮርሶች እዚህ ይታያሉ።"
+  "coursesEmpty": "የታተሙ ኮርሶች እዚህ ይታያሉ።",
+  "topics": "ርዕሶች",
+  "allTopics": "ሁሉም ርዕሶች",
+  "topicModuleCount": "{{count}} ሞጁሎች",
+  "topicModulesEmpty": "በዚህ ርዕስ ውስጥ እስካሁን ምንም ሞጁሎች የሉም።"
 }
