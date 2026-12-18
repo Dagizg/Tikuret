@@ -41,6 +41,8 @@ type TopicResource = {
   id: string;
   slug: string;
   order: number;
+  createdAt?: string;
+  updatedAt?: string;
   translations: Translation[];
   _count?: { modules: number };
 };
@@ -1675,6 +1677,413 @@ export function ModulesPage() {
   );
 }
 
+export function TopicsPage() {
+  const [topics, setTopics] = useState<TopicResource[]>([]);
+  const [topicDrawer, setTopicDrawer] = useState<{
+    topic: TopicResource;
+    mode: "view" | "edit" | "delete";
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setTopics(await adminApi<TopicResource[]>("/api/v1/admin/topics"));
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load topics."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const translationTitle = (topic: TopicResource, locale: string) =>
+    topic.translations.find((item) => item.locale === locale)?.title ?? "";
+
+  const create = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setWorking("create");
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi("/api/v1/admin/topics", {
+        method: "POST",
+        body: JSON.stringify({
+          slug: String(data.get("slug")),
+          order: Number(data.get("order")),
+          translations: [
+            { locale: "am", title: String(data.get("titleAm")) },
+            { locale: "en", title: String(data.get("titleEn")) },
+          ],
+        }),
+      });
+      form.reset();
+      setNotice("Topic created.");
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not create this topic."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const save = async (
+    event: FormEvent<HTMLFormElement>,
+    topic: TopicResource,
+  ) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setWorking(topic.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/topics/${topic.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          slug: String(data.get("slug")),
+          order: Number(data.get("order")),
+          translations: [
+            { locale: "am", title: String(data.get("titleAm")) },
+            { locale: "en", title: String(data.get("titleEn")) },
+          ],
+        }),
+      });
+      setNotice("Topic updated.");
+      setTopicDrawer(null);
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not update this topic."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const remove = async (topic: TopicResource) => {
+    setWorking(topic.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/topics/${topic.id}`, {
+        method: "DELETE",
+      });
+      setNotice("Topic deleted.");
+      setTopicDrawer(null);
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not delete this topic."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const nextOrder =
+    topics.reduce((highest, topic) => Math.max(highest, topic.order), 0) + 1;
+
+  return (
+    <Page
+      eyebrow="Taxonomy"
+      title="Topics"
+      description="Organize published modules into bilingual topic categories for the learner catalog. Topics apply immediately and are audited."
+    >
+      <Feedback error={error} notice={notice} />
+      <div className="cmsStack">
+        <section className="cmsCard">
+          <div className="cmsCardHeader">
+            <div>
+              <p className="cmsEyebrow">New category</p>
+              <h2>Create a topic</h2>
+            </div>
+          </div>
+          <form className="cmsForm" onSubmit={(event) => void create(event)}>
+            <label className="cmsField">
+              Slug
+              <input
+                name="slug"
+                required
+                pattern="[a-z0-9-]+"
+                maxLength={100}
+                placeholder="daily-routines"
+              />
+            </label>
+            <label className="cmsField">
+              Order
+              <input
+                name="order"
+                type="number"
+                min="0"
+                max="10000"
+                required
+                defaultValue={nextOrder}
+              />
+            </label>
+            <label className="cmsField">
+              Amharic title
+              <input name="titleAm" required maxLength={120} />
+            </label>
+            <label className="cmsField">
+              English title
+              <input name="titleEn" required maxLength={120} />
+            </label>
+            <div className="cmsActions">
+              <button className="cmsPrimary" disabled={working !== null}>
+                {working === "create" ? "Creating…" : "Create topic"}
+              </button>
+            </div>
+          </form>
+        </section>
+        <section className="cmsCard">
+          <div className="cmsCardHeader">
+            <div>
+              <p className="cmsEyebrow">Catalogue</p>
+              <h2>{topics.length} topics</h2>
+            </div>
+            <button className="cmsSecondary" onClick={() => void load()}>
+              Refresh
+            </button>
+          </div>
+          {loading ? (
+            <p className="cmsMuted">Loading topics…</p>
+          ) : topics.length === 0 ? (
+            <p className="cmsMuted">
+              No topics found. Create the first topic category above.
+            </p>
+          ) : (
+            <div className="cmsTableWrap">
+              <table className="cmsTable">
+                <thead>
+                  <tr>
+                    <th>Topic</th>
+                    <th>Slug</th>
+                    <th>Order</th>
+                    <th>Modules</th>
+                    <th>Translations</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topics.map((topic) => (
+                    <tr key={topic.id}>
+                      <td>
+                        <strong>{titleOf(topic.translations)}</strong>
+                        <small>{translationTitle(topic, "en") || "—"}</small>
+                      </td>
+                      <td>{topic.slug}</td>
+                      <td>{topic.order}</td>
+                      <td>{topic._count?.modules ?? 0}</td>
+                      <td>
+                        <div className="cmsActions">
+                          {["am", "en"].map((locale) => (
+                            <span
+                              className="cmsStatus"
+                              data-status={
+                                translationTitle(topic, locale)
+                                  ? "PUBLISHED"
+                                  : "DRAFT"
+                              }
+                              key={locale}
+                            >
+                              {locale.toUpperCase()}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="cmsRowActions">
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title="View topic"
+                            aria-label={`View ${titleOf(topic.translations)}`}
+                            onClick={() =>
+                              setTopicDrawer({ topic, mode: "view" })
+                            }
+                          >
+                            <Eye size={17} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title="Edit topic"
+                            aria-label={`Edit ${titleOf(topic.translations)}`}
+                            onClick={() =>
+                              setTopicDrawer({ topic, mode: "edit" })
+                            }
+                          >
+                            <Pencil size={16} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title="Delete topic"
+                            aria-label={`Delete ${titleOf(topic.translations)}`}
+                            onClick={() =>
+                              setTopicDrawer({ topic, mode: "delete" })
+                            }
+                          >
+                            <Trash2 size={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+      {topicDrawer && (
+        <CmsDrawer
+          eyebrow={
+            topicDrawer.mode === "view"
+              ? "Topic details"
+              : topicDrawer.mode === "edit"
+                ? "Edit topic"
+                : "Delete topic"
+          }
+          title={titleOf(topicDrawer.topic.translations)}
+          onClose={() => setTopicDrawer(null)}
+        >
+          <Feedback error={error} notice={notice} />
+          {topicDrawer.mode === "view" && (
+            <>
+              <div className="cmsDrawerMeta">
+                <div>
+                  <span>Order</span>
+                  <strong>{topicDrawer.topic.order}</strong>
+                </div>
+                <div>
+                  <span>Modules</span>
+                  <strong>{topicDrawer.topic._count?.modules ?? 0}</strong>
+                </div>
+              </div>
+              <p className="cmsMuted">Slug: {topicDrawer.topic.slug}</p>
+              {topicDrawer.topic.translations.map((translation) => (
+                <section
+                  className="cmsDrawerSection"
+                  key={translation.locale}
+                >
+                  <div className="cmsDrawerSectionHeader">
+                    <h3>{translation.title}</h3>
+                    <span className="cmsStatus">
+                      {translation.locale.toUpperCase()}
+                    </span>
+                  </div>
+                </section>
+              ))}
+            </>
+          )}
+          {topicDrawer.mode === "edit" && (
+            <section className="cmsDrawerSection">
+              <form
+                className="cmsForm"
+                onSubmit={(event) => void save(event, topicDrawer.topic)}
+              >
+                <label className="cmsField">
+                  Slug
+                  <input
+                    name="slug"
+                    required
+                    pattern="[a-z0-9-]+"
+                    maxLength={100}
+                    defaultValue={topicDrawer.topic.slug}
+                  />
+                </label>
+                <label className="cmsField">
+                  Order
+                  <input
+                    name="order"
+                    type="number"
+                    min="0"
+                    max="10000"
+                    required
+                    defaultValue={topicDrawer.topic.order}
+                  />
+                </label>
+                <label className="cmsField">
+                  Amharic title
+                  <input
+                    name="titleAm"
+                    required
+                    maxLength={120}
+                    defaultValue={translationTitle(topicDrawer.topic, "am")}
+                  />
+                </label>
+                <label className="cmsField">
+                  English title
+                  <input
+                    name="titleEn"
+                    required
+                    maxLength={120}
+                    defaultValue={translationTitle(topicDrawer.topic, "en")}
+                  />
+                </label>
+                <div className="cmsActions">
+                  <button
+                    className="cmsSecondary"
+                    type="button"
+                    onClick={() => setTopicDrawer(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="cmsPrimary"
+                    disabled={working === topicDrawer.topic.id}
+                  >
+                    {working === topicDrawer.topic.id
+                      ? "Saving…"
+                      : "Save topic"}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+          {topicDrawer.mode === "delete" && (
+            <section className="cmsDrawerSection">
+              <p className="cmsDrawerText">
+                Delete this topic category? Learners will no longer see it in
+                the catalog
+                {topicDrawer.topic._count?.modules
+                  ? `, and it will be removed from ${topicDrawer.topic._count.modules} ${topicDrawer.topic._count.modules === 1 ? "module" : "modules"}`
+                  : ""}
+                . Module content itself is not deleted.
+              </p>
+              <div className="cmsActions" style={{ marginTop: 16 }}>
+                <button
+                  className="cmsSecondary"
+                  type="button"
+                  onClick={() => setTopicDrawer(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="cmsDanger"
+                  type="button"
+                  disabled={working === topicDrawer.topic.id}
+                  onClick={() => void remove(topicDrawer.topic)}
+                >
+                  {working === topicDrawer.topic.id
+                    ? "Deleting…"
+                    : "Delete topic"}
+                </button>
+              </div>
+            </section>
+          )}
+        </CmsDrawer>
+      )}
+    </Page>
+  );
+}
+
 export function LessonsPage() {
   const [modules, setModules] = useState<ModuleResource[]>([]);
   const [lessons, setLessons] = useState<LessonResource[]>([]);
@@ -2587,6 +2996,16 @@ const blankQuizQuestion = (): QuizQuestionDraft => ({
   correctOptionKeys: ["a"],
 });
 
+const quizQuestionTypeLabel: Record<
+  QuizQuestionDraft["questionType"],
+  string
+> = {
+  SELF_CHECK: "Self reflection",
+  SINGLE_CHOICE: "Single choice",
+  MULTIPLE_CHOICE: "Multiple choice",
+  TRUE_FALSE: "True / false",
+};
+
 export function QuizzesPage() {
   const [quizzes, setQuizzes] = useState<QuizRecord[]>([]);
   const [lessons, setLessons] = useState<LessonResource[]>([]);
@@ -2600,7 +3019,7 @@ export function QuizzesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [quizDrawer, setQuizDrawer] = useState<{
     quiz: QuizRecord;
-    mode: "edit" | "publish";
+    mode: "view" | "edit" | "publish" | "delete";
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState<string | null>(null);
@@ -2639,6 +3058,8 @@ export function QuizzesPage() {
   };
 
   const startEdit = (quiz: QuizRecord) => {
+    setError(null);
+    setNotice(null);
     setQuizDrawer({ quiz, mode: "edit" });
     setEditingId(quiz.id);
     setLessonId(quiz.lessonId);
@@ -2723,7 +3144,7 @@ export function QuizzesPage() {
           body: JSON.stringify(body),
         },
       );
-      setNotice(editingId ? "Quiz draft updated." : "Quiz draft created.");
+      setNotice(editingId ? "Quiz updated." : "Quiz draft created.");
       reset();
       await load();
     } catch (requestError) {
@@ -2746,6 +3167,24 @@ export function QuizzesPage() {
       setQuizDrawer(null);
     } catch (requestError) {
       setError(messageOf(requestError, "Could not publish this quiz."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const remove = async (quiz: QuizRecord) => {
+    setWorking(quiz.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/quizzes/${quiz.id}`, {
+        method: "DELETE",
+      });
+      setNotice(`Quiz “${quiz.title}” deleted.`);
+      setQuizDrawer(null);
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not delete this quiz."));
     } finally {
       setWorking(null);
     }
@@ -3151,26 +3590,67 @@ export function QuizzesPage() {
                         </span>
                       </td>
                       <td>
-                        <div className="cmsActions">
+                        <div className="cmsRowActions">
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title="View quiz"
+                            aria-label={`View ${quiz.title}`}
+                            onClick={() => {
+                              setError(null);
+                              setNotice(null);
+                              setQuizDrawer({ quiz, mode: "view" });
+                            }}
+                          >
+                            <Eye size={17} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title={
+                              quiz._count.attempts > 0
+                                ? "Quizzes with learner attempts cannot be edited"
+                                : "Edit quiz"
+                            }
+                            aria-label={`Edit ${quiz.title}`}
+                            disabled={quiz._count.attempts > 0}
+                            onClick={() => startEdit(quiz)}
+                          >
+                            <Pencil size={16} aria-hidden="true" />
+                          </button>
                           {quiz.status === "DRAFT" && (
-                            <>
-                              <button
-                                className="cmsSecondary"
-                                onClick={() => startEdit(quiz)}
-                              >
-                                Edit
-                              </button>
-                              <button
-                                className="cmsPrimary"
-                                disabled={working === quiz.id}
-                                onClick={() =>
-                                  setQuizDrawer({ quiz, mode: "publish" })
-                                }
-                              >
-                                Publish
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              className="cmsIconButton"
+                              title="Publish quiz"
+                              aria-label={`Publish ${quiz.title}`}
+                              onClick={() => {
+                                setError(null);
+                                setNotice(null);
+                                setQuizDrawer({ quiz, mode: "publish" });
+                              }}
+                            >
+                              <Send size={16} aria-hidden="true" />
+                            </button>
                           )}
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title={
+                              quiz._count.attempts > 0
+                                ? "Quizzes with learner attempts cannot be deleted"
+                                : "Delete quiz"
+                            }
+                            aria-label={`Delete ${quiz.title}`}
+                            disabled={quiz._count.attempts > 0}
+                            onClick={() => {
+                              setError(null);
+                              setNotice(null);
+                              setQuizDrawer({ quiz, mode: "delete" });
+                            }}
+                          >
+                            <Trash2 size={16} aria-hidden="true" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -3181,9 +3661,91 @@ export function QuizzesPage() {
           )}
         </section>
       </div>
+      {quizDrawer?.mode === "view" && (
+        <CmsDrawer
+          eyebrow={`Quiz version ${quizDrawer.quiz.version}`}
+          title={quizDrawer.quiz.title}
+          onClose={() => setQuizDrawer(null)}
+        >
+          <div className="cmsDrawerMeta">
+            <div>
+              <span>Lesson</span>
+              <strong>{titleOf(quizDrawer.quiz.lesson.translations)}</strong>
+            </div>
+            <div>
+              <span>Status</span>
+              <strong>{quizDrawer.quiz.status}</strong>
+            </div>
+            <div>
+              <span>Pass mark</span>
+              <strong>{quizDrawer.quiz.passingScore}%</strong>
+            </div>
+            <div>
+              <span>Attempt limit</span>
+              <strong>{quizDrawer.quiz.maxAttempts ?? "Unlimited"}</strong>
+            </div>
+            <div>
+              <span>Questions</span>
+              <strong>{quizDrawer.quiz.questions.length}</strong>
+            </div>
+            <div>
+              <span>Attempts</span>
+              <strong>{quizDrawer.quiz._count.attempts}</strong>
+            </div>
+          </div>
+          {quizDrawer.quiz.questions.map((question, index) => (
+            <section
+              className="cmsDrawerSection"
+              key={`${question.order}-${index}`}
+            >
+              <div className="cmsDrawerSectionHeader">
+                <h3>
+                  Question {index + 1} ·{" "}
+                  {quizQuestionTypeLabel[question.questionType]}
+                </h3>
+                <span className="cmsStatus">
+                  {question.points}{" "}
+                  {question.points === 1 ? "point" : "points"}
+                </span>
+              </div>
+              {question.translations.map((translation) => (
+                <div key={translation.locale}>
+                  <p className="cmsDrawerText">
+                    <strong>{translation.locale.toUpperCase()}:</strong>{" "}
+                    {translation.questionText}
+                  </p>
+                  {translation.explanation && (
+                    <p className="cmsDrawerText">
+                      <strong>Explanation:</strong> {translation.explanation}
+                    </p>
+                  )}
+                </div>
+              ))}
+              {question.options.length > 0 && (
+                <ul>
+                  {question.options.map((option) => (
+                    <li key={option.optionKey}>
+                      {option.translations
+                        .map(
+                          (translation) =>
+                            `${translation.locale.toUpperCase()}: ${translation.label}`,
+                        )
+                        .join(" · ")}
+                      {option.isCorrect ? " ✓ Correct" : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+          {quizDrawer.quiz.questions.length === 0 && (
+            <p className="cmsMuted">This quiz has no questions.</p>
+          )}
+        </CmsDrawer>
+      )}
       {quizDrawer?.mode === "edit" && (
         <CmsDrawer
-          eyebrow="Edit quiz draft"
+          eyebrow="Edit quiz"
           title={quizDrawer.quiz.title}
           onClose={reset}
         >
@@ -3220,6 +3782,44 @@ export function QuizzesPage() {
                 {working === quizDrawer.quiz.id
                   ? "Publishing…"
                   : "Publish quiz"}
+              </button>
+            </div>
+          </section>
+        </CmsDrawer>
+      )}
+      {quizDrawer?.mode === "delete" && (
+        <CmsDrawer
+          eyebrow={`Quiz version ${quizDrawer.quiz.version}`}
+          title="Delete quiz"
+          onClose={() => setQuizDrawer(null)}
+        >
+          <Feedback error={error} notice={notice} />
+          <section className="cmsDrawerSection">
+            <p className="cmsDrawerText">
+              Delete “{quizDrawer.quiz.title}”? This removes the quiz version
+              and its {quizDrawer.quiz.questions.length}{" "}
+              {quizDrawer.quiz.questions.length === 1
+                ? "question"
+                : "questions"}
+              {"."} This cannot be undone.
+            </p>
+            <div className="cmsActions" style={{ marginTop: 16 }}>
+              <button
+                className="cmsSecondary"
+                type="button"
+                onClick={() => setQuizDrawer(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className="cmsDanger"
+                type="button"
+                disabled={working === quizDrawer.quiz.id}
+                onClick={() => void remove(quizDrawer.quiz)}
+              >
+                {working === quizDrawer.quiz.id
+                  ? "Deleting…"
+                  : "Delete quiz"}
               </button>
             </div>
           </section>

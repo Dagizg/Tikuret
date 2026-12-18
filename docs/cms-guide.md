@@ -29,6 +29,26 @@ Assessment versions are immutable after learner attempts exist. Create a new
 version for scoring or question changes so historical attempts retain their
 original interpretation.
 
+## Topics
+
+The Topics page manages the bilingual category catalog used by the learner
+catalog and module assignments. Each topic stores a unique slug, an order, and
+Amharic and English titles. Creating, editing, reordering, or deleting a topic
+applies immediately and writes an audit log entry; deleting a topic also
+removes its module links without deleting module content. The Modules page
+lists topics as a column and lets editors assign them while creating or editing
+a module.
+
+## Quizzes
+
+Quiz versions are managed directly from the Quizzes page without an approval
+workflow. Each row offers right-drawer actions to view the full localized
+question and answer details, edit the title, timing, scoring, and questions, or
+delete the version. Draft quizzes can also be published from the drawer. Edits
+and deletions apply immediately and write audit log entries. Any quiz with
+learner attempts is immutable and cannot be edited or deleted so attempt history
+stays intact; create a new version instead.
+
 ## Module learning flow builder
 
 The Modules page includes the curriculum flow builder for each module. Select a
@@ -73,5 +93,6 @@ use the configured S3-compatible object store and signed upload URLs.
 ## Operational checks
 
 Before publishing, verify both locales, preview lesson blocks, confirm quiz
-scoring, and review the revision audit trail. Never edit a published row in
-place.
+scoring, and review the revision audit trail. Never edit a published course,
+module, or lesson row in place; use a new revision. Quizzes without learner
+attempts can be edited or deleted directly from the Quizzes page.

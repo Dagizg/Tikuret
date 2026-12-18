@@ -41,6 +41,8 @@ CMS. The schema stores descriptive scores and bands, not diagnoses.
 | Model | Purpose |
 | --- | --- |
 | `Course`, `CourseTranslation` | Course structure and localized text. |
+| `Topic`, `TopicTranslation` | Bilingual topic categories with slug, order, and module links. |
+| `ModuleTopic` | Many-to-many assignment between modules and topic categories. |
 | `LearningModule`, `ModuleTranslation` | Modules, objectives, localized text, and the ordered `cardFlow` JSON sequence. |
 | `Lesson`, `LessonTranslation` | Lesson content blocks, key takeaways, localized text. |
 | `LearningPath`, `LearningPathModule` | Curated ordered journeys through existing modules. |
@@ -103,11 +105,16 @@ knowledge-check blocks when a module has no flow yet.
 
 Current migrations:
 
+- `20261214110643_init`
+- `20261214150000_learner_activity`
+- `20261214151000_content_revisions`
+- `20261215120000_cms_media_library`
 - `20261215130000_assessment_notifications_learning_paths`
 - `20261215140000_quiz_attempt_question_order`
 - `20261215150000_assessment_section_translations`
 - `20261215160000_sequential_lesson_stages`
 - `20261217100000_module_card_flow`
+- `20261218092049_add_topics`
 
 Commands:
 

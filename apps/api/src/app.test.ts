@@ -81,6 +81,10 @@ describe("shared registration validation", () => {
 
     it.each([
       ["GET", "/api/v1/admin/modules"],
+      ["GET", "/api/v1/admin/topics"],
+      ["POST", "/api/v1/admin/topics"],
+      ["PATCH", "/api/v1/admin/topics/not-a-topic"],
+      ["DELETE", "/api/v1/admin/topics/not-a-topic"],
       ["GET", "/api/v1/admin/lessons"],
       ["GET", "/api/v1/admin/quizzes"],
       ["GET", "/api/v1/admin/assessments"],
@@ -89,6 +93,8 @@ describe("shared registration validation", () => {
       ["GET", "/api/v1/admin/content/revisions"],
       ["PATCH", "/api/v1/admin/courses/not-a-course/settings"],
       ["POST", "/api/v1/admin/quizzes"],
+      ["PATCH", "/api/v1/admin/quizzes/not-a-quiz"],
+      ["DELETE", "/api/v1/admin/quizzes/not-a-quiz"],
       ["POST", "/api/v1/admin/assessments"],
       ["PUT", "/api/v1/admin/modules/not-a-module/card-flow"],
     ])("protects the CMS endpoint %s %s", async (method, path) => {

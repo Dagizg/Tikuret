@@ -294,6 +294,31 @@ const paths: Record<string, Record<string, Operation>> = {
   },
   "/api/v1/admin/topics": {
     get: op("List topic categories for the CMS", "Admin"),
+    post: op("Create a topic category", "Admin", {
+      requestBody: jsonBody({ $ref: "#/components/schemas/TopicInput" }),
+      responses: {
+        "201": ok("Topic created"),
+        "409": ok("Slug already in use"),
+      },
+    }),
+  },
+  "/api/v1/admin/topics/{id}": {
+    patch: op("Update a topic category and its translations", "Admin", {
+      parameters: [pathParameter("id", "Topic id")],
+      requestBody: jsonBody({ $ref: "#/components/schemas/TopicInput" }),
+      responses: {
+        "200": ok("Topic updated"),
+        "404": ok("Topic not found"),
+        "409": ok("Slug already in use"),
+      },
+    }),
+    delete: op("Delete a topic category and unlink it from modules", "Admin", {
+      parameters: [pathParameter("id", "Topic id")],
+      responses: {
+        "204": ok("Topic deleted"),
+        "404": ok("Topic not found"),
+      },
+    }),
   },
   "/api/v1/admin/modules/{id}": {
     patch: op("Update a module", "Admin", { parameters: [pathParameter("id", "Module id")] }),
@@ -327,7 +352,8 @@ const paths: Record<string, Record<string, Operation>> = {
     post: op("Create a quiz version with question configuration", "Admin"),
   },
   "/api/v1/admin/quizzes/{id}": {
-    patch: op("Update a draft quiz version", "Admin", { parameters: [pathParameter("id", "Quiz id")] }),
+    patch: op("Update a quiz version without learner attempts", "Admin", { parameters: [pathParameter("id", "Quiz id")] }),
+    delete: op("Delete a quiz version without learner attempts", "Admin", { parameters: [pathParameter("id", "Quiz id")] }),
   },
   "/api/v1/admin/quizzes/{id}/publish": {
     post: op("Publish a quiz version", "Admin", { parameters: [pathParameter("id", "Quiz id")] }),
@@ -367,7 +393,7 @@ const paths: Record<string, Record<string, Operation>> = {
     post: op("Register a media asset", "Admin"),
   },
   "/api/v1/admin/media/{id}": {
-    patch: op("Update media metadata", "Admin", { parameters: [pathParameter("id", "Media id")] }),
+    delete: op("Remove a media asset reference", "Admin", { parameters: [pathParameter("id", "Media id")] }),
   },
   "/api/v1/admin/editors": {
     get: op("List CMS editors and roles", "Admin"),
@@ -381,7 +407,7 @@ const paths: Record<string, Record<string, Operation>> = {
     delete: op("Delete an unused role", "Admin", { parameters: [pathParameter("id", "Role id")] }),
   },
   "/api/v1/admin/users/{id}/roles": {
-    post: op("Assign roles to a CMS user", "Admin", { parameters: [pathParameter("id", "User id")] }),
+    put: op("Assign roles to a CMS user", "Admin", { parameters: [pathParameter("id", "User id")] }),
   },
 };
 
@@ -485,6 +511,28 @@ export const openapiDocument = {
                 skipped: { type: "boolean" },
               },
             },
+          },
+        },
+      },
+      TopicTranslationInput: {
+        type: "object",
+        required: ["locale", "title"],
+        properties: {
+          locale: { type: "string", enum: ["am", "en"] },
+          title: { type: "string", minLength: 1, maxLength: 120 },
+        },
+      },
+      TopicInput: {
+        type: "object",
+        required: ["slug", "order", "translations"],
+        properties: {
+          slug: { type: "string", pattern: "^[a-z0-9-]+$", maxLength: 100 },
+          order: { type: "integer", minimum: 0, maximum: 10000 },
+          translations: {
+            type: "array",
+            minItems: 1,
+            maxItems: 2,
+            items: { $ref: "#/components/schemas/TopicTranslationInput" },
           },
         },
       },

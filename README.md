@@ -34,7 +34,8 @@ an optional educational self-reflection.
 
 ### CMS
 
-- Dashboard, courses, modules, lessons, quizzes, and assessment versions.
+- Dashboard, courses, topics, modules, lessons, quizzes, and assessment versions.
+- Bilingual topic categories with ordering and module assignments.
 - Learning paths built from ordered modules.
 - Analytics: aggregate activity, 14-day chart, translation coverage, and audit trail.
 - Translation editor, media library, content revisions, editors, roles, and permissions.

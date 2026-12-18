@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: tikuret
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      - "55432:5432"
+      - "5433:5432"
       # - "5432:5432" # Uncomment this line if you want to access the database from your host machine
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -33,6 +33,7 @@ services:
       DATABASE_URL: postgresql://tikuret:tikuret@postgres:5432/tikuret
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-development-only-secret-change-me}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-development-only-refresh-secret-change-me}
       CORS_ORIGIN: http://localhost:3000
     ports:
       - "4000:4000"

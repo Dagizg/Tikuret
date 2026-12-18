@@ -15,6 +15,9 @@ erDiagram
   USER ||--o{ USER_ENROLLMENT : enrolls
   COURSE ||--o{ USER_ENROLLMENT : offers
   COURSE ||--o{ LEARNING_MODULE : contains
+  LEARNING_MODULE ||--o{ MODULE_TOPIC : tagged
+  TOPIC ||--o{ MODULE_TOPIC : groups
+  TOPIC ||--o{ TOPIC_TRANSLATION : localized
   LEARNING_MODULE ||--o{ LESSON : contains
   LESSON ||--o{ QUIZ : checks
   QUIZ ||--o{ QUIZ_ATTEMPT : receives

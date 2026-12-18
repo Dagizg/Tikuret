@@ -58,6 +58,7 @@ Missing translations fall back to Amharic and the response includes
 `contentLocale` and `translationFallback`.
 
 - `GET /api/v1/courses`, `GET /api/v1/courses/{id}`
+- `GET /api/v1/topics` — published topic categories with their published modules
 - `GET /api/v1/modules`, `GET /api/v1/modules/{id}`
 - `GET /api/v1/lessons/{id}`, `GET /api/v1/lessons/{id}/content`
 - `POST /api/v1/lessons/{id}/bookmark`
@@ -166,19 +167,26 @@ them with an attempt count so they can be retried or inspected.
 ## CMS
 
 CMS routes require a bearer token whose role includes the relevant permission
-(`content.view`, `content.edit`, `content.publish`, `user.manage`). Requests
+(`content.view`, `content.edit`, `content.publish`, `users.manage`). Requests
 without a token receive `401`; valid tokens without the permission receive
 `403`.
 
 - Dashboard and analytics: `GET /api/v1/admin/dashboard`, `GET /api/v1/admin/analytics`
 - Courses, modules, lessons: list, create, update, and settings/publish routes
+- Topics: `GET|POST /api/v1/admin/topics`, `PATCH|DELETE /api/v1/admin/topics/{id}`
+  with `{ slug, order, translations: [{ locale, title }] }`. Topics require
+  `content.edit`, reject duplicate slugs with `409 SLUG_IN_USE`, and deleting a
+  topic unlinks it from modules without removing module content.
 - Module card flow: `PUT /api/v1/admin/modules/{id}/card-flow` with
   `{ "cards": [{ id, type, title, description, translations, lessonId?, quizId? }] }`.
   The endpoint requires `content.edit`, validates unique ids, localized titles,
   required prompt/strategy text for `REFLECTION`/`BRAIN_HACK`, and that
   `LESSON`/`QUIZ` references belong to the module, then stores the normalized
   sequence and writes an audit log entry.
-- Quizzes and assessments: versioned create/update/publish
+- Quizzes: `GET|POST /api/v1/admin/quizzes`, `PATCH|DELETE /api/v1/admin/quizzes/{id}`,
+  and `POST /api/v1/admin/quizzes/{id}/publish`. Quizzes with learner attempts
+  reject edits and deletes with `409 IMMUTABLE_VERSION` / `QUIZ_HAS_ATTEMPTS`.
+- Assessments: versioned create/update/publish
 - Learning paths: `GET|POST /api/v1/admin/learning-paths`, `PATCH|DELETE /api/v1/admin/learning-paths/{id}`
 - Revisions: `GET /api/v1/admin/content/revisions`, `submit-review`, `approve`, `publish`
 - Media, editors, roles, and role assignment

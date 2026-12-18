@@ -16,6 +16,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
+  Tags,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -37,6 +38,7 @@ const navigationGroups: Array<{
     label: "Learning",
     items: [
       { label: "Courses", href: "/courses", icon: BookOpen },
+      { label: "Topics", href: "/topics", icon: Tags },
       { label: "Modules", href: "/modules", icon: Files },
       { label: "Lessons", href: "/lessons", icon: Activity },
       { label: "Quizzes", href: "/quizzes", icon: ClipboardCheck },

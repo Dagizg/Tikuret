@@ -2767,13 +2767,172 @@ app.get("/api/v1/admin/topics", async (c) => {
   if ("denied" in auth) return auth.denied;
   return c.json(
     await prisma.topic.findMany({
-      orderBy: { order: "asc" },
+      orderBy: [{ order: "asc" }, { slug: "asc" }],
       include: {
         translations: true,
         _count: { select: { modules: true } },
       },
     }),
   );
+});
+
+const topicInput = z
+  .object({
+    slug: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z0-9-]+$/),
+    order: z.number().int().min(0).max(10000),
+    translations: z
+      .array(
+        z.object({
+          locale: z.enum(["am", "en"]),
+          title: z.string().trim().min(1).max(120),
+        }),
+      )
+      .min(1)
+      .max(2),
+  })
+  .superRefine(({ translations }, context) => {
+    if (new Set(translations.map((item) => item.locale)).size !== translations.length) {
+      context.addIssue({
+        code: "custom",
+        message: "A locale may only be entered once per topic.",
+        path: ["translations"],
+      });
+    }
+  });
+
+app.post("/api/v1/admin/topics", async (c) => {
+  const auth = await requirePermission(c, "content.edit");
+  if ("denied" in auth) return auth.denied;
+  const body = await validatedJson(c, topicInput);
+  if ("denied" in body) return body.denied;
+  const input = body.input;
+  const existing = await prisma.topic.findUnique({
+    where: { slug: input.slug },
+    select: { id: true },
+  });
+  if (existing)
+    return c.json(
+      {
+        error: "SLUG_IN_USE",
+        message: "Another topic already uses that slug.",
+      },
+      409,
+    );
+  const topic = await prisma.$transaction(async (transaction) => {
+    const created = await transaction.topic.create({
+      data: {
+        slug: input.slug,
+        order: input.order,
+        translations: {
+          create: input.translations.map((translation) => ({
+            locale: translation.locale,
+            title: translation.title,
+          })),
+        },
+      },
+      include: {
+        translations: true,
+        _count: { select: { modules: true } },
+      },
+    });
+    await transaction.auditLog.create({
+      data: {
+        actorId: auth.userId,
+        action: "TOPIC_CREATED",
+        resourceType: "topic",
+        resourceId: created.id,
+      },
+    });
+    return created;
+  });
+  return c.json(topic, 201);
+});
+
+app.patch("/api/v1/admin/topics/:id", async (c) => {
+  const auth = await requirePermission(c, "content.edit");
+  if ("denied" in auth) return auth.denied;
+  const body = await validatedJson(c, topicInput);
+  if ("denied" in body) return body.denied;
+  const input = body.input;
+  const topic = await prisma.topic.findUnique({
+    where: { id: c.req.param("id") },
+    select: { id: true },
+  });
+  if (!topic)
+    return c.json({ error: "NOT_FOUND", message: "Topic not found." }, 404);
+  const conflict = await prisma.topic.findFirst({
+    where: { slug: input.slug, id: { not: topic.id } },
+    select: { id: true },
+  });
+  if (conflict)
+    return c.json(
+      {
+        error: "SLUG_IN_USE",
+        message: "Another topic already uses that slug.",
+      },
+      409,
+    );
+  const updated = await prisma.$transaction(async (transaction) => {
+    await transaction.topicTranslation.deleteMany({
+      where: { topicId: topic.id },
+    });
+    const saved = await transaction.topic.update({
+      where: { id: topic.id },
+      data: {
+        slug: input.slug,
+        order: input.order,
+        translations: {
+          create: input.translations.map((translation) => ({
+            locale: translation.locale,
+            title: translation.title,
+          })),
+        },
+      },
+      include: {
+        translations: true,
+        _count: { select: { modules: true } },
+      },
+    });
+    await transaction.auditLog.create({
+      data: {
+        actorId: auth.userId,
+        action: "TOPIC_UPDATED",
+        resourceType: "topic",
+        resourceId: topic.id,
+      },
+    });
+    return saved;
+  });
+  return c.json(updated);
+});
+
+app.delete("/api/v1/admin/topics/:id", async (c) => {
+  const auth = await requirePermission(c, "content.edit");
+  if ("denied" in auth) return auth.denied;
+  const topic = await prisma.topic.findUnique({
+    where: { id: c.req.param("id") },
+    include: { _count: { select: { modules: true } } },
+  });
+  if (!topic)
+    return c.json({ error: "NOT_FOUND", message: "Topic not found." }, 404);
+  await prisma.$transaction(async (transaction) => {
+    await transaction.topic.delete({ where: { id: topic.id } });
+    await transaction.auditLog.create({
+      data: {
+        actorId: auth.userId,
+        action: "TOPIC_DELETED",
+        resourceType: "topic",
+        resourceId: topic.id,
+        metadata: { moduleCount: topic._count.modules, slug: topic.slug },
+      },
+    });
+  });
+  return c.body(null, 204);
 });
 
 app.get("/api/v1/admin/modules", async (c) => {
@@ -3442,16 +3601,18 @@ const quizConfigurationInput = z.object({
   randomizeQuestions: z.boolean().optional(),
   randomizeOptions: z.boolean().optional(),
 });
-const quizInput = z
-  .object({
-    lessonId: z.string().uuid(),
-    title: z.string().trim().min(1).max(200),
-    passingScore: z.number().int().min(0).max(100),
-    maxAttempts: z.number().int().min(1).max(100).nullable(),
-    configuration: quizConfigurationInput.optional(),
-    questions: z.array(quizQuestionInput).min(1).max(100),
-  })
-  .superRefine(({ questions }, context) => {
+const quizBaseInput = z.object({
+  lessonId: z.string().uuid(),
+  title: z.string().trim().min(1).max(200),
+  passingScore: z.number().int().min(0).max(100),
+  maxAttempts: z.number().int().min(1).max(100).nullable(),
+  configuration: quizConfigurationInput.optional(),
+  questions: z.array(quizQuestionInput).min(1).max(100),
+});
+const validateQuizQuestions = (
+  { questions }: Pick<z.output<typeof quizBaseInput>, "questions">,
+  context: z.RefinementCtx,
+) => {
     if (
       new Set(questions.map((question) => question.order)).size !==
       questions.length
@@ -3533,7 +3694,11 @@ const quizInput = z
         });
       }
     });
-  });
+};
+const quizInput = quizBaseInput.superRefine(validateQuizQuestions);
+const quizUpdateInput = quizBaseInput
+  .omit({ lessonId: true })
+  .superRefine(validateQuizQuestions);
 
 app.get("/api/v1/admin/quizzes", async (c) => {
   const auth = await requirePermission(c, "content.view");
@@ -3645,7 +3810,7 @@ app.post("/api/v1/admin/quizzes", async (c) => {
 app.patch("/api/v1/admin/quizzes/:id", async (c) => {
   const auth = await requirePermission(c, "content.edit");
   if ("denied" in auth) return auth.denied;
-  const body = await validatedJson(c, quizInput.omit({ lessonId: true }));
+  const body = await validatedJson(c, quizUpdateInput);
   if ("denied" in body) return body.denied;
   const quiz = await prisma.quiz.findUnique({
     where: { id: c.req.param("id") },
@@ -3655,12 +3820,12 @@ app.patch("/api/v1/admin/quizzes/:id", async (c) => {
   const attempts = await prisma.quizAttempt.count({
     where: { quizId: quiz.id },
   });
-  if (quiz.status !== "DRAFT" || attempts > 0) {
+  if (attempts > 0) {
     return c.json(
       {
         error: "IMMUTABLE_VERSION",
         message:
-          "Published or attempted quizzes are immutable. Create a new version instead.",
+          "Quizzes with learner attempts are immutable. Create a new version instead.",
       },
       409,
     );
@@ -3699,6 +3864,44 @@ app.patch("/api/v1/admin/quizzes/:id", async (c) => {
     },
   });
   return c.json(updated);
+});
+
+app.delete("/api/v1/admin/quizzes/:id", async (c) => {
+  const auth = await requirePermission(c, "content.edit");
+  if ("denied" in auth) return auth.denied;
+  const quiz = await prisma.quiz.findUnique({
+    where: { id: c.req.param("id") },
+    include: { _count: { select: { attempts: true } } },
+  });
+  if (!quiz)
+    return c.json({ error: "NOT_FOUND", message: "Quiz not found." }, 404);
+  if (quiz._count.attempts > 0) {
+    return c.json(
+      {
+        error: "QUIZ_HAS_ATTEMPTS",
+        message:
+          "Quizzes with learner attempts cannot be deleted. Keep the version to preserve learner history.",
+      },
+      409,
+    );
+  }
+  await prisma.$transaction(async (transaction) => {
+    await transaction.quiz.delete({ where: { id: quiz.id } });
+    await transaction.auditLog.create({
+      data: {
+        actorId: auth.userId,
+        action: "QUIZ_DELETED",
+        resourceType: "quiz",
+        resourceId: quiz.id,
+        metadata: {
+          lessonId: quiz.lessonId,
+          title: quiz.title,
+          version: quiz.version,
+        },
+      },
+    });
+  });
+  return c.body(null, 204);
 });
 
 app.post("/api/v1/admin/quizzes/:id/publish", async (c) => {
