@@ -106,13 +106,8 @@ export default function OnboardingScreen() {
         {!loading && goals.length === 0 && !error && (
           <Text style={styles.subtitle}>No goals are available right now. Please try again later.</Text>
         )}
-        <Pressable
-          disabled={loading || saving || goals.length === 0 || selected.length === 0}
-          style={styles.button}
-          onPress={() => void save()}
-        >
-          <Text style={styles.buttonText}>{saving ? t("loading") : t("continue")}</Text>
-        </Pressable>
+      </ScrollView>
+      <View style={styles.footer}>
         {signInRequired && (
           <Pressable
             accessibilityRole="button"
@@ -121,7 +116,14 @@ export default function OnboardingScreen() {
             <Text style={styles.signIn}>Sign in</Text>
           </Pressable>
         )}
-      </ScrollView>
+        <Pressable
+          disabled={loading || saving || goals.length === 0 || selected.length === 0}
+          style={[styles.button, (loading || saving || goals.length === 0 || selected.length === 0) && styles.buttonDisabled]}
+          onPress={() => void save()}
+        >
+          <Text style={styles.buttonText}>{saving ? t("loading") : t("continue")}</Text>
+        </Pressable>
+      </View>
       <PageStickyHeader
         scrollY={scrollY}
         title="What would you like to grow?"
@@ -149,7 +151,9 @@ const styles = StyleSheet.create({
   goalText: { color: colors.forest, fontWeight: "700" },
   goalTextSelected: { color: colors.forest },
   goalDescription: { color: colors.inkMuted, marginTop: 5, fontSize: 13 },
-  button: { height: 56, borderRadius: 16, backgroundColor: colors.forest, alignItems: "center", justifyContent: "center", marginTop: "auto" },
+  footer: { backgroundColor: colors.supportingNeutral, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.parchmentBorder },
+  button: { height: 56, borderRadius: 16, backgroundColor: colors.forest, alignItems: "center", justifyContent: "center" },
+  buttonDisabled: { opacity: 0.45 },
   buttonText: { color: "white", fontWeight: "800", fontSize: 17 },
   signIn: { color: colors.forest, textAlign: "center", padding: 12, fontWeight: "700" },
 });

@@ -91,6 +91,7 @@ export default function AssessmentScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [consented, setConsented] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(false);
   const [guardianEmail, setGuardianEmail] = useState("");
   const [guardianStatus, setGuardianStatus] = useState<string | null>(null);
 
@@ -114,7 +115,9 @@ export default function AssessmentScreen() {
         }),
       ]);
       setAssessment(detail);
-      setConsented(consents.some((consent) => consent.consentType === "sensitive_assessment" && consent.granted && !consent.withdrawnAt));
+      const hasConsent = consents.some((consent) => consent.consentType === "sensitive_assessment" && consent.granted && !consent.withdrawnAt);
+      setConsented(hasConsent);
+      setConsentChecked(hasConsent);
       setPhase("intro");
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
@@ -131,7 +134,7 @@ export default function AssessmentScreen() {
   }, [load]);
 
   const begin = async () => {
-    if (!assessment) return;
+    if (!assessment || busy) return;
     setBusy(true);
     setError(null);
     setGuardianStatus(null);
@@ -146,6 +149,7 @@ export default function AssessmentScreen() {
           }),
         });
         setConsented(true);
+        setConsentChecked(true);
       }
       const created = await apiRequest<Attempt>(`/api/v1/assessments/${assessment.id}/attempts`, { method: "POST" });
       setAttempt(created);
@@ -164,6 +168,12 @@ export default function AssessmentScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const toggleConsent = () => {
+    if (consented) return;
+    setConsentChecked(true);
+    void begin();
   };
 
   const requestGuardianConsent = async () => {
@@ -316,21 +326,22 @@ export default function AssessmentScreen() {
               <Bullet text="If you are under 18, a guardian verification step is required before starting." />
               <Pressable
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: consented }}
-                style={[styles.consentRow, consented && styles.consentRowChecked]}
-                onPress={() => setConsented((value) => !value)}
+                accessibilityState={{ checked: consentChecked, disabled: busy }}
+                disabled={busy}
+                style={[styles.consentRow, consentChecked && styles.consentRowChecked]}
+                onPress={toggleConsent}
               >
-                <View style={[styles.checkbox, consented && styles.checkboxChecked]}><Text style={styles.checkboxText}>{consented ? "✓" : ""}</Text></View>
+                <View style={[styles.checkbox, consentChecked && styles.checkboxChecked]}><Text style={styles.checkboxText}>{consentChecked ? "✓" : ""}</Text></View>
                 <Text style={styles.consentText}>
                   I understand this is an educational reflection, not a clinical assessment, and I consent to answer sensitive questions.
                 </Text>
               </Pressable>
               <Pressable
-                disabled={busy || !consented}
-                style={[styles.primary, (!consented || busy) && styles.disabled]}
+                disabled={busy || !consentChecked}
+                style={[styles.primary, (!consentChecked || busy) && styles.disabled]}
                 onPress={() => void begin()}
               >
-                <Text style={styles.primaryText}>{busy ? t("loading") : "Begin reflection"}</Text>
+                <Text style={styles.primaryText}>{busy ? t("loading") : consentChecked ? "Begin reflection" : "Check the box to begin"}</Text>
               </Pressable>
             </View>
             <Pressable onPress={() => router.push("/privacy")}><Text style={styles.link}>Read the privacy notice</Text></Pressable>
