@@ -4,6 +4,7 @@ import { Archive, ArchiveRestore, Eye, Pencil, Plus } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AdminApiError, adminApi } from "../../lib/api";
 import { CmsDrawer } from "../components/cms-drawer";
+import { PaginationControls, usePagination } from "../components/cms-pagination";
 
 type Translation = { locale: string; title: string; description?: string | null; objectives?: string[] };
 type Lesson = { id: string; slug: string; order: number; status: string; translations: Translation[] };
@@ -31,6 +32,8 @@ export default function CoursesPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState<string | null>(null);
+  const revisionsPagination = usePagination(revisions);
+  const coursesPagination = usePagination(courses);
 
   const openCourseDrawer = (course: Course, mode: "view" | "edit" | "status") => {
     setError(null);
@@ -245,7 +248,7 @@ export default function CoursesPage() {
       <section className="queue">
         <div className="sectionHead"><div><p className="eyebrow">CONTENT WORKFLOW</p><h2>Revision queue</h2></div><span>{revisions.length} revisions</span></div>
         {revisions.length === 0 && !loading && <p className="muted">There are no revisions. New module and lesson drafts appear here.</p>}
-        {revisions.map((revision) => {
+        {revisionsPagination.items.map((revision) => {
           const action = revision.status === "DRAFT" ? "Submit for review"
             : revision.status === "IN_REVIEW" ? "Approve"
               : revision.status === "APPROVED" ? "Publish" : null;
@@ -258,8 +261,9 @@ export default function CoursesPage() {
             </div>
           );
         })}
+        <PaginationControls pagination={revisionsPagination} />
       </section>
-      {courses.map((course) => {
+      {coursesPagination.items.map((course) => {
         const title = courseTitle(course);
         return (
           <section className="course" key={course.id}>
@@ -298,6 +302,7 @@ export default function CoursesPage() {
           </section>
         );
       })}
+      <PaginationControls pagination={coursesPagination} />
       {moduleCreateCourse && (
         <CmsDrawer
           eyebrow="New module"

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminApiError, adminApi } from "../lib/api";
+import { PaginationControls, usePagination } from "./components/cms-pagination";
 
 type Dashboard = { courses: number; modules: number; lessons: number; drafts: number; pendingReview: number; publishedRevisions: number };
 type Course = { id: string; slug: string; status: string; translations: Array<{ locale: string; title: string }> };
@@ -14,6 +15,8 @@ export default function DashboardPage() {
   const [revisions, setRevisions] = useState<Revision[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const coursesPagination = usePagination(courses);
+  const revisionsPagination = usePagination(revisions);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -60,17 +63,19 @@ export default function DashboardPage() {
             <div className="columns">
               <div className="panel">
                 <div className="panelHead"><div><p className="eyebrow">Library</p><h2>Courses</h2></div><Link href="/courses">View all</Link></div>
-                {courses.length ? courses.map((course) => (
+                {courses.length ? coursesPagination.items.map((course) => (
                   <Link key={course.id} className="courseRow" href="/courses">
                     <span><strong>{course.translations.find((item) => item.locale === "am")?.title ?? course.slug}</strong><small>{course.slug} · {course.status.toLowerCase()}</small></span><span>›</span>
                   </Link>
                 )) : <p className="muted">No courses returned by the API.</p>}
+                <PaginationControls pagination={coursesPagination} />
               </div>
               <div className="panel">
                 <div className="panelHead"><div><p className="eyebrow">Workflow</p><h2>Needs attention</h2></div></div>
-                {revisions.length ? revisions.map((revision) => (
+                {revisions.length ? revisionsPagination.items.map((revision) => (
                   <div key={revision.id} className="revisionRow"><strong>{revision.contentType} · {revision.locale}</strong><span>v{revision.version} · {revision.status.replace("_", " ")}</span></div>
                 )) : <p className="muted">No revisions are waiting for review or publication.</p>}
+                <PaginationControls pagination={revisionsPagination} />
               </div>
             </div>
           </>

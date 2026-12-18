@@ -19,6 +19,7 @@ import {
 import { FormEvent, Fragment, useCallback, useEffect, useState } from "react";
 import { AdminApiError, adminApi } from "../../lib/api";
 import { CmsDrawer } from "./cms-drawer";
+import { PaginationControls, usePagination } from "./cms-pagination";
 
 type Translation = {
   locale: string;
@@ -400,6 +401,7 @@ export function ModulesPage() {
   const [flowCards, setFlowCards] = useState<ModuleFlowCard[]>([]);
   const [flowLocale, setFlowLocale] = useState<FlowLocale>("am");
   const [flowShowErrors, setFlowShowErrors] = useState(false);
+  const pagination = usePagination(modules);
 
   const closeModuleDrawer = useCallback(() => {
     setActiveModule(null);
@@ -1250,6 +1252,7 @@ export function ModulesPage() {
               Refresh
             </button>
           </div>
+          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading modules…</p>
           ) : modules.length === 0 ? (
@@ -1271,7 +1274,7 @@ export function ModulesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {modules.map((module) => (
+                  {pagination.items.map((module) => (
                     <tr key={module.id}>
                       <td>
                         <strong>
@@ -1718,6 +1721,7 @@ export function TopicsPage() {
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const pagination = usePagination(topics);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1887,6 +1891,7 @@ export function TopicsPage() {
               Refresh
             </button>
           </div>
+          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading topics…</p>
           ) : topics.length === 0 ? (
@@ -1908,7 +1913,7 @@ export function TopicsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {topics.map((topic) => (
+                  {pagination.items.map((topic) => (
                     <tr key={topic.id}>
                       <td>
                         <strong>{titleOf(topic.translations)}</strong>
@@ -2245,6 +2250,7 @@ export function LessonsPage() {
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const pagination = usePagination(lessons);
 
   const closeLessonDrawer = useCallback(() => setLessonDrawer(null), []);
 
@@ -2462,6 +2468,7 @@ export function LessonsPage() {
               Refresh
             </button>
           </div>
+          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading lessons…</p>
           ) : lessons.length === 0 ? (
@@ -2483,7 +2490,7 @@ export function LessonsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {lessons.map((lesson) => (
+                  {pagination.items.map((lesson) => (
                     <tr key={lesson.id}>
                       <td>
                         <strong>
@@ -2902,6 +2909,7 @@ export function RevisionsPage() {
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const pagination = usePagination(revisions);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -2980,6 +2988,7 @@ export function RevisionsPage() {
             </select>
           </label>
         </div>
+        <PaginationControls pagination={pagination} />
         {loading ? (
           <p className="cmsMuted">Loading revision history…</p>
         ) : revisions.length === 0 ? (
@@ -2998,7 +3007,7 @@ export function RevisionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {revisions.map((revision) => {
+                {pagination.items.map((revision) => {
                   const action =
                     revision.status === "DRAFT"
                       ? "Submit for review"
@@ -3205,6 +3214,7 @@ export function QuizzesPage() {
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const pagination = usePagination(quizzes);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -3742,6 +3752,7 @@ export function QuizzesPage() {
               Refresh
             </button>
           </div>
+          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading quizzes…</p>
           ) : quizzes.length === 0 ? (
@@ -3761,7 +3772,7 @@ export function QuizzesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {quizzes.map((quiz) => (
+                  {pagination.items.map((quiz) => (
                     <tr key={quiz.id}>
                       <td>
                         <strong>{quiz.title}</strong>
@@ -4107,6 +4118,7 @@ export function AssessmentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const pagination = usePagination(assessments);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -4307,6 +4319,7 @@ export function AssessmentsPage() {
               Refresh
             </button>
           </div>
+          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading assessments…</p>
           ) : assessments.length === 0 ? (
@@ -4327,7 +4340,7 @@ export function AssessmentsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {assessments.map((assessment) => (
+                  {pagination.items.map((assessment) => (
                     <tr key={assessment.id}>
                       <td>
                         <strong>{assessment.title}</strong>
@@ -4924,6 +4937,7 @@ export function TranslationsPage() {
       target.slug.toLowerCase().includes(filter.toLowerCase()) ||
       target.title.toLowerCase().includes(filter.toLowerCase()),
   );
+  const pagination = usePagination(visible);
 
   return (
     <Page
@@ -4952,13 +4966,14 @@ export function TranslationsPage() {
             </select>
           </label>
         </div>
+        <PaginationControls pagination={pagination} />
         {loading ? (
           <p className="cmsMuted">Loading translation coverage…</p>
         ) : visible.length === 0 ? (
           <p className="cmsMuted">No content matches this filter.</p>
         ) : (
           <div className="cmsStack">
-            {visible.map((target) => (
+            {pagination.items.map((target) => (
               <article className="cmsCard" key={`${target.type}-${target.id}`}>
                 <div className="cmsCardHeader">
                   <div>
@@ -5055,6 +5070,7 @@ export function MediaPage() {
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const pagination = usePagination(assets);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -5170,6 +5186,7 @@ export function MediaPage() {
               </select>
             </label>
           </div>
+          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading assets…</p>
           ) : assets.length === 0 ? (
@@ -5188,7 +5205,7 @@ export function MediaPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {assets.map((asset) => (
+                  {pagination.items.map((asset) => (
                     <tr key={asset.id}>
                       <td>
                         <strong>{asset.fileName}</strong>
@@ -5421,6 +5438,7 @@ export function EditorsPage() {
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const pagination = usePagination(data.users);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -5568,6 +5586,7 @@ export function EditorsPage() {
                 <h2>{data.users.length} accounts</h2>
               </div>
             </div>
+            <PaginationControls pagination={pagination} />
             {data.users.length === 0 ? (
               <p className="cmsMuted">No user accounts found.</p>
             ) : (
@@ -5582,7 +5601,7 @@ export function EditorsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.users.map((user) => (
+                    {pagination.items.map((user) => (
                       <tr key={user.id}>
                         <td>
                           <strong>
@@ -5842,6 +5861,7 @@ export function LearningPathsPage() {
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const pagination = usePagination(paths);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -6084,6 +6104,7 @@ export function LearningPathsPage() {
               Refresh
             </button>
           </div>
+          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading learning paths…</p>
           ) : paths.length === 0 ? (
@@ -6101,7 +6122,7 @@ export function LearningPathsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {paths.map((path) => (
+                  {pagination.items.map((path) => (
                     <tr key={path.id}>
                       <td>
                         <strong>{path.name}</strong>
@@ -6351,6 +6372,10 @@ export function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const translationPagination = usePagination(
+    data?.translationCompleteness.modules ?? [],
+  );
+  const auditPagination = usePagination(data?.recentAudit ?? []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -6495,6 +6520,7 @@ export function AnalyticsPage() {
                 {data.translationCompleteness.totalLessons} lessons have both
                 Amharic and English content.
               </p>
+              <PaginationControls pagination={translationPagination} />
               <div className="cmsTableWrap">
                 <table className="cmsTable">
                   <thead>
@@ -6507,7 +6533,7 @@ export function AnalyticsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.translationCompleteness.modules.map((module) => (
+                    {translationPagination.items.map((module) => (
                       <tr key={module.id}>
                         <td>
                           <strong>{module.title}</strong>
@@ -6540,11 +6566,12 @@ export function AnalyticsPage() {
                   <h2>Recent editorial actions</h2>
                 </div>
               </div>
+              <PaginationControls pagination={auditPagination} />
               {data.recentAudit.length === 0 ? (
                 <p className="cmsMuted">No audit entries yet.</p>
               ) : (
                 <ul className="cmsAuditList">
-                  {data.recentAudit.map((entry) => (
+                  {auditPagination.items.map((entry) => (
                     <li key={entry.id}>
                       <strong>{entry.action.replaceAll("_", " ")}</strong>
                       <span>

@@ -375,6 +375,17 @@ select {
 .cmsTableWrap {
   overflow-x: auto;
 }
+.cmsPagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+.cmsPagination .cmsActions {
+  align-items: center;
+}
 .cmsTable {
   width: 100%;
   border-collapse: collapse;
