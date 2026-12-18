@@ -344,6 +344,13 @@ select {
   font-weight: 750;
   cursor: pointer;
 }
+.cmsHeaderAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  white-space: nowrap;
+}
 .cmsPrimary {
   color: white;
   background: var(--forest);

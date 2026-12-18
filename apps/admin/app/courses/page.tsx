@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, Eye, Pencil } from "lucide-react";
+import { Archive, ArchiveRestore, Eye, Pencil, Plus } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AdminApiError, adminApi } from "../../lib/api";
 import { CmsDrawer } from "../components/cms-drawer";
@@ -11,14 +11,32 @@ type Module = { id: string; slug: string; order: number; status: string; transla
 type Course = { id: string; slug: string; order: number; status: string; translations: Translation[]; modules: Module[] };
 type Revision = { id: string; contentType: string; contentId: string; locale: string; version: number; status: string; payload: Record<string, unknown> };
 
+function courseTranslation(course: Course, locale: string) {
+  return course.translations.find((item) => item.locale === locale);
+}
+
+function courseTitle(course: Course) {
+  return courseTranslation(course, "am")?.title ?? course.slug;
+}
+
 export default function CoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [revisions, setRevisions] = useState<Revision[]>([]);
-  const [courseDrawer, setCourseDrawer] = useState<{ course: Course; mode: "view" | "settings" | "status" } | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [moduleCreateCourseId, setModuleCreateCourseId] = useState<string | null>(null);
+  const [lessonCreateModuleId, setLessonCreateModuleId] = useState<string | null>(null);
+  const [courseDrawer, setCourseDrawer] = useState<{ course: Course; mode: "view" | "edit" | "status" } | null>(null);
   const [activeRevision, setActiveRevision] = useState<Revision | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState<string | null>(null);
+
+  const openCourseDrawer = (course: Course, mode: "view" | "edit" | "status") => {
+    setError(null);
+    setNotice(null);
+    setCourseDrawer({ course, mode });
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -112,9 +130,36 @@ export default function CoursesPage() {
         }),
       });
       formElement.reset();
+      setCreateOpen(false);
+      setNotice("Course draft created.");
       await load();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not create course.");
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const saveCourseTranslation = async (event: FormEvent<HTMLFormElement>, course: Course) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setWorking(course.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/courses/${course.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          locale: String(form.get("locale")),
+          title: String(form.get("title")),
+          description: String(form.get("description")),
+        }),
+      });
+      await load();
+      setNotice("Course translation saved as a draft revision. Review and publish it from Revision history.");
+      setCourseDrawer(null);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not save the course translation.");
     } finally {
       setWorking(null);
     }
@@ -125,6 +170,7 @@ export default function CoursesPage() {
     const form = new FormData(event.currentTarget);
     setWorking(course.id);
     setError(null);
+    setNotice(null);
     try {
       await adminApi(`/api/v1/admin/courses/${course.id}/settings`, {
         method: "PATCH",
@@ -133,6 +179,7 @@ export default function CoursesPage() {
         }),
       });
       await load();
+      setNotice("Course settings updated.");
       setCourseDrawer(null);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not update course.");
@@ -144,12 +191,14 @@ export default function CoursesPage() {
   const updateCourseStatus = async (course: Course, status: "DRAFT" | "ARCHIVED") => {
     setWorking(course.id);
     setError(null);
+    setNotice(null);
     try {
       await adminApi(`/api/v1/admin/courses/${course.id}/settings`, {
         method: "PATCH",
         body: JSON.stringify({ order: course.order, status }),
       });
       await load();
+      setNotice(status === "ARCHIVED" ? "Course archived." : "Course restored as a draft.");
       setCourseDrawer(null);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not update course status.");
@@ -158,24 +207,41 @@ export default function CoursesPage() {
     }
   };
 
+  const moduleCreateCourse = moduleCreateCourseId
+    ? courses.find((course) => course.id === moduleCreateCourseId) ?? null
+    : null;
+  const lessonCreateModule = (() => {
+    if (!lessonCreateModuleId) return null;
+    for (const course of courses) {
+      const module = course.modules.find((item) => item.id === lessonCreateModuleId);
+      if (module) return module;
+    }
+    return null;
+  })();
+
   return (
     <main className="page">
       <header className="heading">
         <div><p className="eyebrow">COURSES</p><h1>Course library</h1><p className="muted">Manage Amharic modules and lessons and review content revisions.</p></div>
-        <button type="button" className="secondary" onClick={() => void load()}>Refresh</button>
+        <div className="cmsRowActions">
+          <button type="button" className="secondary" onClick={() => void load()}>Refresh</button>
+          <button
+            type="button"
+            className="cmsPrimary cmsHeaderAction"
+            onClick={() => {
+              setError(null);
+              setNotice(null);
+              setCreateOpen(true);
+            }}
+          >
+            <Plus size={16} aria-hidden="true" />
+            Create course
+          </button>
+        </div>
       </header>
       {error && <p className="error" role="alert">{error}</p>}
+      {notice && <p className="notice" role="status">{notice}</p>}
       {loading && <p>Loading courses…</p>}
-      <section className="queue">
-        <div className="sectionHead"><div><p className="eyebrow">Course setup</p><h2>Create a course</h2></div></div>
-        <form className="form" onSubmit={(event) => void createCourse(event)}>
-          <input required name="slug" pattern="[a-z0-9-]+" placeholder="Course slug" aria-label="Course slug" />
-          <select name="locale" aria-label="Initial language" defaultValue="am"><option value="am">Amharic</option><option value="en">English</option></select>
-          <input required name="title" placeholder="Course title" aria-label="Course title" />
-          <textarea required name="description" placeholder="Course description" aria-label="Course description" />
-          <button type="submit" className="secondary" disabled={working !== null}>{working === "new-course" ? "Creating…" : "Create course draft"}</button>
-        </form>
-      </section>
       <section className="queue">
         <div className="sectionHead"><div><p className="eyebrow">CONTENT WORKFLOW</p><h2>Revision queue</h2></div><span>{revisions.length} revisions</span></div>
         {revisions.length === 0 && !loading && <p className="muted">There are no revisions. New module and lesson drafts appear here.</p>}
@@ -194,16 +260,17 @@ export default function CoursesPage() {
         })}
       </section>
       {courses.map((course) => {
-        const courseTitle = course.translations.find((item) => item.locale === "am")?.title ?? course.slug;
+        const title = courseTitle(course);
         return (
           <section className="course" key={course.id}>
             <div className="sectionHead">
-              <div><p className="eyebrow">{course.slug} · {course.status.toLowerCase()}</p><h2>{courseTitle}</h2></div>
+              <div><p className="eyebrow">{course.slug} · {course.status.toLowerCase()}</p><h2>{title}</h2></div>
               <div className="cmsRowActions">
                 <span>{course.modules.length} modules</span>
-                <button type="button" className="cmsIconButton" title="View course" aria-label={`View ${courseTitle}`} onClick={() => setCourseDrawer({ course, mode: "view" })}><Eye size={17} aria-hidden="true" /></button>
-                <button type="button" className="cmsIconButton" title="Edit course settings" aria-label={`Edit ${courseTitle} settings`} onClick={() => setCourseDrawer({ course, mode: "settings" })}><Pencil size={16} aria-hidden="true" /></button>
-                <button type="button" className="cmsIconButton" title={course.status === "ARCHIVED" ? "Restore course" : "Archive course"} aria-label={`${course.status === "ARCHIVED" ? "Restore" : "Archive"} ${courseTitle}`} onClick={() => setCourseDrawer({ course, mode: "status" })}>{course.status === "ARCHIVED" ? <ArchiveRestore size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}</button>
+                <button type="button" className="cmsSecondary cmsHeaderAction" onClick={() => { setError(null); setNotice(null); setModuleCreateCourseId(course.id); }}><Plus size={15} aria-hidden="true" />Add module</button>
+                <button type="button" className="cmsIconButton" title="View course" aria-label={`View ${title}`} onClick={() => openCourseDrawer(course, "view")}><Eye size={17} aria-hidden="true" /></button>
+                <button type="button" className="cmsIconButton" title="Edit course" aria-label={`Edit ${title}`} onClick={() => openCourseDrawer(course, "edit")}><Pencil size={16} aria-hidden="true" /></button>
+                <button type="button" className="cmsIconButton" title={course.status === "ARCHIVED" ? "Restore course" : "Archive course"} aria-label={`${course.status === "ARCHIVED" ? "Restore" : "Archive"} ${title}`} onClick={() => openCourseDrawer(course, "status")}>{course.status === "ARCHIVED" ? <ArchiveRestore size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}</button>
               </div>
             </div>
             {course.modules.map((module) => {
@@ -212,7 +279,10 @@ export default function CoursesPage() {
                 <article className="module" key={module.id}>
                   <div className="sectionHead">
                     <div><p className="eyebrow">MODULE {module.order} · {module.status.toLowerCase()}</p><h3>{moduleTitle}</h3></div>
-                    <span>{module.lessons.length} lessons</span>
+                    <div className="cmsRowActions">
+                      <span>{module.lessons.length} lessons</span>
+                      <button type="button" className="cmsSecondary cmsHeaderAction" onClick={() => { setError(null); setNotice(null); setLessonCreateModuleId(module.id); }}><Plus size={15} aria-hidden="true" />Add lesson</button>
+                    </div>
                   </div>
                   <ol className="lessons">
                     {module.lessons.map((lesson) => (
@@ -222,52 +292,191 @@ export default function CoursesPage() {
                       </li>
                     ))}
                   </ol>
-                  <LessonForm disabled={working === module.id} onSubmit={async (form) => {
-                    setWorking(module.id);
-                    setError(null);
-                    try { await createLesson(module, form); }
-                    catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Could not create lesson."); }
-                    finally { setWorking(null); }
-                  }} />
                 </article>
               );
             })}
-            <ModuleForm onSubmit={async (form) => {
-              setWorking(course.id);
-              setError(null);
-              try { await createModule(course, form); }
-              catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Could not create module."); }
-              finally { setWorking(null); }
-            }} disabled={working === course.id} />
           </section>
         );
       })}
-      {courseDrawer && (
+      {moduleCreateCourse && (
         <CmsDrawer
-          eyebrow={courseDrawer.mode === "view" ? "Course details" : courseDrawer.mode === "settings" ? "Course settings" : "Course status"}
-          title={courseDrawer.course.translations.find((item) => item.locale === "am")?.title ?? courseDrawer.course.slug}
+          eyebrow="New module"
+          title={`Add module to ${courseTitle(moduleCreateCourse)}`}
+          onClose={() => setModuleCreateCourseId(null)}
+        >
+          {error && <p className="error" role="alert">{error}</p>}
+          {notice && <p className="notice" role="status">{notice}</p>}
+          <ModuleForm
+            disabled={working === moduleCreateCourse.id}
+            onCancel={() => setModuleCreateCourseId(null)}
+            onSubmit={async (form) => {
+              setWorking(moduleCreateCourse.id);
+              setError(null);
+              setNotice(null);
+              try {
+                await createModule(moduleCreateCourse, form);
+                setModuleCreateCourseId(null);
+                setNotice("Module draft created.");
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : "Could not create module.");
+              } finally {
+                setWorking(null);
+              }
+            }}
+          />
+        </CmsDrawer>
+      )}
+      {lessonCreateModule && (
+        <CmsDrawer
+          eyebrow="New lesson"
+          title={`Add lesson to ${lessonCreateModule.translations.find((item) => item.locale === "am")?.title ?? lessonCreateModule.slug}`}
+          onClose={() => setLessonCreateModuleId(null)}
+        >
+          {error && <p className="error" role="alert">{error}</p>}
+          {notice && <p className="notice" role="status">{notice}</p>}
+          <LessonForm
+            disabled={working === lessonCreateModule.id}
+            onCancel={() => setLessonCreateModuleId(null)}
+            onSubmit={async (form) => {
+              setWorking(lessonCreateModule.id);
+              setError(null);
+              setNotice(null);
+              try {
+                await createLesson(lessonCreateModule, form);
+                setLessonCreateModuleId(null);
+                setNotice("Lesson draft created.");
+              } catch (requestError) {
+                setError(requestError instanceof Error ? requestError.message : "Could not create lesson.");
+              } finally {
+                setWorking(null);
+              }
+            }}
+          />
+        </CmsDrawer>
+      )}
+      {createOpen && (
+        <CmsDrawer
+          eyebrow="New course"
+          title="Create a course"
+          onClose={() => setCreateOpen(false)}
+        >
+          {error && <p className="error" role="alert">{error}</p>}
+          {notice && <p className="notice" role="status">{notice}</p>}
+          <form className="cmsForm" onSubmit={(event) => void createCourse(event)}>
+            <label className="cmsField">
+              Course slug
+              <input required name="slug" pattern="[a-z0-9-]+" placeholder="course-slug" />
+            </label>
+            <label className="cmsField">
+              Initial language
+              <select name="locale" defaultValue="am">
+                <option value="am">Amharic</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label className="cmsField full">
+              Title
+              <input required name="title" maxLength={160} placeholder="Course title" />
+            </label>
+            <label className="cmsField full">
+              Description
+              <textarea required name="description" maxLength={3000} placeholder="Course description" />
+            </label>
+            <div className="cmsActions">
+              <button
+                type="button"
+                className="cmsSecondary"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="cmsPrimary" disabled={working !== null}>
+                {working === "new-course" ? "Creating…" : "Create course draft"}
+              </button>
+            </div>
+          </form>
+        </CmsDrawer>
+      )}
+      {courseDrawer && (() => {
+        const drawerTranslation = courseTranslation(courseDrawer.course, "am");
+        return (
+        <CmsDrawer
+          eyebrow={courseDrawer.mode === "view" ? "Course details" : courseDrawer.mode === "edit" ? "Edit course" : "Course status"}
+          title={courseTitle(courseDrawer.course)}
           onClose={() => setCourseDrawer(null)}
         >
+          {error && <p className="error" role="alert">{error}</p>}
+          {notice && <p className="notice" role="status">{notice}</p>}
           {courseDrawer.mode === "view" && (
-            <section className="cmsDrawerSection">
+            <>
               <div className="cmsDrawerMeta">
                 <div><span>Status</span><strong>{courseDrawer.course.status}</strong></div>
                 <div><span>Order</span><strong>{courseDrawer.course.order}</strong></div>
                 <div><span>Modules</span><strong>{courseDrawer.course.modules.length}</strong></div>
               </div>
+              {courseDrawer.course.modules.length > 0 && (
+                <section className="cmsDrawerSection">
+                  <h3>Modules and lessons</h3>
+                  <ol className="lessons">
+                    {courseDrawer.course.modules.map((module) => (
+                      <li key={module.id}>
+                        <span>{module.order}. {module.translations.find((item) => item.locale === "am")?.title ?? module.slug} · {module.status.toLowerCase()}</span>
+                        <small>{module.lessons.length} {module.lessons.length === 1 ? "lesson" : "lessons"}</small>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
               {courseDrawer.course.translations.map((translation) => (
-                <div className="cmsDrawerSection" key={translation.locale}>
-                  <h3>{translation.title} · {translation.locale.toUpperCase()}</h3>
+                <section className="cmsDrawerSection" key={translation.locale}>
+                  <div className="cmsDrawerSectionHeader">
+                    <h3>{translation.title}</h3>
+                    <span className="cmsStatus">{translation.locale.toUpperCase()}</span>
+                  </div>
                   {translation.description && <p className="cmsDrawerText">{translation.description}</p>}
-                </div>
+                </section>
               ))}
-            </section>
+            </>
           )}
-          {courseDrawer.mode === "settings" && (
-            <form className="form" onSubmit={(event) => void saveCourseSettings(event, courseDrawer.course)}>
-              <label className="cmsField full">Order<input aria-label="Course order" type="number" min="0" max="10000" name="order" defaultValue={courseDrawer.course.order} /></label>
-              <button type="submit" className="secondary" disabled={working !== null}>{working === courseDrawer.course.id ? "Saving…" : "Save order"}</button>
-            </form>
+          {courseDrawer.mode === "edit" && (
+            <>
+              <section className="cmsDrawerSection">
+                <h3>Edit translation</h3>
+                <form className="cmsForm" onSubmit={(event) => void saveCourseTranslation(event, courseDrawer.course)}>
+                  <label className="cmsField full">Language
+                    <select
+                      name="locale"
+                      defaultValue="am"
+                      onChange={(event) => {
+                        const translation = courseTranslation(courseDrawer.course, event.target.value);
+                        const form = event.currentTarget.form;
+                        const titleInput = form?.elements.namedItem("title");
+                        const descriptionInput = form?.elements.namedItem("description");
+                        if (titleInput instanceof HTMLInputElement) titleInput.value = translation?.title ?? "";
+                        if (descriptionInput instanceof HTMLTextAreaElement) descriptionInput.value = translation?.description ?? "";
+                      }}
+                    >
+                      <option value="am">Amharic</option>
+                      <option value="en">English</option>
+                    </select>
+                  </label>
+                  <label className="cmsField full">Title<input name="title" required maxLength={160} defaultValue={drawerTranslation?.title ?? ""} /></label>
+                  <label className="cmsField full">Description<textarea name="description" required maxLength={3000} defaultValue={drawerTranslation?.description ?? ""} /></label>
+                  <div className="cmsActions">
+                    <button className="cmsPrimary" disabled={working === courseDrawer.course.id}>{working === courseDrawer.course.id ? "Saving…" : "Save revision"}</button>
+                  </div>
+                </form>
+              </section>
+              <section className="cmsDrawerSection">
+                <h3>Settings</h3>
+                <form className="cmsForm" onSubmit={(event) => void saveCourseSettings(event, courseDrawer.course)}>
+                  <label className="cmsField full">Order<input aria-label="Course order" type="number" min="0" max="10000" name="order" defaultValue={courseDrawer.course.order} /></label>
+                  <div className="cmsActions">
+                    <button type="submit" className="cmsPrimary" disabled={working === courseDrawer.course.id}>{working === courseDrawer.course.id ? "Saving…" : "Save settings"}</button>
+                  </div>
+                </form>
+              </section>
+            </>
           )}
           {courseDrawer.mode === "status" && (
             <section className="cmsDrawerSection">
@@ -279,7 +488,8 @@ export default function CoursesPage() {
             </section>
           )}
         </CmsDrawer>
-      )}
+        );
+      })()}
       {activeRevision && (
         <CmsDrawer
           eyebrow={`${activeRevision.contentType} · ${activeRevision.locale.toUpperCase()} · v${activeRevision.version}`}
@@ -299,41 +509,45 @@ export default function CoursesPage() {
         </CmsDrawer>
       )}
       <style>{`
-        .page{width:100%;max-width:none;margin:0;padding:32px 28px 64px}.heading,.sectionHead{display:flex;align-items:center;justify-content:space-between;gap:14px}.heading h1,.sectionHead h2,.sectionHead h3{margin:0}.eyebrow{color:#9d4638;font-size:12px;font-weight:800;margin:0 0 6px}.muted{color:#777}.queue,.course{background:#fff;border:1px solid #e8e4d8;border-radius:18px;padding:20px;margin-top:22px}.queue .sectionHead,.course>.sectionHead{margin-bottom:14px}.revision{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #eee}.revision>div{display:grid;gap:4px;flex:1;min-width:0}.revision small{color:#777}.status{border-radius:100px;background:#eee;padding:5px 9px;font-size:12px;text-transform:capitalize;white-space:nowrap}.status.in_review{background:#fff1d3}.status.approved{background:#e5f1e9}.status.published{background:#dcece4}.secondary{border:1px solid #173d32;background:white;color:#173d32;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer}.secondary:disabled{opacity:.5}.module{background:#f8f7f2;border:1px solid #ebe8de;border-radius:14px;padding:16px;margin-top:12px}.module h3{font-size:17px}.lessons{padding-left:22px}.lessons li{padding:7px 0;color:#333}.lessons li span:last-child{float:right;color:#777}.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:12px}.form input,.form textarea{width:100%;border:1px solid #dedccf;border-radius:9px;padding:10px}.form textarea{grid-column:span 2;min-height:80px;resize:vertical}.form button{justify-self:start}.error{background:#fde9e5;color:#8f3024;padding:12px;border-radius:12px}
+        .page{width:100%;max-width:none;margin:0;padding:32px 28px 64px}.heading,.sectionHead{display:flex;align-items:center;justify-content:space-between;gap:14px}.heading h1,.sectionHead h2,.sectionHead h3{margin:0}.eyebrow{color:#9d4638;font-size:12px;font-weight:800;margin:0 0 6px}.muted{color:#777}.queue,.course{background:#fff;border:1px solid #e8e4d8;border-radius:18px;padding:20px;margin-top:22px}.queue .sectionHead,.course>.sectionHead{margin-bottom:14px}.revision{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #eee}.revision>div{display:grid;gap:4px;flex:1;min-width:0}.revision small{color:#777}.status{border-radius:100px;background:#eee;padding:5px 9px;font-size:12px;text-transform:capitalize;white-space:nowrap}.status.in_review{background:#fff1d3}.status.approved{background:#e5f1e9}.status.published{background:#dcece4}.secondary{border:1px solid #173d32;background:white;color:#173d32;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer}.secondary:disabled{opacity:.5}.module{background:#f8f7f2;border:1px solid #ebe8de;border-radius:14px;padding:16px;margin-top:12px}.module h3{font-size:17px}.lessons{padding-left:22px}.lessons li{padding:7px 0;color:#333}.lessons li span:last-child{float:right;color:#777}.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:12px}.form input,.form textarea{width:100%;border:1px solid #dedccf;border-radius:9px;padding:10px}.form textarea{grid-column:span 2;min-height:80px;resize:vertical}.form button{justify-self:start}.error{background:#fde9e5;color:#8f3024;padding:12px;border-radius:12px}.notice{background:#e7f2ea;color:#24563f;padding:12px;border-radius:12px}
         @media(max-width:650px){.page{padding:22px 14px}.revision{flex-wrap:wrap}.form{grid-template-columns:1fr}.form textarea{grid-column:auto}.heading{align-items:flex-start}}
       `}</style>
     </main>
   );
 }
 
-function ModuleForm({ disabled, onSubmit }: { disabled: boolean; onSubmit: (data: { slug: string; title: string; description: string }) => Promise<void> }) {
+function ModuleForm({ disabled, onSubmit, onCancel }: { disabled: boolean; onCancel: () => void; onSubmit: (data: { slug: string; title: string; description: string }) => Promise<void> }) {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     await onSubmit({ slug: String(form.get("slug")), title: String(form.get("title")), description: String(form.get("description")) });
-    formElement.reset();
   };
-  return <form className="form" onSubmit={(event) => void submit(event)}>
-    <input required name="slug" pattern="[a-z0-9-]+" placeholder="Module slug (e.g. module-9)" aria-label="Module slug" />
-    <input required name="title" placeholder="Amharic module title" aria-label="Module title" />
-    <textarea name="description" placeholder="Module description" aria-label="Module description" />
-    <button className="secondary" disabled={disabled}>Add module draft</button>
+  return <form className="cmsForm" onSubmit={(event) => void submit(event)}>
+    <label className="cmsField">Slug<input required name="slug" pattern="[a-z0-9-]+" placeholder="module-9" /></label>
+    <label className="cmsField">Amharic title<input required name="title" /></label>
+    <label className="cmsField full">Description<textarea name="description" /></label>
+    <div className="cmsActions">
+      <button type="button" className="cmsSecondary" onClick={onCancel}>Cancel</button>
+      <button className="cmsPrimary" disabled={disabled}>Add module draft</button>
+    </div>
   </form>;
 }
 
-function LessonForm({ disabled, onSubmit }: { disabled: boolean; onSubmit: (data: { slug: string; title: string; content: string }) => Promise<void> }) {
+function LessonForm({ disabled, onSubmit, onCancel }: { disabled: boolean; onCancel: () => void; onSubmit: (data: { slug: string; title: string; content: string }) => Promise<void> }) {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     await onSubmit({ slug: String(form.get("slug")), title: String(form.get("title")), content: String(form.get("content")) });
-    formElement.reset();
   };
-  return <form className="form" onSubmit={(event) => void submit(event)}>
-    <input required name="slug" pattern="[a-z0-9-]+" placeholder="Lesson slug" aria-label="Lesson slug" />
-    <input required name="title" placeholder="Amharic lesson title" aria-label="Lesson title" />
-    <textarea required name="content" placeholder="Lesson body (plain text)" aria-label="Lesson body" />
-    <button className="secondary" disabled={disabled}>Add lesson draft</button>
+  return <form className="cmsForm" onSubmit={(event) => void submit(event)}>
+    <label className="cmsField">Slug<input required name="slug" pattern="[a-z0-9-]+" placeholder="lesson-name" /></label>
+    <label className="cmsField">Amharic title<input required name="title" /></label>
+    <label className="cmsField full">Lesson body (plain text)<textarea required name="content" /></label>
+    <div className="cmsActions">
+      <button type="button" className="cmsSecondary" onClick={onCancel}>Cancel</button>
+      <button className="cmsPrimary" disabled={disabled}>Add lesson draft</button>
+    </div>
   </form>;
 }

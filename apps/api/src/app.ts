@@ -969,6 +969,7 @@ app.get("/api/v1/courses", async (c) => {
         include: {
           translations: true,
           topics: {
+            where: { topic: { status: "PUBLISHED" } },
             include: { topic: { include: { translations: true } } },
           },
           lessons: {
@@ -1013,6 +1014,7 @@ app.get("/api/v1/courses", async (c) => {
 app.get("/api/v1/topics", async (c) => {
   const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
   const topics = await prisma.topic.findMany({
+    where: { status: "PUBLISHED" },
     orderBy: { order: "asc" },
     include: {
       translations: true,
@@ -1085,6 +1087,7 @@ app.get("/api/v1/courses/:id", async (c) => {
         include: {
           translations: true,
           topics: {
+            where: { topic: { status: "PUBLISHED" } },
             include: { topic: { include: { translations: true } } },
           },
           lessons: {
@@ -1129,6 +1132,7 @@ app.get("/api/v1/modules", async (c) => {
     include: {
       translations: true,
       topics: {
+        where: { topic: { status: "PUBLISHED" } },
         include: { topic: { include: { translations: true } } },
       },
       lessons: {
@@ -1168,6 +1172,7 @@ app.get("/api/v1/modules/:id", async (c) => {
     include: {
       translations: true,
       topics: {
+        where: { topic: { status: "PUBLISHED" } },
         include: { topic: { include: { translations: true } } },
       },
       lessons: {
@@ -2828,6 +2833,7 @@ app.post("/api/v1/admin/topics", async (c) => {
       data: {
         slug: input.slug,
         order: input.order,
+        status: "PUBLISHED",
         translations: {
           create: input.translations.map((translation) => ({
             locale: translation.locale,
@@ -2904,6 +2910,45 @@ app.patch("/api/v1/admin/topics/:id", async (c) => {
         action: "TOPIC_UPDATED",
         resourceType: "topic",
         resourceId: topic.id,
+      },
+    });
+    return saved;
+  });
+  return c.json(updated);
+});
+
+app.patch("/api/v1/admin/topics/:id/settings", async (c) => {
+  const auth = await requirePermission(c, "content.edit");
+  if ("denied" in auth) return auth.denied;
+  const body = await validatedJson(
+    c,
+    z.object({
+      status: z.enum(["PUBLISHED", "ARCHIVED"]),
+    }),
+  );
+  if ("denied" in body) return body.denied;
+  const topic = await prisma.topic.findUnique({
+    where: { id: c.req.param("id") },
+    select: { id: true },
+  });
+  if (!topic)
+    return c.json({ error: "NOT_FOUND", message: "Topic not found." }, 404);
+  const updated = await prisma.$transaction(async (transaction) => {
+    const saved = await transaction.topic.update({
+      where: { id: topic.id },
+      data: { status: body.input.status },
+      include: {
+        translations: true,
+        _count: { select: { modules: true } },
+      },
+    });
+    await transaction.auditLog.create({
+      data: {
+        actorId: auth.userId,
+        action: "TOPIC_SETTINGS_UPDATED",
+        resourceType: "topic",
+        resourceId: topic.id,
+        metadata: { status: body.input.status },
       },
     });
     return saved;
@@ -3110,6 +3155,14 @@ app.patch("/api/v1/admin/courses/:id", async (c) => {
       locale: body.input.locale,
       authorId: auth.userId,
       payload: body.input,
+    },
+  });
+  await prisma.auditLog.create({
+    data: {
+      actorId: auth.userId,
+      action: "COURSE_REVISION_CREATED",
+      resourceType: "revision",
+      resourceId: revision.id,
     },
   });
   return c.json(revision, 201);

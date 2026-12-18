@@ -41,7 +41,7 @@ CMS. The schema stores descriptive scores and bands, not diagnoses.
 | Model | Purpose |
 | --- | --- |
 | `Course`, `CourseTranslation` | Course structure and localized text. |
-| `Topic`, `TopicTranslation` | Bilingual topic categories with slug, order, and module links. |
+| `Topic`, `TopicTranslation` | Bilingual topic categories with slug, order, `ContentStatus` (default `PUBLISHED`), and module links. |
 | `ModuleTopic` | Many-to-many assignment between modules and topic categories. |
 | `LearningModule`, `ModuleTranslation` | Modules, objectives, localized text, and the ordered `cardFlow` JSON sequence. |
 | `Lesson`, `LessonTranslation` | Lesson content blocks, key takeaways, localized text. |

@@ -84,6 +84,7 @@ describe("shared registration validation", () => {
       ["GET", "/api/v1/admin/topics"],
       ["POST", "/api/v1/admin/topics"],
       ["PATCH", "/api/v1/admin/topics/not-a-topic"],
+      ["PATCH", "/api/v1/admin/topics/not-a-topic/settings"],
       ["DELETE", "/api/v1/admin/topics/not-a-topic"],
       ["GET", "/api/v1/admin/lessons"],
       ["GET", "/api/v1/admin/quizzes"],

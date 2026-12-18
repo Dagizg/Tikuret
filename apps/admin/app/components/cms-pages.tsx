@@ -41,6 +41,7 @@ type TopicResource = {
   id: string;
   slug: string;
   order: number;
+  status: string;
   createdAt?: string;
   updatedAt?: string;
   translations: Translation[];
@@ -103,11 +104,13 @@ function Page({
   eyebrow,
   title,
   description,
+  action,
   children,
 }: {
   eyebrow: string;
   title: string;
   description: string;
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -118,6 +121,7 @@ function Page({
           <h1>{title}</h1>
           <p>{description}</p>
         </div>
+        {action}
       </header>
       {children}
     </main>
@@ -383,6 +387,7 @@ export function ModulesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [modules, setModules] = useState<ModuleResource[]>([]);
   const [topics, setTopics] = useState<TopicResource[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
   const [activeModule, setActiveModule] = useState<ModuleResource | null>(null);
   const [moduleDrawerMode, setModuleDrawerMode] = useState<
     "view" | "edit" | "status" | null
@@ -470,6 +475,7 @@ export function ModulesPage() {
       });
       form.reset();
       await load();
+      setCreateOpen(false);
       setNotice("Module draft created.");
     } catch (requestError) {
       setError(messageOf(requestError, "Could not create the module."));
@@ -574,6 +580,16 @@ export function ModulesPage() {
     } finally {
       setWorking(null);
     }
+  };
+
+  const openModuleDrawer = (
+    module: ModuleResource,
+    mode: "view" | "edit" | "status",
+  ) => {
+    setError(null);
+    setNotice(null);
+    setActiveModule(module);
+    setModuleDrawerMode(mode);
   };
 
   const savedFlow = asFlowCards(flowModule?.cardFlow);
@@ -758,6 +774,21 @@ export function ModulesPage() {
       eyebrow="Curriculum"
       title="Modules"
       description="Create and translate course modules. Translation edits are saved as revisions for review. The learning flow is the ordered sequence learners follow."
+      action={
+        <button
+          type="button"
+          className="cmsPrimary cmsHeaderAction"
+          disabled={courses.length === 0}
+          onClick={() => {
+            setError(null);
+            setNotice(null);
+            setCreateOpen(true);
+          }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Create module
+        </button>
+      }
     >
       <Feedback error={error} notice={notice} />
       <div className="cmsStack">
@@ -1212,80 +1243,6 @@ export function ModulesPage() {
         <section className="cmsCard">
           <div className="cmsCardHeader">
             <div>
-              <p className="cmsEyebrow">New module</p>
-              <h2>Create a module</h2>
-            </div>
-          </div>
-          <form className="cmsForm" onSubmit={(event) => void create(event)}>
-            <label className="cmsField">
-              Course
-              <select name="courseId" required defaultValue="">
-                <option value="" disabled>
-                  Select a course
-                </option>
-                {courses.map((course) => (
-                  <option key={course.id} value={course.id}>
-                    {titleOf(course.translations)} · {course.slug}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="cmsField">
-              Slug
-              <input
-                name="slug"
-                required
-                pattern="[a-z0-9-]+"
-                placeholder="module-name"
-              />
-            </label>
-            <label className="cmsField">
-              Initial language
-              <select name="locale" defaultValue="am">
-                <option value="am">Amharic</option>
-                <option value="en">English</option>
-              </select>
-            </label>
-            <label className="cmsField">
-              Title
-              <input name="title" required maxLength={160} />
-            </label>
-            <label className="cmsField full">
-              Description
-              <textarea name="description" maxLength={3000} />
-            </label>
-            <label className="cmsField full">
-              Objectives, one per line
-              <textarea name="objectives" />
-            </label>
-            <div className="cmsField full">
-              <span>Topics</span>
-              <div className="cmsCheckRow">
-                {topics.map((topic) => (
-                  <label className="cmsCheck" key={topic.id}>
-                    <input
-                      type="checkbox"
-                      name="topicIds"
-                      value={topic.id}
-                    />
-                    {titleOf(topic.translations)}
-                  </label>
-                ))}
-              </div>
-            </div>
-            <div className="cmsActions">
-              <button
-                className="cmsPrimary"
-                disabled={working !== null || courses.length === 0}
-              >
-                {working === "create" ? "Creating…" : "Create module draft"}
-              </button>
-            </div>
-          </form>
-        </section>
-        <section className="cmsCard">
-          <div className="cmsCardHeader">
-            <div>
               <p className="cmsEyebrow">Library</p>
               <h2>{modules.length} modules</h2>
             </div>
@@ -1297,7 +1254,7 @@ export function ModulesPage() {
             <p className="cmsMuted">Loading modules…</p>
           ) : modules.length === 0 ? (
             <p className="cmsMuted">
-              No modules found. Create the first module above.
+              No modules found. Use Create module to add one.
             </p>
           ) : (
             <div className="cmsTableWrap">
@@ -1372,10 +1329,7 @@ export function ModulesPage() {
                             className="cmsIconButton"
                             title="View module"
                             aria-label={`View ${titleOf(module.translations)}`}
-                            onClick={() => {
-                              setActiveModule(module);
-                              setModuleDrawerMode("view");
-                            }}
+                            onClick={() => openModuleDrawer(module, "view")}
                           >
                             <Eye size={17} aria-hidden="true" />
                           </button>
@@ -1384,10 +1338,7 @@ export function ModulesPage() {
                             className="cmsIconButton"
                             title="Edit module"
                             aria-label={`Edit ${titleOf(module.translations)}`}
-                            onClick={() => {
-                              setActiveModule(module);
-                              setModuleDrawerMode("edit");
-                            }}
+                            onClick={() => openModuleDrawer(module, "edit")}
                           >
                             <Pencil size={16} aria-hidden="true" />
                           </button>
@@ -1400,10 +1351,7 @@ export function ModulesPage() {
                                 : "Archive module"
                             }
                             aria-label={`${module.status === "ARCHIVED" ? "Restore" : "Archive"} ${titleOf(module.translations)}`}
-                            onClick={() => {
-                              setActiveModule(module);
-                              setModuleDrawerMode("status");
-                            }}
+                            onClick={() => openModuleDrawer(module, "status")}
                           >
                             {module.status === "ARCHIVED" ? (
                               <ArchiveRestore size={16} aria-hidden="true" />
@@ -1421,6 +1369,88 @@ export function ModulesPage() {
           )}
         </section>
       </div>
+      {createOpen && (
+        <CmsDrawer
+          eyebrow="New module"
+          title="Create a module"
+          onClose={() => setCreateOpen(false)}
+        >
+          <Feedback error={error} notice={notice} />
+          <form className="cmsForm" onSubmit={(event) => void create(event)}>
+            <label className="cmsField">
+              Course
+              <select name="courseId" required defaultValue="">
+                <option value="" disabled>
+                  Select a course
+                </option>
+                {courses.map((course) => (
+                  <option key={course.id} value={course.id}>
+                    {titleOf(course.translations)} · {course.slug}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="cmsField">
+              Slug
+              <input
+                name="slug"
+                required
+                pattern="[a-z0-9-]+"
+                placeholder="module-name"
+              />
+            </label>
+            <label className="cmsField">
+              Initial language
+              <select name="locale" defaultValue="am">
+                <option value="am">Amharic</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label className="cmsField">
+              Title
+              <input name="title" required maxLength={160} />
+            </label>
+            <label className="cmsField full">
+              Description
+              <textarea name="description" maxLength={3000} />
+            </label>
+            <label className="cmsField full">
+              Objectives, one per line
+              <textarea name="objectives" />
+            </label>
+            <div className="cmsField full">
+              <span>Topics</span>
+              <div className="cmsCheckRow">
+                {topics.map((topic) => (
+                  <label className="cmsCheck" key={topic.id}>
+                    <input
+                      type="checkbox"
+                      name="topicIds"
+                      value={topic.id}
+                    />
+                    {titleOf(topic.translations)}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="cmsActions">
+              <button
+                type="button"
+                className="cmsSecondary"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="cmsPrimary"
+                disabled={working !== null || courses.length === 0}
+              >
+                {working === "create" ? "Creating…" : "Create module draft"}
+              </button>
+            </div>
+          </form>
+        </CmsDrawer>
+      )}
       {activeModule && moduleDrawerMode && (
         <CmsDrawer
           eyebrow={
@@ -1679,9 +1709,10 @@ export function ModulesPage() {
 
 export function TopicsPage() {
   const [topics, setTopics] = useState<TopicResource[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
   const [topicDrawer, setTopicDrawer] = useState<{
     topic: TopicResource;
-    mode: "view" | "edit" | "delete";
+    mode: "view" | "edit" | "status" | "delete";
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState<string | null>(null);
@@ -1727,6 +1758,7 @@ export function TopicsPage() {
         }),
       });
       form.reset();
+      setCreateOpen(false);
       setNotice("Topic created.");
       await load();
     } catch (requestError) {
@@ -1785,6 +1817,41 @@ export function TopicsPage() {
     }
   };
 
+  const updateTopicStatus = async (
+    topic: TopicResource,
+    status: "PUBLISHED" | "ARCHIVED",
+  ) => {
+    setWorking(topic.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/api/v1/admin/topics/${topic.id}/settings`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setNotice(
+        status === "ARCHIVED"
+          ? "Topic archived."
+          : "Topic restored and visible to learners.",
+      );
+      setTopicDrawer(null);
+      await load();
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not update this topic status."));
+    } finally {
+      setWorking(null);
+    }
+  };
+
+  const openTopicDrawer = (
+    topic: TopicResource,
+    mode: "view" | "edit" | "status" | "delete",
+  ) => {
+    setError(null);
+    setNotice(null);
+    setTopicDrawer({ topic, mode });
+  };
+
   const nextOrder =
     topics.reduce((highest, topic) => Math.max(highest, topic.order), 0) + 1;
 
@@ -1793,16 +1860,148 @@ export function TopicsPage() {
       eyebrow="Taxonomy"
       title="Topics"
       description="Organize published modules into bilingual topic categories for the learner catalog. Topics apply immediately and are audited."
+      action={
+        <button
+          type="button"
+          className="cmsPrimary cmsHeaderAction"
+          onClick={() => {
+            setError(null);
+            setNotice(null);
+            setCreateOpen(true);
+          }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Create topic
+        </button>
+      }
     >
       <Feedback error={error} notice={notice} />
       <div className="cmsStack">
         <section className="cmsCard">
           <div className="cmsCardHeader">
             <div>
-              <p className="cmsEyebrow">New category</p>
-              <h2>Create a topic</h2>
+              <p className="cmsEyebrow">Catalogue</p>
+              <h2>{topics.length} topics</h2>
             </div>
+            <button className="cmsSecondary" onClick={() => void load()}>
+              Refresh
+            </button>
           </div>
+          {loading ? (
+            <p className="cmsMuted">Loading topics…</p>
+          ) : topics.length === 0 ? (
+            <p className="cmsMuted">
+              No topics found. Use Create topic to add one.
+            </p>
+          ) : (
+            <div className="cmsTableWrap">
+              <table className="cmsTable">
+                <thead>
+                  <tr>
+                    <th>Topic</th>
+                    <th>Slug</th>
+                    <th>Order</th>
+                    <th>Modules</th>
+                    <th>Status</th>
+                    <th>Translations</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topics.map((topic) => (
+                    <tr key={topic.id}>
+                      <td>
+                        <strong>{titleOf(topic.translations)}</strong>
+                        <small>{translationTitle(topic, "en") || "—"}</small>
+                      </td>
+                      <td>{topic.slug}</td>
+                      <td>{topic.order}</td>
+                      <td>{topic._count?.modules ?? 0}</td>
+                      <td>
+                        <span className="cmsStatus" data-status={topic.status}>
+                          {topic.status}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="cmsActions">
+                          {["am", "en"].map((locale) => (
+                            <span
+                              className="cmsStatus"
+                              data-status={
+                                translationTitle(topic, locale)
+                                  ? "PUBLISHED"
+                                  : "DRAFT"
+                              }
+                              key={locale}
+                            >
+                              {locale.toUpperCase()}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="cmsRowActions">
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title="View topic"
+                            aria-label={`View ${titleOf(topic.translations)}`}
+                            onClick={() => openTopicDrawer(topic, "view")}
+                          >
+                            <Eye size={17} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title="Edit topic"
+                            aria-label={`Edit ${titleOf(topic.translations)}`}
+                            onClick={() => openTopicDrawer(topic, "edit")}
+                          >
+                            <Pencil size={16} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title={
+                              topic.status === "ARCHIVED"
+                                ? "Restore topic"
+                                : "Archive topic"
+                            }
+                            aria-label={`${topic.status === "ARCHIVED" ? "Restore" : "Archive"} ${titleOf(topic.translations)}`}
+                            onClick={() => openTopicDrawer(topic, "status")}
+                          >
+                            {topic.status === "ARCHIVED" ? (
+                              <ArchiveRestore size={16} aria-hidden="true" />
+                            ) : (
+                              <Archive size={16} aria-hidden="true" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title="Delete topic"
+                            aria-label={`Delete ${titleOf(topic.translations)}`}
+                            onClick={() => openTopicDrawer(topic, "delete")}
+                          >
+                            <Trash2 size={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+      {createOpen && (
+        <CmsDrawer
+          eyebrow="New topic"
+          title="Create a topic"
+          onClose={() => setCreateOpen(false)}
+        >
+          <Feedback error={error} notice={notice} />
           <form className="cmsForm" onSubmit={(event) => void create(event)}>
             <label className="cmsField">
               Slug
@@ -1834,113 +2033,20 @@ export function TopicsPage() {
               <input name="titleEn" required maxLength={120} />
             </label>
             <div className="cmsActions">
+              <button
+                type="button"
+                className="cmsSecondary"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </button>
               <button className="cmsPrimary" disabled={working !== null}>
                 {working === "create" ? "Creating…" : "Create topic"}
               </button>
             </div>
           </form>
-        </section>
-        <section className="cmsCard">
-          <div className="cmsCardHeader">
-            <div>
-              <p className="cmsEyebrow">Catalogue</p>
-              <h2>{topics.length} topics</h2>
-            </div>
-            <button className="cmsSecondary" onClick={() => void load()}>
-              Refresh
-            </button>
-          </div>
-          {loading ? (
-            <p className="cmsMuted">Loading topics…</p>
-          ) : topics.length === 0 ? (
-            <p className="cmsMuted">
-              No topics found. Create the first topic category above.
-            </p>
-          ) : (
-            <div className="cmsTableWrap">
-              <table className="cmsTable">
-                <thead>
-                  <tr>
-                    <th>Topic</th>
-                    <th>Slug</th>
-                    <th>Order</th>
-                    <th>Modules</th>
-                    <th>Translations</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {topics.map((topic) => (
-                    <tr key={topic.id}>
-                      <td>
-                        <strong>{titleOf(topic.translations)}</strong>
-                        <small>{translationTitle(topic, "en") || "—"}</small>
-                      </td>
-                      <td>{topic.slug}</td>
-                      <td>{topic.order}</td>
-                      <td>{topic._count?.modules ?? 0}</td>
-                      <td>
-                        <div className="cmsActions">
-                          {["am", "en"].map((locale) => (
-                            <span
-                              className="cmsStatus"
-                              data-status={
-                                translationTitle(topic, locale)
-                                  ? "PUBLISHED"
-                                  : "DRAFT"
-                              }
-                              key={locale}
-                            >
-                              {locale.toUpperCase()}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="cmsRowActions">
-                          <button
-                            type="button"
-                            className="cmsIconButton"
-                            title="View topic"
-                            aria-label={`View ${titleOf(topic.translations)}`}
-                            onClick={() =>
-                              setTopicDrawer({ topic, mode: "view" })
-                            }
-                          >
-                            <Eye size={17} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="cmsIconButton"
-                            title="Edit topic"
-                            aria-label={`Edit ${titleOf(topic.translations)}`}
-                            onClick={() =>
-                              setTopicDrawer({ topic, mode: "edit" })
-                            }
-                          >
-                            <Pencil size={16} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="cmsIconButton"
-                            title="Delete topic"
-                            aria-label={`Delete ${titleOf(topic.translations)}`}
-                            onClick={() =>
-                              setTopicDrawer({ topic, mode: "delete" })
-                            }
-                          >
-                            <Trash2 size={16} aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </div>
+        </CmsDrawer>
+      )}
       {topicDrawer && (
         <CmsDrawer
           eyebrow={
@@ -1948,7 +2054,9 @@ export function TopicsPage() {
               ? "Topic details"
               : topicDrawer.mode === "edit"
                 ? "Edit topic"
-                : "Delete topic"
+                : topicDrawer.mode === "status"
+                  ? "Topic status"
+                  : "Delete topic"
           }
           title={titleOf(topicDrawer.topic.translations)}
           onClose={() => setTopicDrawer(null)}
@@ -1964,6 +2072,10 @@ export function TopicsPage() {
                 <div>
                   <span>Modules</span>
                   <strong>{topicDrawer.topic._count?.modules ?? 0}</strong>
+                </div>
+                <div>
+                  <span>Status</span>
+                  <strong>{topicDrawer.topic.status}</strong>
                 </div>
               </div>
               <p className="cmsMuted">Slug: {topicDrawer.topic.slug}</p>
@@ -2047,6 +2159,43 @@ export function TopicsPage() {
               </form>
             </section>
           )}
+          {topicDrawer.mode === "status" && (
+            <section className="cmsDrawerSection">
+              <p className="cmsDrawerText">
+                {topicDrawer.topic.status === "ARCHIVED"
+                  ? "Restore this topic? It will appear in the learner catalog and on its linked modules again."
+                  : "Archive this topic? Learners will no longer see it in the catalog or on linked modules. Module content is kept."}
+              </p>
+              <div className="cmsActions" style={{ marginTop: 16 }}>
+                <button
+                  className="cmsSecondary"
+                  type="button"
+                  onClick={() => setTopicDrawer(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="cmsPrimary"
+                  type="button"
+                  disabled={working === topicDrawer.topic.id}
+                  onClick={() =>
+                    void updateTopicStatus(
+                      topicDrawer.topic,
+                      topicDrawer.topic.status === "ARCHIVED"
+                        ? "PUBLISHED"
+                        : "ARCHIVED",
+                    )
+                  }
+                >
+                  {working === topicDrawer.topic.id
+                    ? "Saving…"
+                    : topicDrawer.topic.status === "ARCHIVED"
+                      ? "Restore topic"
+                      : "Archive topic"}
+                </button>
+              </div>
+            </section>
+          )}
           {topicDrawer.mode === "delete" && (
             <section className="cmsDrawerSection">
               <p className="cmsDrawerText">
@@ -2087,6 +2236,7 @@ export function TopicsPage() {
 export function LessonsPage() {
   const [modules, setModules] = useState<ModuleResource[]>([]);
   const [lessons, setLessons] = useState<LessonResource[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
   const [lessonDrawer, setLessonDrawer] = useState<{
     lesson: LessonResource;
     mode: "view" | "edit" | "status";
@@ -2152,6 +2302,7 @@ export function LessonsPage() {
       });
       form.reset();
       await load();
+      setCreateOpen(false);
       setNotice("Lesson draft created.");
     } catch (requestError) {
       setError(messageOf(requestError, "Could not create the lesson."));
@@ -2265,6 +2416,15 @@ export function LessonsPage() {
     }
   };
 
+  const openLessonDrawer = (
+    lesson: LessonResource,
+    mode: "view" | "edit" | "status",
+  ) => {
+    setError(null);
+    setNotice(null);
+    setLessonDrawer({ lesson, mode });
+  };
+
   const editLessonValues = lessonFormValues(
     lessonDrawer?.lesson.translations.find((item) => item.locale === "am"),
   );
@@ -2274,16 +2434,148 @@ export function LessonsPage() {
       eyebrow="Curriculum"
       title="Lessons"
       description="Write learning content, configure reading time, and prepare language-specific lesson revisions."
+      action={
+        <button
+          type="button"
+          className="cmsPrimary cmsHeaderAction"
+          disabled={modules.length === 0}
+          onClick={() => {
+            setError(null);
+            setNotice(null);
+            setCreateOpen(true);
+          }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Create lesson
+        </button>
+      }
     >
       <Feedback error={error} notice={notice} />
       <div className="cmsStack">
         <section className="cmsCard">
           <div className="cmsCardHeader">
             <div>
-              <p className="cmsEyebrow">New lesson</p>
-              <h2>Create a lesson draft</h2>
+              <p className="cmsEyebrow">Library</p>
+              <h2>{lessons.length} lessons</h2>
             </div>
+            <button className="cmsSecondary" onClick={() => void load()}>
+              Refresh
+            </button>
           </div>
+          {loading ? (
+            <p className="cmsMuted">Loading lessons…</p>
+          ) : lessons.length === 0 ? (
+            <p className="cmsMuted">
+              No lessons found. Use Create lesson to add one.
+            </p>
+          ) : (
+            <div className="cmsTableWrap">
+              <table className="cmsTable">
+                <thead>
+                  <tr>
+                    <th>Lesson</th>
+                    <th>Module</th>
+                    <th>Reading time</th>
+                    <th>Status</th>
+                    <th>Knowledge checks</th>
+                    <th>Translations</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lessons.map((lesson) => (
+                    <tr key={lesson.id}>
+                      <td>
+                        <strong>
+                          {lesson.order}. {titleOf(lesson.translations)}
+                        </strong>
+                        <small>{lesson.slug}</small>
+                      </td>
+                      <td>
+                        {lesson.module?.translations
+                          ? titleOf(lesson.module.translations)
+                          : (lesson.module?.slug ?? lesson.moduleId)}
+                      </td>
+                      <td>{lesson.estimatedDuration} min</td>
+                      <td>
+                        <span className="cmsStatus" data-status={lesson.status}>
+                          {lesson.status}
+                        </span>
+                      </td>
+                      <td>{lesson.quizzes?.length ?? 0}</td>
+                      <td>
+                        <div className="cmsActions">
+                          {["am", "en"].map((locale) => (
+                            <span
+                              className="cmsStatus"
+                              data-status={
+                                lesson.translations.some(
+                                  (item) => item.locale === locale,
+                                )
+                                  ? "PUBLISHED"
+                                  : "DRAFT"
+                              }
+                              key={locale}
+                            >
+                              {locale.toUpperCase()}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="cmsRowActions">
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title="View lesson"
+                            aria-label={`View ${titleOf(lesson.translations)}`}
+                            onClick={() => openLessonDrawer(lesson, "view")}
+                          >
+                            <Eye size={17} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title="Edit lesson"
+                            aria-label={`Edit ${titleOf(lesson.translations)}`}
+                            onClick={() => openLessonDrawer(lesson, "edit")}
+                          >
+                            <Pencil size={16} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="cmsIconButton"
+                            title={
+                              lesson.status === "ARCHIVED"
+                                ? "Restore as draft"
+                                : "Archive lesson"
+                            }
+                            aria-label={`${lesson.status === "ARCHIVED" ? "Restore" : "Archive"} ${titleOf(lesson.translations)}`}
+                            onClick={() => openLessonDrawer(lesson, "status")}
+                          >
+                            {lesson.status === "ARCHIVED" ? (
+                              <ArchiveRestore size={16} aria-hidden="true" />
+                            ) : (
+                              <Archive size={16} aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+      {createOpen && (
+        <CmsDrawer
+          eyebrow="New lesson"
+          title="Create a lesson draft"
+          onClose={() => setCreateOpen(false)}
+        >
+          <Feedback error={error} notice={notice} />
           <form className="cmsForm" onSubmit={(event) => void create(event)}>
             <label className="cmsField">
               Module
@@ -2367,6 +2659,13 @@ export function LessonsPage() {
             </label>
             <div className="cmsActions">
               <button
+                type="button"
+                className="cmsSecondary"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
                 className="cmsPrimary"
                 disabled={working !== null || modules.length === 0}
               >
@@ -2374,128 +2673,8 @@ export function LessonsPage() {
               </button>
             </div>
           </form>
-        </section>
-        <section className="cmsCard">
-          <div className="cmsCardHeader">
-            <div>
-              <p className="cmsEyebrow">Library</p>
-              <h2>{lessons.length} lessons</h2>
-            </div>
-            <button className="cmsSecondary" onClick={() => void load()}>
-              Refresh
-            </button>
-          </div>
-          {loading ? (
-            <p className="cmsMuted">Loading lessons…</p>
-          ) : lessons.length === 0 ? (
-            <p className="cmsMuted">No lessons found. Create one above.</p>
-          ) : (
-            <div className="cmsTableWrap">
-              <table className="cmsTable">
-                <thead>
-                  <tr>
-                    <th>Lesson</th>
-                    <th>Module</th>
-                    <th>Reading time</th>
-                    <th>Status</th>
-                    <th>Knowledge checks</th>
-                    <th>Translations</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lessons.map((lesson) => (
-                    <tr key={lesson.id}>
-                      <td>
-                        <strong>
-                          {lesson.order}. {titleOf(lesson.translations)}
-                        </strong>
-                        <small>{lesson.slug}</small>
-                      </td>
-                      <td>
-                        {lesson.module?.translations
-                          ? titleOf(lesson.module.translations)
-                          : (lesson.module?.slug ?? lesson.moduleId)}
-                      </td>
-                      <td>{lesson.estimatedDuration} min</td>
-                      <td>
-                        <span className="cmsStatus" data-status={lesson.status}>
-                          {lesson.status}
-                        </span>
-                      </td>
-                      <td>{lesson.quizzes?.length ?? 0}</td>
-                      <td>
-                        <div className="cmsActions">
-                          {["am", "en"].map((locale) => (
-                            <span
-                              className="cmsStatus"
-                              data-status={
-                                lesson.translations.some(
-                                  (item) => item.locale === locale,
-                                )
-                                  ? "PUBLISHED"
-                                  : "DRAFT"
-                              }
-                              key={locale}
-                            >
-                              {locale.toUpperCase()}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="cmsRowActions">
-                          <button
-                            type="button"
-                            className="cmsIconButton"
-                            title="View lesson"
-                            aria-label={`View ${titleOf(lesson.translations)}`}
-                            onClick={() =>
-                              setLessonDrawer({ lesson, mode: "view" })
-                            }
-                          >
-                            <Eye size={17} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="cmsIconButton"
-                            title="Edit lesson"
-                            aria-label={`Edit ${titleOf(lesson.translations)}`}
-                            onClick={() =>
-                              setLessonDrawer({ lesson, mode: "edit" })
-                            }
-                          >
-                            <Pencil size={16} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="cmsIconButton"
-                            title={
-                              lesson.status === "ARCHIVED"
-                                ? "Restore as draft"
-                                : "Archive lesson"
-                            }
-                            aria-label={`${lesson.status === "ARCHIVED" ? "Restore" : "Archive"} ${titleOf(lesson.translations)}`}
-                            onClick={() =>
-                              setLessonDrawer({ lesson, mode: "status" })
-                            }
-                          >
-                            {lesson.status === "ARCHIVED" ? (
-                              <ArchiveRestore size={16} aria-hidden="true" />
-                            ) : (
-                              <Archive size={16} aria-hidden="true" />
-                            )}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </div>
+        </CmsDrawer>
+      )}
       {lessonDrawer?.mode === "view" && (
         <LessonViewDrawer
           lesson={lessonDrawer.lesson}
@@ -3017,6 +3196,7 @@ export function QuizzesPage() {
     blankQuizQuestion(),
   ]);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const [quizDrawer, setQuizDrawer] = useState<{
     quiz: QuizRecord;
     mode: "view" | "edit" | "publish" | "delete";
@@ -3049,6 +3229,7 @@ export function QuizzesPage() {
 
   const reset = () => {
     setEditingId(null);
+    setCreateOpen(false);
     setQuizDrawer(null);
     setLessonId("");
     setTitle("");
@@ -3060,6 +3241,7 @@ export function QuizzesPage() {
   const startEdit = (quiz: QuizRecord) => {
     setError(null);
     setNotice(null);
+    setCreateOpen(false);
     setQuizDrawer({ quiz, mode: "edit" });
     setEditingId(quiz.id);
     setLessonId(quiz.lessonId);
@@ -3531,20 +3713,25 @@ export function QuizzesPage() {
       eyebrow="Learning checks"
       title="Quizzes"
       description="Build localized knowledge checks with question types, answer choices, explanations, scoring, and draft-to-published versioning."
+      action={
+        <button
+          type="button"
+          className="cmsPrimary cmsHeaderAction"
+          disabled={lessons.length === 0}
+          onClick={() => {
+            setError(null);
+            setNotice(null);
+            reset();
+            setCreateOpen(true);
+          }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Create quiz
+        </button>
+      }
     >
       <Feedback error={error} notice={notice} />
       <div className="cmsStack">
-        {!editingId && (
-          <section className="cmsCard">
-            <div className="cmsCardHeader">
-              <div>
-                <p className="cmsEyebrow">Quiz builder</p>
-                <h2>Create quiz version</h2>
-              </div>
-            </div>
-            {quizForm}
-          </section>
-        )}
         <section className="cmsCard">
           <div className="cmsCardHeader">
             <div>
@@ -3661,6 +3848,16 @@ export function QuizzesPage() {
           )}
         </section>
       </div>
+      {createOpen && (
+        <CmsDrawer
+          eyebrow="New quiz"
+          title="Create quiz version"
+          onClose={reset}
+        >
+          <Feedback error={error} notice={notice} />
+          {quizForm}
+        </CmsDrawer>
+      )}
       {quizDrawer?.mode === "view" && (
         <CmsDrawer
           eyebrow={`Quiz version ${quizDrawer.quiz.version}`}
@@ -3894,6 +4091,7 @@ const defaultAssessmentSections = JSON.stringify(
 export function AssessmentsPage() {
   const [assessments, setAssessments] = useState<AssessmentRecord[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const [assessmentDrawer, setAssessmentDrawer] = useState<{
     assessment: AssessmentRecord;
     mode: "edit" | "publish";
@@ -3930,6 +4128,7 @@ export function AssessmentsPage() {
 
   const reset = () => {
     setEditingId(null);
+    setCreateOpen(false);
     setAssessmentDrawer(null);
     setAssessmentType("");
     setTitle("");
@@ -3939,6 +4138,9 @@ export function AssessmentsPage() {
   };
 
   const edit = (assessment: AssessmentRecord) => {
+    setCreateOpen(false);
+    setError(null);
+    setNotice(null);
     setAssessmentDrawer({ assessment, mode: "edit" });
     setEditingId(assessment.id);
     setAssessmentType(assessment.assessmentType);
@@ -4077,25 +4279,24 @@ export function AssessmentsPage() {
       eyebrow="Self-reflection"
       title="Assessments"
       description="Manage versioned reflection assessments and scoring definitions. Editing is permission-restricted; learner-used versions are immutable."
+      action={
+        <button
+          type="button"
+          className="cmsPrimary cmsHeaderAction"
+          onClick={() => {
+            setError(null);
+            setNotice(null);
+            reset();
+            setCreateOpen(true);
+          }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Create assessment
+        </button>
+      }
     >
       <Feedback error={error} notice={notice} />
       <div className="cmsStack">
-        {!editingId && (
-          <section className="cmsCard">
-            <div className="cmsCardHeader">
-              <div>
-                <p className="cmsEyebrow">Elevated permission required</p>
-                <h2>Create assessment version</h2>
-              </div>
-            </div>
-            <p className="cmsMuted">
-              Questions and sections use structured JSON so question types,
-              localized prompts, options, weights, and scoring configuration
-              remain explicit.
-            </p>
-            {assessmentForm}
-          </section>
-        )}
         <section className="cmsCard">
           <div className="cmsCardHeader">
             <div>
@@ -4182,6 +4383,21 @@ export function AssessmentsPage() {
           )}
         </section>
       </div>
+      {createOpen && (
+        <CmsDrawer
+          eyebrow="New assessment"
+          title="Create assessment version"
+          onClose={reset}
+        >
+          <Feedback error={error} notice={notice} />
+          <p className="cmsMuted">
+            Questions and sections use structured JSON so question types,
+            localized prompts, options, weights, and scoring configuration
+            remain explicit.
+          </p>
+          {assessmentForm}
+        </CmsDrawer>
+      )}
       {assessmentDrawer?.mode === "edit" && (
         <CmsDrawer
           eyebrow="Edit assessment draft"
@@ -4829,6 +5045,7 @@ type MediaAsset = {
 
 export function MediaPage() {
   const [assets, setAssets] = useState<MediaAsset[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
   const [mediaDrawer, setMediaDrawer] = useState<{
     asset: MediaAsset;
     mode: "view" | "delete";
@@ -4881,6 +5098,7 @@ export function MediaPage() {
         }),
       });
       form.reset();
+      setCreateOpen(false);
       setNotice("Media reference added.");
       await load();
     } catch (requestError) {
@@ -4913,64 +5131,23 @@ export function MediaPage() {
       eyebrow="Assets"
       title="Media library"
       description="Catalog image, audio, video, document, and illustration objects by URL. The API validates category, MIME type, and size; object storage uploads are not configured in this workspace."
+      action={
+        <button
+          type="button"
+          className="cmsPrimary cmsHeaderAction"
+          onClick={() => {
+            setError(null);
+            setNotice(null);
+            setCreateOpen(true);
+          }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Add media
+        </button>
+      }
     >
       <Feedback error={error} notice={notice} />
       <div className="cmsStack">
-        <section className="cmsCard">
-          <div className="cmsCardHeader">
-            <div>
-              <p className="cmsEyebrow">Add existing object</p>
-              <h2>Register a media asset</h2>
-            </div>
-          </div>
-          <form className="cmsForm" onSubmit={(event) => void add(event)}>
-            <label className="cmsField">
-              File name
-              <input name="fileName" required maxLength={255} />
-            </label>
-            <label className="cmsField">
-              Category
-              <select name="mediaType" defaultValue="image">
-                <option value="image">Image</option>
-                <option value="audio">Audio</option>
-                <option value="video">Video</option>
-                <option value="document">Document</option>
-                <option value="illustration">Illustration</option>
-              </select>
-            </label>
-            <label className="cmsField">
-              MIME type
-              <input name="mimeType" required placeholder="image/webp" />
-            </label>
-            <label className="cmsField">
-              File size (bytes)
-              <input
-                name="sizeBytes"
-                type="number"
-                min="1"
-                max={50 * 1024 * 1024}
-              />
-            </label>
-            <label className="cmsField full">
-              Object URL
-              <input
-                name="url"
-                type="url"
-                required
-                placeholder="https://storage.example.com/…"
-              />
-            </label>
-            <label className="cmsField full">
-              Alternative text
-              <input name="altText" maxLength={500} />
-            </label>
-            <div className="cmsActions">
-              <button className="cmsPrimary" disabled={working !== null}>
-                {working === "add" ? "Adding…" : "Add to library"}
-              </button>
-            </div>
-          </form>
-        </section>
         <section className="cmsCard">
           <div className="cmsCardHeader">
             <div>
@@ -5059,6 +5236,69 @@ export function MediaPage() {
           )}
         </section>
       </div>
+      {createOpen && (
+        <CmsDrawer
+          eyebrow="New media reference"
+          title="Register a media asset"
+          onClose={() => setCreateOpen(false)}
+        >
+          <Feedback error={error} notice={notice} />
+          <form className="cmsForm" onSubmit={(event) => void add(event)}>
+            <label className="cmsField">
+              File name
+              <input name="fileName" required maxLength={255} />
+            </label>
+            <label className="cmsField">
+              Category
+              <select name="mediaType" defaultValue="image">
+                <option value="image">Image</option>
+                <option value="audio">Audio</option>
+                <option value="video">Video</option>
+                <option value="document">Document</option>
+                <option value="illustration">Illustration</option>
+              </select>
+            </label>
+            <label className="cmsField">
+              MIME type
+              <input name="mimeType" required placeholder="image/webp" />
+            </label>
+            <label className="cmsField">
+              File size (bytes)
+              <input
+                name="sizeBytes"
+                type="number"
+                min="1"
+                max={50 * 1024 * 1024}
+              />
+            </label>
+            <label className="cmsField full">
+              Object URL
+              <input
+                name="url"
+                type="url"
+                required
+                placeholder="https://storage.example.com/…"
+              />
+            </label>
+            <label className="cmsField full">
+              Alternative text
+              <input name="altText" maxLength={500} />
+            </label>
+            <div className="cmsActions">
+              <button
+                type="button"
+                className="cmsSecondary"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </button>
+              <button className="cmsPrimary" disabled={working !== null}>
+                {working === "add" ? "Adding…" : "Add to library"}
+              </button>
+            </div>
+          </form>
+        </CmsDrawer>
+      )}
       {mediaDrawer && (
         <CmsDrawer
           eyebrow={
@@ -5171,6 +5411,7 @@ export function EditorsPage() {
   const [selectedRoles, setSelectedRoles] = useState<Record<string, string[]>>(
     {},
   );
+  const [createOpen, setCreateOpen] = useState(false);
   const [editorDrawer, setEditorDrawer] = useState<
     | { type: "user"; user: EditorUser }
     | { type: "role"; role: EditorRole }
@@ -5259,6 +5500,7 @@ export function EditorsPage() {
       setNotice(role ? "Role permissions updated." : "Role created.");
       await load();
       if (role) setEditorDrawer(null);
+      else setCreateOpen(false);
     } catch (requestError) {
       setError(messageOf(requestError, "Could not save this role."));
     } finally {
@@ -5298,6 +5540,21 @@ export function EditorsPage() {
       eyebrow="Access control"
       title="Editors & roles"
       description="Assign existing user accounts to CMS roles and manage role permissions. The API enforces permissions for every privileged action."
+      action={
+        <button
+          type="button"
+          className="cmsPrimary cmsHeaderAction"
+          disabled={loading}
+          onClick={() => {
+            setError(null);
+            setNotice(null);
+            setCreateOpen(true);
+          }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Create role
+        </button>
+      }
     >
       <Feedback error={error} notice={notice} />
       {loading ? (
@@ -5400,56 +5657,61 @@ export function EditorsPage() {
               ))}
             </div>
           </section>
-          <section className="cmsCard">
-            <div className="cmsCardHeader">
-              <div>
-                <p className="cmsEyebrow">Custom roles</p>
-                <h2>Create a role</h2>
+        </div>
+      )}
+      {createOpen && (
+        <CmsDrawer
+          eyebrow="New role"
+          title="Create a role"
+          onClose={() => setCreateOpen(false)}
+        >
+          <Feedback error={error} notice={notice} />
+          <form className="cmsForm" onSubmit={(event) => void saveRole(event)}>
+            <label className="cmsField">
+              Role key
+              <input
+                name="name"
+                required
+                pattern="[A-Z][A-Z0-9_]+"
+                placeholder="CONTENT_EDITOR"
+              />
+            </label>
+            <label className="cmsField">
+              Description
+              <input name="description" />
+            </label>
+            <div className="cmsField full">
+              <span>Permissions</span>
+              <div className="cmsCheckRow">
+                {data.permissions.map((permission) => (
+                  <label className="cmsCheck" key={permission.key}>
+                    <input
+                      type="checkbox"
+                      name="permissionKeys"
+                      value={permission.key}
+                    />
+                    {permission.key}
+                  </label>
+                ))}
               </div>
             </div>
-            <form
-              className="cmsForm"
-              onSubmit={(event) => void saveRole(event)}
-            >
-              <label className="cmsField">
-                Role key
-                <input
-                  name="name"
-                  required
-                  pattern="[A-Z][A-Z0-9_]+"
-                  placeholder="CONTENT_EDITOR"
-                />
-              </label>
-              <label className="cmsField">
-                Description
-                <input name="description" />
-              </label>
-              <div className="cmsField full">
-                <span>Permissions</span>
-                <div className="cmsCheckRow">
-                  {data.permissions.map((permission) => (
-                    <label className="cmsCheck" key={permission.key}>
-                      <input
-                        type="checkbox"
-                        name="permissionKeys"
-                        value={permission.key}
-                      />
-                      {permission.key}
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div className="cmsActions">
-                <button
-                  className="cmsPrimary"
-                  disabled={working === "new-role"}
-                >
-                  {working === "new-role" ? "Creating…" : "Create role"}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
+            <div className="cmsActions">
+              <button
+                type="button"
+                className="cmsSecondary"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="cmsPrimary"
+                disabled={working === "new-role"}
+              >
+                {working === "new-role" ? "Creating…" : "Create role"}
+              </button>
+            </div>
+          </form>
+        </CmsDrawer>
       )}
       {editorDrawer && (
         <CmsDrawer
@@ -5565,6 +5827,7 @@ type LearningPathRecord = {
 export function LearningPathsPage() {
   const [paths, setPaths] = useState<LearningPathRecord[]>([]);
   const [modules, setModules] = useState<ModuleResource[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
   const [pathDrawer, setPathDrawer] = useState<{
     path: LearningPathRecord;
     mode: "view" | "edit" | "publish" | "archive" | "delete";
@@ -5603,6 +5866,7 @@ export function LearningPathsPage() {
 
   const reset = () => {
     setEditingId(null);
+    setCreateOpen(false);
     setPathDrawer(null);
     setName("");
     setDescription("");
@@ -5612,6 +5876,9 @@ export function LearningPathsPage() {
   };
 
   const edit = (path: LearningPathRecord) => {
+    setCreateOpen(false);
+    setError(null);
+    setNotice(null);
     setPathDrawer({ path, mode: "edit" });
     setEditingId(path.id);
     setName(path.name);
@@ -5789,21 +6056,24 @@ export function LearningPathsPage() {
       eyebrow="Learning design"
       title="Learning paths"
       description="Curate ordered journeys through existing modules. Paths are built from published modules and can be reused across programmes."
+      action={
+        <button
+          type="button"
+          className="cmsPrimary cmsHeaderAction"
+          onClick={() => {
+            setError(null);
+            setNotice(null);
+            reset();
+            setCreateOpen(true);
+          }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Create learning path
+        </button>
+      }
     >
       <Feedback error={error} notice={notice} />
       <div className="cmsStack">
-        {!editingId && (
-          <section className="cmsCard">
-            <div className="cmsCardHeader">
-              <div>
-                <p className="cmsEyebrow">Ordered journeys</p>
-                <h2>Create learning path</h2>
-              </div>
-            </div>
-            {pathForm}
-          </section>
-        )}
-
         <section className="cmsCard">
           <div className="cmsCardHeader">
             <div>
@@ -5912,6 +6182,16 @@ export function LearningPathsPage() {
           )}
         </section>
       </div>
+      {createOpen && (
+        <CmsDrawer
+          eyebrow="New learning path"
+          title="Create learning path"
+          onClose={reset}
+        >
+          <Feedback error={error} notice={notice} />
+          {pathForm}
+        </CmsDrawer>
+      )}
       {pathDrawer?.mode === "view" && (
         <CmsDrawer
           eyebrow="Learning path"

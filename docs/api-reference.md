@@ -173,10 +173,15 @@ without a token receive `401`; valid tokens without the permission receive
 
 - Dashboard and analytics: `GET /api/v1/admin/dashboard`, `GET /api/v1/admin/analytics`
 - Courses, modules, lessons: list, create, update, and settings/publish routes
+- Courses: `PATCH /api/v1/admin/courses/{id}` creates a course translation
+  revision and writes an audit entry; `PATCH /api/v1/admin/courses/{id}/settings`
+  updates order and archive status.
 - Topics: `GET|POST /api/v1/admin/topics`, `PATCH|DELETE /api/v1/admin/topics/{id}`
-  with `{ slug, order, translations: [{ locale, title }] }`. Topics require
-  `content.edit`, reject duplicate slugs with `409 SLUG_IN_USE`, and deleting a
-  topic unlinks it from modules without removing module content.
+  with `{ slug, order, translations: [{ locale, title }] }`, and
+  `PATCH /api/v1/admin/topics/{id}/settings` with `{ status: "PUBLISHED" | "ARCHIVED" }`.
+  Topics require `content.edit`, reject duplicate slugs with `409 SLUG_IN_USE`,
+  and deleting a topic unlinks it from modules without removing module content.
+  Archived topics are omitted from learner topic, course, and module responses.
 - Module card flow: `PUT /api/v1/admin/modules/{id}/card-flow` with
   `{ "cards": [{ id, type, title, description, translations, lessonId?, quizId? }] }`.
   The endpoint requires `content.edit`, validates unique ids, localized titles,

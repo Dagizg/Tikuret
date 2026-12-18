@@ -320,6 +320,16 @@ const paths: Record<string, Record<string, Operation>> = {
       },
     }),
   },
+  "/api/v1/admin/topics/{id}/settings": {
+    patch: op("Archive or restore a topic category", "Admin", {
+      parameters: [pathParameter("id", "Topic id")],
+      requestBody: jsonBody({ status: "PUBLISHED | ARCHIVED" }),
+      responses: {
+        "200": ok("Topic status updated"),
+        "404": ok("Topic not found"),
+      },
+    }),
+  },
   "/api/v1/admin/modules/{id}": {
     patch: op("Update a module", "Admin", { parameters: [pathParameter("id", "Module id")] }),
   },

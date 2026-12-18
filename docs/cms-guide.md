@@ -32,12 +32,22 @@ original interpretation.
 ## Topics
 
 The Topics page manages the bilingual category catalog used by the learner
-catalog and module assignments. Each topic stores a unique slug, an order, and
-Amharic and English titles. Creating, editing, reordering, or deleting a topic
-applies immediately and writes an audit log entry; deleting a topic also
-removes its module links without deleting module content. The Modules page
-lists topics as a column and lets editors assign them while creating or editing
-a module.
+catalog and module assignments. Each topic stores a unique slug, an order, a
+status, and Amharic and English titles. Row actions open the right drawer to
+view, edit, archive or restore, and delete a topic. Creating, editing,
+reordering, archiving, or deleting a topic applies immediately and writes an
+audit log entry; archived topics stay assigned to modules but are hidden from
+learner responses and can be restored, while deleting a topic removes its
+module links without deleting module content. The Modules page lists topics as
+a column and lets editors assign them while creating or editing a module.
+
+## Courses
+
+Courses use the same right-drawer actions as Modules and Lessons. View shows
+the course status, order, modules and lessons, and both translations. Edit
+creates a translation revision for review and updates course order in settings;
+Archive hides the course from learners and Restore returns it as a draft. Course
+settings and revision mutations are audited.
 
 ## Quizzes
 
