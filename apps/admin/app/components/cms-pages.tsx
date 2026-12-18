@@ -775,7 +775,7 @@ export function ModulesPage() {
     <Page
       eyebrow="Curriculum"
       title="Modules"
-      description="Create and translate course modules. Translation edits are saved as revisions for review. The learning flow is the ordered sequence learners follow."
+      description="Create and manage modules for courses. Modules contain lessons, quizzes, and other learning activities."
       action={
         <button
           type="button"
@@ -1252,7 +1252,6 @@ export function ModulesPage() {
               Refresh
             </button>
           </div>
-          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading modules…</p>
           ) : modules.length === 0 ? (
@@ -1370,6 +1369,7 @@ export function ModulesPage() {
               </table>
             </div>
           )}
+          <PaginationControls pagination={pagination} />
         </section>
       </div>
       {createOpen && (
@@ -1863,7 +1863,7 @@ export function TopicsPage() {
     <Page
       eyebrow="Taxonomy"
       title="Topics"
-      description="Organize published modules into bilingual topic categories for the learner catalog. Topics apply immediately and are audited."
+      description="Create and manage topics for courses. Topics are used to group modules and help learners find relevant content."
       action={
         <button
           type="button"
@@ -1891,7 +1891,6 @@ export function TopicsPage() {
               Refresh
             </button>
           </div>
-          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading topics…</p>
           ) : topics.length === 0 ? (
@@ -1998,6 +1997,7 @@ export function TopicsPage() {
               </table>
             </div>
           )}
+          <PaginationControls pagination={pagination} />
         </section>
       </div>
       {createOpen && (
@@ -2468,7 +2468,6 @@ export function LessonsPage() {
               Refresh
             </button>
           </div>
-          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading lessons…</p>
           ) : lessons.length === 0 ? (
@@ -2574,6 +2573,7 @@ export function LessonsPage() {
               </table>
             </div>
           )}
+          <PaginationControls pagination={pagination} />
         </section>
       </div>
       {createOpen && (
@@ -2988,7 +2988,6 @@ export function RevisionsPage() {
             </select>
           </label>
         </div>
-        <PaginationControls pagination={pagination} />
         {loading ? (
           <p className="cmsMuted">Loading revision history…</p>
         ) : revisions.length === 0 ? (
@@ -3060,6 +3059,7 @@ export function RevisionsPage() {
             </table>
           </div>
         )}
+        <PaginationControls pagination={pagination} />
       </section>
       {activeRevision && (
         <CmsDrawer
@@ -3722,7 +3722,7 @@ export function QuizzesPage() {
     <Page
       eyebrow="Learning checks"
       title="Quizzes"
-      description="Build localized knowledge checks with question types, answer choices, explanations, scoring, and draft-to-published versioning."
+      description="Create quizzes for learners to test their knowledge and understanding of lessons."
       action={
         <button
           type="button"
@@ -3752,7 +3752,6 @@ export function QuizzesPage() {
               Refresh
             </button>
           </div>
-          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading quizzes…</p>
           ) : quizzes.length === 0 ? (
@@ -3857,6 +3856,7 @@ export function QuizzesPage() {
               </table>
             </div>
           )}
+          <PaginationControls pagination={pagination} />
         </section>
       </div>
       {createOpen && (
@@ -4319,7 +4319,6 @@ export function AssessmentsPage() {
               Refresh
             </button>
           </div>
-          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading assessments…</p>
           ) : assessments.length === 0 ? (
@@ -4394,6 +4393,7 @@ export function AssessmentsPage() {
               </table>
             </div>
           )}
+          <PaginationControls pagination={pagination} />
         </section>
       </div>
       {createOpen && (
@@ -4966,7 +4966,6 @@ export function TranslationsPage() {
             </select>
           </label>
         </div>
-        <PaginationControls pagination={pagination} />
         {loading ? (
           <p className="cmsMuted">Loading translation coverage…</p>
         ) : visible.length === 0 ? (
@@ -5029,6 +5028,7 @@ export function TranslationsPage() {
             ))}
           </div>
         )}
+        <PaginationControls pagination={pagination} />
       </section>
       {activeTranslation && (
         <CmsDrawer
@@ -5186,7 +5186,6 @@ export function MediaPage() {
               </select>
             </label>
           </div>
-          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading assets…</p>
           ) : assets.length === 0 ? (
@@ -5251,6 +5250,7 @@ export function MediaPage() {
               </table>
             </div>
           )}
+          <PaginationControls pagination={pagination} />
         </section>
       </div>
       {createOpen && (
@@ -5586,7 +5586,6 @@ export function EditorsPage() {
                 <h2>{data.users.length} accounts</h2>
               </div>
             </div>
-            <PaginationControls pagination={pagination} />
             {data.users.length === 0 ? (
               <p className="cmsMuted">No user accounts found.</p>
             ) : (
@@ -5636,6 +5635,7 @@ export function EditorsPage() {
                 </table>
               </div>
             )}
+            <PaginationControls pagination={pagination} />
           </section>
           <section className="cmsCard">
             <div className="cmsCardHeader">
@@ -6104,7 +6104,6 @@ export function LearningPathsPage() {
               Refresh
             </button>
           </div>
-          <PaginationControls pagination={pagination} />
           {loading ? (
             <p className="cmsMuted">Loading learning paths…</p>
           ) : paths.length === 0 ? (
@@ -6201,6 +6200,7 @@ export function LearningPathsPage() {
               </table>
             </div>
           )}
+          <PaginationControls pagination={pagination} />
         </section>
       </div>
       {createOpen && (
@@ -6401,7 +6401,7 @@ export function AnalyticsPage() {
     <Page
       eyebrow="Insight"
       title="Analytics"
-      description="An operational view of learner activity, content coverage and recent editorial actions. Figures are aggregate and do not expose individual reflections."
+      description="See how learners are engaging with the platform and track progress toward bilingual coverage."
     >
       {error && (
         <p className="cmsError" role="alert">
@@ -6520,7 +6520,6 @@ export function AnalyticsPage() {
                 {data.translationCompleteness.totalLessons} lessons have both
                 Amharic and English content.
               </p>
-              <PaginationControls pagination={translationPagination} />
               <div className="cmsTableWrap">
                 <table className="cmsTable">
                   <thead>
@@ -6557,6 +6556,7 @@ export function AnalyticsPage() {
                   </tbody>
                 </table>
               </div>
+              <PaginationControls pagination={translationPagination} />
             </section>
 
             <section className="cmsCard">
@@ -6566,7 +6566,6 @@ export function AnalyticsPage() {
                   <h2>Recent editorial actions</h2>
                 </div>
               </div>
-              <PaginationControls pagination={auditPagination} />
               {data.recentAudit.length === 0 ? (
                 <p className="cmsMuted">No audit entries yet.</p>
               ) : (
@@ -6584,6 +6583,7 @@ export function AnalyticsPage() {
                   ))}
                 </ul>
               )}
+              <PaginationControls pagination={auditPagination} />
             </section>
           </div>
         )

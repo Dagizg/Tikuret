@@ -2,6 +2,16 @@
 
 import { useEffect, useState } from "react";
 
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "../../components/ui/pagination";
+
 export const CMS_PAGE_SIZE = 10;
 
 export type PaginationState = {
@@ -33,6 +43,34 @@ export function usePagination<T>(
   };
 }
 
+function pageItems(page: number, pageCount: number): Array<number | "ellipsis"> {
+  if (pageCount <= 7) {
+    return Array.from({ length: pageCount }, (_, index) => index + 1);
+  }
+  const pages = new Set<number>([1, pageCount, page - 1, page, page + 1]);
+  if (page <= 3) {
+    pages.add(2);
+    pages.add(3);
+    pages.add(4);
+  }
+  if (page >= pageCount - 2) {
+    pages.add(pageCount - 1);
+    pages.add(pageCount - 2);
+    pages.add(pageCount - 3);
+  }
+  const sorted = [...pages]
+    .filter((value) => value >= 1 && value <= pageCount)
+    .sort((left, right) => left - right);
+  const items: Array<number | "ellipsis"> = [];
+  let previous = 0;
+  for (const value of sorted) {
+    if (previous && value - previous > 1) items.push("ellipsis");
+    items.push(value);
+    previous = value;
+  }
+  return items;
+}
+
 export function PaginationControls({
   pagination,
 }: {
@@ -45,31 +83,42 @@ export function PaginationControls({
     pagination.page * pagination.pageSize,
   );
   return (
-    <nav className="cmsPagination" aria-label="Pagination">
-      <span className="cmsMuted">
+    <div className="cmsPaginationFooter">
+      <p className="cmsMuted">
         Showing {start}–{end} of {pagination.total}
-      </span>
-      <div className="cmsActions">
-        <button
-          type="button"
-          className="cmsSecondary"
-          disabled={pagination.page <= 1}
-          onClick={() => pagination.setPage(pagination.page - 1)}
-        >
-          Previous
-        </button>
-        <span className="cmsMuted">
-          Page {pagination.page} of {pagination.pageCount}
-        </span>
-        <button
-          type="button"
-          className="cmsSecondary"
-          disabled={pagination.page >= pagination.pageCount}
-          onClick={() => pagination.setPage(pagination.page + 1)}
-        >
-          Next
-        </button>
-      </div>
-    </nav>
+      </p>
+      <Pagination className="mx-0 w-auto">
+        <PaginationContent>
+          <PaginationItem>
+            <PaginationPrevious
+              disabled={pagination.page <= 1}
+              onClick={() => pagination.setPage(pagination.page - 1)}
+            />
+          </PaginationItem>
+          {pageItems(pagination.page, pagination.pageCount).map((item, index) =>
+            item === "ellipsis" ? (
+              <PaginationItem key={`ellipsis-${index}`}>
+                <PaginationEllipsis />
+              </PaginationItem>
+            ) : (
+              <PaginationItem key={item}>
+                <PaginationLink
+                  isActive={item === pagination.page}
+                  onClick={() => pagination.setPage(item)}
+                >
+                  {item}
+                </PaginationLink>
+              </PaginationItem>
+            ),
+          )}
+          <PaginationItem>
+            <PaginationNext
+              disabled={pagination.page >= pagination.pageCount}
+              onClick={() => pagination.setPage(pagination.page + 1)}
+            />
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>
+    </div>
   );
 }

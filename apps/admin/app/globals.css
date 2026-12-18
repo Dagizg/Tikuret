@@ -1,9 +1,34 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-border: var(--border);
+}
+
 :root {
   --forest: #173d32;
   --gold: #d9a441;
   --parchment: #f2e7d1;
   --ink: #252525;
   --neutral: #f6f5f0;
+  --background: #ffffff;
+  --foreground: #252525;
+  --primary: #173d32;
+  --primary-foreground: #ffffff;
+  --accent: #eef4f1;
+  --accent-foreground: #173d32;
+  --input: #c6d0c9;
+  --ring: #173d32;
+  --border: #c6d0c9;
 }
 
 * {
@@ -375,16 +400,16 @@ select {
 .cmsTableWrap {
   overflow-x: auto;
 }
-.cmsPagination {
+.cmsPaginationFooter {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 0;
+  padding-top: 12px;
 }
-.cmsPagination .cmsActions {
-  align-items: center;
+.cmsPaginationFooter p {
+  margin: 0;
 }
 .cmsTable {
   width: 100%;
