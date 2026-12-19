@@ -7,10 +7,11 @@ import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { parseCurriculum } from "../src/curriculum.js";
 import { inflowLessonSeeds, moduleEnglishTitles } from "./inflowLessons.js";
+import { inflowLessonTexts } from "./inflowLessonTexts.js";
 import { inflowQuizSeeds } from "./inflowQuizzes.js";
 import { courseEnglish, curriculumEnglish } from "./curriculumEnglish.js";
 
-config({ path: resolve(process.cwd(), ".env") });
+config({ path: resolve(process.cwd(), ".env"), override: true });
 config({ path: resolve(process.cwd(), "../../.env"), override: false });
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -205,36 +206,6 @@ const seedQuizzes = [
     ],
   },
 ];
-
-function tokenCount(text: string): number {
-  return text
-    .replace(/['’]s\b/gi, "")
-    .split(/[^A-Za-z0-9]+/)
-    .filter(Boolean).length;
-}
-
-function loadInflowLesson(folder: "output" | "output_am", file: string, reconstructTitle = false): { title: string; sentences: string[] } {
-  const path = resolve(process.cwd(), "../../services/ocr", folder, `${file}.txt`);
-  const lines = readFileSync(path, "utf8")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (lines.length === 0) throw new Error(`Empty OCR lesson: ${folder}/${file}`);
-  let title = lines[0];
-  let sentences = lines.slice(1);
-  if (reconstructTitle) {
-    const base = file.replace(/_\d+$/, "").replace(/_/g, " ");
-    const missing = tokenCount(base) - tokenCount(title);
-    if (missing > 0 && sentences.length > 0) {
-      const words = sentences[0].split(/\s+/);
-      const take = Math.min(missing, words.length);
-      title = `${title} ${words.slice(0, take).join(" ")}`.replace(/\s+/g, " ").trim();
-      const rest = words.slice(take).join(" ").trim();
-      sentences = rest ? [rest, ...sentences.slice(1)] : sentences.slice(1);
-    }
-  }
-  return { title, sentences };
-}
 
 function inflowSlug(file: string): string {
   return file
@@ -671,11 +642,16 @@ async function main() {
     const topicId = topicsBySlug.get(seedItem.topic);
     if (!moduleId) throw new Error(`Unknown module for ${seedItem.file}`);
     if (!topicId) throw new Error(`Unknown topic for ${seedItem.file}`);
+    const lessonText = inflowLessonTexts[seedItem.file];
+    if (!lessonText) {
+      console.warn(`Skipping inflow lesson ${seedItem.file}: not present in inflowLessonTexts.ts`);
+      continue;
+    }
     const slug = inflowSlug(seedItem.file);
     const nextOrder = 4 + (inflowOrder.get(seedItem.module) ?? 0) + 1;
     inflowOrder.set(seedItem.module, nextOrder - 4);
-    const english = loadInflowLesson("output", seedItem.file, true);
-    const amharic = loadInflowLesson("output_am", seedItem.file, false);
+    const english = lessonText.en;
+    const amharic = lessonText.am;
     if (english.sentences.length !== amharic.sentences.length) {
       throw new Error(`English and Amharic sentence count mismatch for ${seedItem.file}`);
     }

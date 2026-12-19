@@ -1,4 +1,5 @@
-import "dotenv/config";
+import { config } from "dotenv";
+config({ override: true });
 import { serve } from "@hono/node-server";
 import { app } from "./app.js";
 import { assertAuthSecrets } from "./middleware/auth.js";
