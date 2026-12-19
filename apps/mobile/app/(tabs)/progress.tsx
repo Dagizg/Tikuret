@@ -50,7 +50,7 @@ export default function ProgressScreen() {
                 [progress.lessonsCompleted, "Lessons"],
                 [progress.modulesCompleted, "Modules"],
                 [progress.focusSessions, "Focus sessions"],
-                [progress.quizAttempts, "Knowledge checks"],
+                [progress.quizAttempts, "Quizzes"],
               ].map(([value, label]) => (
                 <View key={String(label)} style={styles.stat}><Text style={styles.number}>{value}</Text><Text style={styles.label}>{label}</Text></View>
               ))}

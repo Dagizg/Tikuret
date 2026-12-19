@@ -15,6 +15,7 @@ export async function completeLessonStage(
   lessonId: string,
   stage: LessonStage,
   now: Date,
+  reflection?: string,
 ): Promise<StageCompletion> {
   const lesson = await transaction.lesson.findFirst({
     where: {
@@ -94,6 +95,9 @@ export async function completeLessonStage(
     .filter((item) => completedStages.includes(item) || item === stage);
   const isLessonComplete = nextCompletedStages.includes("reflection");
   const status = isLessonComplete ? "COMPLETED" : "IN_PROGRESS";
+  const reflectionValue = stage === "reflection" && reflection !== undefined
+    ? reflection.trim().slice(0, 5000) || null
+    : undefined;
   await transaction.lessonProgress.upsert({
     where: { userId_lessonId: { userId, lessonId } },
     create: {
@@ -101,11 +105,13 @@ export async function completeLessonStage(
       lessonId,
       status,
       completedStages: nextCompletedStages,
+      reflection: reflectionValue ?? null,
       completedAt: isLessonComplete ? now : null,
     },
     update: {
       status,
       completedStages: nextCompletedStages,
+      ...(reflectionValue !== undefined ? { reflection: reflectionValue } : {}),
       completedAt: isLessonComplete ? now : progress?.completedAt ?? null,
     },
   });

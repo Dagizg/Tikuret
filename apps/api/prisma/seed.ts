@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { parseCurriculum } from "../src/curriculum.js";
 import { inflowLessonSeeds, moduleEnglishTitles } from "./inflowLessons.js";
+import { inflowQuizSeeds } from "./inflowQuizzes.js";
 import { courseEnglish, curriculumEnglish } from "./curriculumEnglish.js";
 
 config({ path: resolve(process.cwd(), ".env") });
@@ -152,8 +153,8 @@ const assessmentSections = [
 const seedQuizzes = [
   {
     lessonKey: "1-1",
-    title: "Knowledge check · Understanding ADHD",
-    titleAm: "የእውቀት ማረጋገጫ · ADHDን መረዳት",
+    title: "Quiz · Understanding ADHD",
+    titleAm: "ኩዊዝ · ADHDን መረዳት",
     passingScore: 70,
     questions: [
       {
@@ -496,7 +497,7 @@ async function main() {
       const knowledgeCheck = curriculumLesson.blocks.find((block) => block.type === "knowledge_check");
       const englishKnowledgeCheck = englishLesson.blocks.find((block) => block.type === "knowledge_check");
       if (knowledgeCheck?.type === "knowledge_check" && knowledgeCheck.questions.length > 0) {
-        const quizTitle = `Knowledge check · ${englishLesson.title}`;
+        const quizTitle = `Quiz · ${englishLesson.title}`;
         const quiz = await prisma.quiz.upsert({
           where: { lessonId_version: { lessonId: lesson.id, version: 1 } },
           update: {
@@ -512,6 +513,15 @@ async function main() {
           },
         });
 
+        const staleCurriculumQuestions = await prisma.quizQuestion.findMany({
+          where: { quizId: quiz.id, order: { gt: knowledgeCheck.questions.length } },
+          select: { id: true },
+        });
+        const staleCurriculumIds = staleCurriculumQuestions.map((item) => item.id);
+        if (staleCurriculumIds.length > 0) {
+          await prisma.quizAnswer.deleteMany({ where: { questionId: { in: staleCurriculumIds } } });
+          await prisma.quizQuestion.deleteMany({ where: { id: { in: staleCurriculumIds } } });
+        }
         for (const [questionIndex, item] of knowledgeCheck.questions.entries()) {
           const englishItem = englishKnowledgeCheck?.type === "knowledge_check"
             ? englishKnowledgeCheck.questions[questionIndex]
@@ -522,16 +532,16 @@ async function main() {
           const question = await prisma.quizQuestion.upsert({
             where: { quizId_order: { quizId: quiz.id, order: questionIndex + 1 } },
             update: {
-              questionType: "SELF_CHECK",
+              questionType: "SINGLE_CHOICE",
               points: 1,
-              configuration: { expectedAnswer: item.answer },
+              configuration: { difficulty: "foundational" },
             },
             create: {
               quizId: quiz.id,
-              questionType: "SELF_CHECK",
+              questionType: "SINGLE_CHOICE",
               order: questionIndex + 1,
               points: 1,
-              configuration: { expectedAnswer: item.answer },
+              configuration: { difficulty: "foundational" },
             },
           });
           for (const [locale, questionItem] of [
@@ -546,6 +556,28 @@ async function main() {
                 locale,
                 questionText: questionItem.prompt,
                 explanation: questionItem.answer,
+              },
+            });
+          }
+          await prisma.quizOption.deleteMany({ where: { questionId: question.id } });
+          const options = [
+            { en: englishItem.answer, am: item.answer, isCorrect: true },
+            { en: "None of the above", am: "ከላይ የተጠቀሰው አንዳቸውም የለም", isCorrect: false },
+            { en: "I am not sure yet", am: "እርግጠኛ አይደለሁም", isCorrect: false },
+          ];
+          for (const [optionIndex, option] of options.entries()) {
+            await prisma.quizOption.create({
+              data: {
+                questionId: question.id,
+                optionKey: String.fromCharCode(97 + optionIndex),
+                isCorrect: option.isCorrect,
+                order: optionIndex + 1,
+                translations: {
+                  create: [
+                    { locale: "en", label: option.en },
+                    { locale: "am", label: option.am },
+                  ],
+                },
               },
             });
           }
@@ -710,8 +742,8 @@ async function main() {
       });
     }
 
-    const quizTitle = `Knowledge check · ${english.title}`;
-    const amQuizTitle = `የእውቀት ማረጋገጫ · ${amharic.title}`;
+    const quizTitle = `Quiz · ${english.title}`;
+    const amQuizTitle = `ኩዊዝ · ${amharic.title}`;
     const quiz = await prisma.quiz.upsert({
       where: { lessonId_version: { lessonId: lesson.id, version: 1 } },
       update: {
@@ -739,56 +771,92 @@ async function main() {
         },
       },
     });
-    const quizQuestions = [
+    const quizQuestions = inflowQuizSeeds[seedItem.file] ?? [
       {
-        order: 1,
-        expectedAnswer: takeaway.am,
         en: {
           questionText: `What is the main idea of “${english.title}”?`,
+          options: [takeaway.en, practice.en, reflection.en],
+          correctIndex: 0,
           explanation: takeaway.en,
         },
         am: {
           questionText: `የ«${amharic.title}» ዋና ሐሳብ ምንድን ነው?`,
+          options: [takeaway.am, practice.am, reflection.am],
+          correctIndex: 0,
           explanation: takeaway.am,
         },
       },
       {
-        order: 2,
-        expectedAnswer: practice.am,
         en: {
           questionText: `Which idea from “${english.title}” can you try in your daily life?`,
+          options: [practice.en, takeaway.en, reflection.en],
+          correctIndex: 0,
           explanation: practice.en,
         },
         am: {
           questionText: `ከ«${amharic.title}» ትምህርት ውስጥ የትኛውን ሐሳብ በዕለታዊ ሕይወትዎ ላይ መሞከር ይችላሉ?`,
+          options: [practice.am, takeaway.am, reflection.am],
+          correctIndex: 0,
           explanation: practice.am,
         },
       },
     ];
-    for (const quizQuestion of quizQuestions) {
+    const staleQuizQuestions = await prisma.quizQuestion.findMany({
+      where: { quizId: quiz.id, order: { gt: quizQuestions.length } },
+      select: { id: true },
+    });
+    const staleQuizIds = staleQuizQuestions.map((item) => item.id);
+    if (staleQuizIds.length > 0) {
+      await prisma.quizAnswer.deleteMany({ where: { questionId: { in: staleQuizIds } } });
+      await prisma.quizQuestion.deleteMany({ where: { id: { in: staleQuizIds } } });
+    }
+    for (const [questionIndex, quizQuestion] of quizQuestions.entries()) {
+      const order = questionIndex + 1;
       const question = await prisma.quizQuestion.upsert({
-        where: { quizId_order: { quizId: quiz.id, order: quizQuestion.order } },
+        where: { quizId_order: { quizId: quiz.id, order } },
         update: {
-          questionType: "SELF_CHECK",
+          questionType: "SINGLE_CHOICE",
           points: 1,
-          configuration: { expectedAnswer: quizQuestion.expectedAnswer, difficulty: "foundational" },
+          configuration: { difficulty: "foundational" },
         },
         create: {
           quizId: quiz.id,
-          questionType: "SELF_CHECK",
-          order: quizQuestion.order,
+          questionType: "SINGLE_CHOICE",
+          order,
           points: 1,
-          configuration: { expectedAnswer: quizQuestion.expectedAnswer, difficulty: "foundational" },
+          configuration: { difficulty: "foundational" },
         },
       });
       for (const locale of ["en", "am"] as const) {
         await prisma.quizQuestionTranslation.upsert({
           where: { questionId_locale: { questionId: question.id, locale } },
-          update: quizQuestion[locale],
+          update: {
+            questionText: quizQuestion[locale].questionText,
+            explanation: quizQuestion[locale].explanation,
+          },
           create: {
             questionId: question.id,
             locale,
-            ...quizQuestion[locale],
+            questionText: quizQuestion[locale].questionText,
+            explanation: quizQuestion[locale].explanation,
+          },
+        });
+      }
+      await prisma.quizOption.deleteMany({ where: { questionId: question.id } });
+      for (const [optionIndex, optionKey] of ["a", "b", "c", "d", "e"].entries()) {
+        if (optionIndex >= quizQuestion.en.options.length) break;
+        await prisma.quizOption.create({
+          data: {
+            questionId: question.id,
+            optionKey,
+            isCorrect: optionIndex === quizQuestion.en.correctIndex,
+            order: optionIndex + 1,
+            translations: {
+              create: [
+                { locale: "en", label: quizQuestion.en.options[optionIndex] },
+                { locale: "am", label: quizQuestion.am.options[optionIndex] },
+              ],
+            },
           },
         });
       }
@@ -1160,14 +1228,14 @@ async function main() {
           enTitle: `Practical exercise · ${english.title}`,
           amDescription: strategy.am,
           enDescription: strategy.en,
-        });
+        }, { lessonId: lesson.id });
       }
       if (quiz) {
         addCard(
           "QUIZ",
           {
-            amTitle: `የእውቀት ማረጋገጫ · ${amharic.title}`,
-            enTitle: `Knowledge check · ${english.title}`,
+            amTitle: `ኩዊዝ · ${amharic.title}`,
+            enTitle: `Quiz · ${english.title}`,
             amDescription: "",
             enDescription: "",
           },

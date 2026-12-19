@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@tikuret/design-tokens";
 import { TikuretLogo } from "./TikuretLogo";
@@ -23,6 +25,7 @@ type PageStickyHeaderProps = {
   horizontalPadding?: number;
   opacity?: Animated.AnimatedInterpolation<number> | number;
   visible?: boolean;
+  rightAction?: ReactNode;
 };
 
 export function PageStickyHeader({
@@ -38,6 +41,7 @@ export function PageStickyHeader({
   horizontalPadding = 20,
   opacity = 1,
   visible = true,
+  rightAction,
 }: PageStickyHeaderProps) {
   const insets = useSafeAreaInsets();
   const hasBrandMark = showBrandMark ?? !onBack;
@@ -92,6 +96,7 @@ export function PageStickyHeader({
         },
       ]}
     >
+      <StatusBar style="light" />
       <View style={styles.row}>
         {onBack ? (
           <Pressable
@@ -108,7 +113,7 @@ export function PageStickyHeader({
             <TikuretLogo
               width={34}
               height={34}
-              color={colors.parchmentCard}
+              color={colors.forest}
               symbolOnly
             />
           </View>
@@ -128,6 +133,7 @@ export function PageStickyHeader({
             {subtitle}
           </Text>
         </View>
+        {rightAction ? <View style={styles.rightAction}>{rightAction}</View> : null}
       </View>
       <Animated.View
         pointerEvents="none"
@@ -145,7 +151,7 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 10,
     paddingBottom: STICKY_HEADER_BOTTOM_PADDING,
-    backgroundColor: colors.supportingNeutral,
+    backgroundColor: colors.forest,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 8,
@@ -160,7 +166,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.parchmentCard,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -168,7 +174,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.forestLight,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -179,9 +185,11 @@ const styles = StyleSheet.create({
     marginTop: -4,
   },
   copy: { flex: 1, minWidth: 0, justifyContent: "center" },
-  title: { color: colors.forest, fontWeight: "800" },
+  rightAction: { alignItems: "center", justifyContent: "center" },
+  title: { color: colors.parchmentCard, fontWeight: "800" },
   subtitle: {
-    color: colors.inkMuted,
+    color: colors.parchmentCard,
+    opacity: 0.75,
     fontSize: 9,
     fontWeight: "700",
     letterSpacing: 1.4,
@@ -193,6 +201,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.parchmentBorder,
+    backgroundColor: colors.forestLight,
   },
 });

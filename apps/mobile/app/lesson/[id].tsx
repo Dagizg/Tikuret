@@ -6,9 +6,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import {
@@ -20,6 +22,7 @@ import {
 import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { BookmarkButton } from "../../components/BookmarkButton";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import {
   ApiError,
@@ -54,10 +57,15 @@ type Lesson = {
   module: { id: string; translation: { title: string } | null };
   progress: {
     status: string;
-    lastPosition: number | null;
     completedStages: string[];
+    reflection: string | null;
   } | null;
   bookmarked: boolean;
+  contentBookmarks?: {
+    TAKEAWAY: boolean;
+    BRAIN_HACK: boolean;
+    REFLECTION: boolean;
+  };
 };
 type ModuleLesson = {
   id: string;
@@ -78,6 +86,7 @@ export default function LessonScreen() {
     stage?: string;
   }>();
   const { t, i18n } = useTranslation();
+  const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useScrollHeader();
   const stageParam = Array.isArray(rawStage) ? rawStage[0] : rawStage;
   const stage = lessonStageNames.find((item) => item === stageParam) ?? "reading";
@@ -93,6 +102,7 @@ export default function LessonScreen() {
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   const [stageQueued, setStageQueued] = useState(false);
+  const [reflectionText, setReflectionText] = useState("");
   const [knowledgeVisible, setKnowledgeVisible] = useState<
     Record<string, boolean>
   >({});
@@ -109,10 +119,12 @@ export default function LessonScreen() {
     setError(null);
     setLesson(null);
     setStageQueued(false);
+    setReflectionText("");
     apiRequest<Lesson>(`/api/v1/lessons/${id}?locale=${i18n.language}`)
       .then((result) => {
         if (active) {
           setLesson(result);
+          setReflectionText(result.progress?.reflection ?? "");
           setOffline(isOffline());
         }
       })
@@ -164,9 +176,15 @@ export default function LessonScreen() {
     if (!id) return;
     setBusy(true);
     setError(null);
+    const reflectionValue = completedStage === "reflection"
+      ? reflectionText.trim()
+      : undefined;
     try {
       await apiRequest(`/api/v1/progress/lessons/${id}/stages/${completedStage}/complete`, {
         method: "POST",
+        ...(reflectionValue !== undefined
+          ? { body: JSON.stringify({ reflection: reflectionValue }) }
+          : {}),
       });
       setLesson((current) =>
         current
@@ -176,13 +194,15 @@ export default function LessonScreen() {
                 status: completedStage === "reflection"
                   ? "COMPLETED"
                   : current.progress?.status ?? "IN_PROGRESS",
-                lastPosition: current.progress?.lastPosition ?? null,
                 completedStages: [
                   ...new Set([
                     ...(current.progress?.completedStages ?? []),
                     completedStage,
                   ]),
                 ],
+                reflection: reflectionValue !== undefined
+                  ? reflectionValue || null
+                  : current.progress?.reflection ?? null,
               },
             }
           : current,
@@ -190,7 +210,7 @@ export default function LessonScreen() {
       return true;
     } catch (requestError) {
       if (requestError instanceof TypeError) {
-        await queueLessonStage(id, completedStage);
+        await queueLessonStage(id, completedStage, reflectionValue);
         setOffline(true);
         setStageQueued(true);
         setLesson((current) =>
@@ -201,13 +221,15 @@ export default function LessonScreen() {
                   status: completedStage === "reflection"
                     ? "COMPLETED"
                     : current.progress?.status ?? "IN_PROGRESS",
-                  lastPosition: current.progress?.lastPosition ?? null,
                   completedStages: [
                     ...new Set([
                       ...(current.progress?.completedStages ?? []),
                       completedStage,
                     ]),
                   ],
+                  reflection: reflectionValue !== undefined
+                    ? reflectionValue || null
+                    : current.progress?.reflection ?? null,
                 },
               }
             : current,
@@ -251,6 +273,45 @@ export default function LessonScreen() {
     }
   };
 
+  const toggleContentBookmark = async (
+    type: "TAKEAWAY" | "BRAIN_HACK" | "REFLECTION",
+  ) => {
+    if (!id || !lesson) return;
+    setBusy(true);
+    setError(null);
+    const current = {
+      TAKEAWAY: lesson.contentBookmarks?.TAKEAWAY ?? false,
+      BRAIN_HACK: lesson.contentBookmarks?.BRAIN_HACK ?? false,
+      REFLECTION: lesson.contentBookmarks?.REFLECTION ?? false,
+    };
+    try {
+      await apiRequest(`/api/v1/lessons/${id}/content-bookmarks/${type}`, {
+        method: current[type] ? "DELETE" : "PUT",
+      });
+      setLesson((existing) =>
+        existing
+          ? {
+              ...existing,
+              contentBookmarks: {
+                TAKEAWAY: existing.contentBookmarks?.TAKEAWAY ?? false,
+                BRAIN_HACK: existing.contentBookmarks?.BRAIN_HACK ?? false,
+                REFLECTION: existing.contentBookmarks?.REFLECTION ?? false,
+                [type]: !current[type],
+              },
+            }
+          : existing,
+      );
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : t("errorGeneric"),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const lessonIndex =
     moduleLessons?.findIndex((item) => item.id === lesson?.id) ?? -1;
   const moduleLesson =
@@ -273,6 +334,8 @@ export default function LessonScreen() {
     && earlierLessonsCompleted
     && isLessonStageUnlocked(stage, completedStages, hasQuiz),
   );
+  const isTakeaway = stage === "takeaway";
+  const showBackOnly = isTakeaway || stage === "reflection";
   const takeawayText = lesson?.translation?.keyTakeaway?.trim()
     || lesson?.translation?.contentBlocks
       .flatMap((block) => block.type === "takeaway" ? [block.text] : [])
@@ -288,6 +351,18 @@ export default function LessonScreen() {
         pathname: "/lesson/[id]",
         params: { id: lesson.id, stage: "takeaway" },
       });
+    } else if (stage === "takeaway") {
+      if (hasQuiz) {
+        router.replace({
+          pathname: "/quiz/[lessonId]",
+          params: { lessonId: lesson.id },
+        });
+      } else {
+        router.replace({
+          pathname: "/lesson/[id]",
+          params: { id: lesson.id, stage: "reflection" },
+        });
+      }
     } else {
       router.back();
     }
@@ -302,12 +377,56 @@ export default function LessonScreen() {
 
   return (
     <SafeAreaView edges={["top", "left", "right", "bottom"]} style={styles.safe}>
+      {showBackOnly && (
+        <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+          <StatusBar style="light" />
+          <View style={styles.topBarRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={goBack}
+              style={styles.backButton}
+            >
+              <Text style={styles.backText}>← {t("back")}</Text>
+            </Pressable>
+            {isTakeaway ? (
+              <BookmarkButton
+                bookmarked={lesson?.contentBookmarks?.TAKEAWAY ?? false}
+                onPress={() => void toggleContentBookmark("TAKEAWAY")}
+                label={
+                  lesson?.contentBookmarks?.TAKEAWAY
+                    ? t("removeBookmark")
+                    : t("saveBookmark")
+                }
+                color={colors.parchmentCard}
+                disabled={busy || !lesson}
+              />
+            ) : stage === "reflection" ? (
+              <BookmarkButton
+                bookmarked={lesson?.contentBookmarks?.REFLECTION ?? false}
+                onPress={() => void toggleContentBookmark("REFLECTION")}
+                label={
+                  lesson?.contentBookmarks?.REFLECTION
+                    ? t("removeBookmark")
+                    : t("saveBookmark")
+                }
+                color={colors.parchmentCard}
+                disabled={busy || !lesson}
+              />
+            ) : null}
+          </View>
+        </View>
+      )}
       <ScrollView
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
-        <View style={styles.headerSpacer} />
+        {showBackOnly ? (
+          <View style={styles.topBarSpacer} />
+        ) : (
+          <View style={styles.headerSpacer} />
+        )}
         {loading && (
           <ActivityIndicator color={colors.forest} style={styles.loading} />
         )}
@@ -341,11 +460,15 @@ export default function LessonScreen() {
         )}
         {lesson?.translation && (
           <>
-            <SabaeanDivider />
-            <Text style={styles.module}>
-              {lesson.module.translation?.title}
-            </Text>
-            <Text style={styles.stageLabel}>{stageTitle}</Text>
+            {!showBackOnly && (
+              <>
+                <SabaeanDivider />
+                <Text style={styles.module}>
+                  {lesson.module.translation?.title}
+                </Text>
+                <Text style={styles.stageLabel}>{stageTitle}</Text>
+              </>
+            )}
             {!stageUnlocked && moduleLessons !== null && (
               <View style={styles.lockedCard}>
                 <Text style={styles.lockedText}>{t("lessonSequenceLocked")}</Text>
@@ -381,25 +504,21 @@ export default function LessonScreen() {
                           [key]: !current[key],
                         }))
                       }
+                      brainHackBookmarked={
+                        lesson.contentBookmarks?.BRAIN_HACK ?? false
+                      }
+                      onToggleBrainHack={() =>
+                        void toggleContentBookmark("BRAIN_HACK")
+                      }
+                      bookmarkBusy={busy}
                       t={t}
                     />
                   ))}
-                <View style={styles.actions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={busy}
-                    style={styles.secondaryButton}
-                    onPress={() => void toggleBookmark()}
-                  >
-                    <Text style={styles.secondaryText}>
-                      {lesson.bookmarked ? t("removeBookmark") : t("saveBookmark")}
-                    </Text>
-                  </Pressable>
-                </View>
               </>
             )}
             {stageUnlocked && stage === "takeaway" && (
               <View style={styles.takeawayCard}>
+                <Text style={styles.takeawayQuote}>“</Text>
                 <Text style={styles.takeawayText}>
                   {takeawayText || t("takeawayUnavailable")}
                 </Text>
@@ -414,6 +533,15 @@ export default function LessonScreen() {
                       </Text>
                     ))
                   : <Text style={styles.reflectionPrompt}>{t("reflectionPromptFallback")}</Text>}
+                <TextInput
+                  value={reflectionText}
+                  onChangeText={setReflectionText}
+                  placeholder={t("reflectionPlaceholder")}
+                  placeholderTextColor={colors.inkMuted}
+                  multiline
+                  editable={!busy}
+                  style={styles.reflectionInput}
+                />
               </View>
             )}
           </>
@@ -444,13 +572,28 @@ export default function LessonScreen() {
           </Pressable>
         </View>
       )}
-      <PageStickyHeader
-        scrollY={scrollY}
-        title={lesson?.translation?.title ?? t("readLesson")}
-        subtitle={stageTitle}
-        onBack={goBack}
-        backLabel={t("back")}
-      />
+      {!showBackOnly && (
+        <PageStickyHeader
+          scrollY={scrollY}
+          title={lesson?.translation?.title ?? t("readLesson")}
+          subtitle={stageTitle}
+          onBack={goBack}
+          backLabel={t("back")}
+          rightAction={
+            stage === "reading" && lesson ? (
+              <BookmarkButton
+                bookmarked={lesson.bookmarked}
+                onPress={() => void toggleBookmark()}
+                label={
+                  lesson.bookmarked ? t("removeBookmark") : t("saveBookmark")
+                }
+                color={colors.parchmentCard}
+                disabled={busy}
+              />
+            ) : undefined
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -460,12 +603,18 @@ function ContentBlock({
   index,
   knowledgeVisible,
   onToggleKnowledge,
+  brainHackBookmarked,
+  onToggleBrainHack,
+  bookmarkBusy,
   t,
 }: {
   block: Block;
   index: number;
   knowledgeVisible: Record<string, boolean>;
   onToggleKnowledge: (key: string) => void;
+  brainHackBookmarked: boolean;
+  onToggleBrainHack: () => void;
+  bookmarkBusy: boolean;
   t: (key: string) => string;
 }) {
   if (block.type === "objectives") {
@@ -504,6 +653,22 @@ function ContentBlock({
       </View>
     );
   }
+  if (block.type === "exercise") {
+    return (
+      <View style={styles.block}>
+        <View style={styles.blockHeaderRow}>
+          <Text style={styles.blockTitle}>{t("blockExercise")}</Text>
+          <BookmarkButton
+            bookmarked={brainHackBookmarked}
+            onPress={onToggleBrainHack}
+            label={brainHackBookmarked ? t("removeBookmark") : t("saveBookmark")}
+            disabled={bookmarkBusy}
+          />
+        </View>
+        <Text style={styles.body}>{block.text}</Text>
+      </View>
+    );
+  }
   const titles: Record<
     Exclude<Block["type"], "objectives" | "knowledge_check" | "text">,
     string
@@ -527,6 +692,29 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
   content: { paddingHorizontal: 20, paddingBottom: 32 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
+  topBar: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    backgroundColor: colors.forest,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  topBarSpacer: { height: 62 },
+  topBarRow: {
+    height: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  backButton: {
+    height: 42,
+    justifyContent: "center",
+    paddingRight: 12,
+  },
+  backText: { color: colors.parchmentCard, fontSize: 16, fontWeight: "800" },
   loading: { marginTop: 40 },
   error: { color: colors.terracotta, marginBottom: 12 },
   retry: { color: colors.forest, fontWeight: "800", marginBottom: 12 },
@@ -585,26 +773,42 @@ const styles = StyleSheet.create({
     padding: 24,
     marginTop: 24,
   },
+  takeawayQuote: {
+    color: colors.forest,
+    fontSize: 84,
+    lineHeight: 84,
+    fontWeight: "900",
+    textAlign: "center",
+  },
   takeawayText: {
     color: colors.forest,
-    fontSize: 24,
-    lineHeight: 36,
+    fontSize: 22,
+    lineHeight: 34,
     fontWeight: "800",
     textAlign: "center",
   },
   reflectionCard: {
-    backgroundColor: colors.parchmentCard,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.parchmentBorder,
-    padding: 18,
-    marginTop: 20,
+    marginTop: 8,
   },
   reflectionPrompt: {
+    color: colors.forest,
+    fontSize: 26,
+    lineHeight: 37,
+    fontWeight: "800",
+    paddingVertical: 10,
+  },
+  reflectionInput: {
+    minHeight: 120,
+    borderRadius: 16,
+    backgroundColor: colors.supportingNeutral,
+    borderWidth: 1,
+    borderColor: colors.parchmentBorder,
+    padding: 12,
+    marginTop: 12,
     color: colors.ink,
-    fontSize: 18,
-    lineHeight: 29,
-    paddingVertical: 8,
+    fontSize: 16,
+    lineHeight: 25,
+    textAlignVertical: "top",
   },
   lockedCard: {
     backgroundColor: colors.parchmentCard,
@@ -620,6 +824,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "800",
     marginBottom: 8,
+  },
+  blockHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   body: { color: colors.ink, fontSize: 16, lineHeight: 27 },
   bullet: { color: colors.ink, fontSize: 15, lineHeight: 24, marginTop: 5 },

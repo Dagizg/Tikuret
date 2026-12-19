@@ -125,7 +125,6 @@ export default function ModuleScreen() {
   const insets = useSafeAreaInsets();
   const [module, setModule] = useState<Module | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [stickyHeaderVisible, setStickyHeaderVisible] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
   const floatingBackOpacity = scrollY.interpolate({
@@ -154,15 +153,23 @@ export default function ModuleScreen() {
     : firstIncompleteLesson?.progress?.status === "IN_PROGRESS"
       ? t("continueLesson")
       : t("startLesson");
-  const flowCards = module?.cardFlow ?? [];
+  const flowCards = (module?.cardFlow ?? []).filter(
+    (card) => card.type !== "REFLECTION",
+  );
   const hasFlow = flowCards.length > 0;
   const lessonById = new Map(
     (module?.lessons ?? []).map((lesson) => [lesson.id, lesson]),
   );
-  const priorLessonCardsCompleted = (cardIndex: number) =>
+  const priorLessonCardsCompleted = (
+    cardIndex: number,
+    excludeLessonId?: string,
+  ) =>
     flowCards
       .slice(0, cardIndex)
-      .filter((card) => card.type === "LESSON")
+      .filter(
+        (card) =>
+          card.type === "LESSON" && card.lessonId !== excludeLessonId,
+      )
       .every(
         (card) =>
           card.lessonId !== undefined &&
@@ -230,7 +237,7 @@ export default function ModuleScreen() {
 
   return (
     <SafeAreaView edges={["left", "right", "bottom"]} style={styles.safe}>
-      <StatusBar style={module && !stickyHeaderVisible ? "light" : "dark"} />
+      <StatusBar style="light" />
       <Stack.Screen
         options={{
           headerShown: false,
@@ -305,7 +312,10 @@ export default function ModuleScreen() {
                       const lesson = card.lessonId
                         ? lessonById.get(card.lessonId)
                         : undefined;
-                      const unlocked = priorLessonCardsCompleted(cardIndex);
+                      const unlocked = priorLessonCardsCompleted(
+                        cardIndex,
+                        card.lessonId,
+                      );
                       const completed =
                         lesson?.progress?.status === "COMPLETED";
                       const lessonTitle =
@@ -359,9 +369,12 @@ export default function ModuleScreen() {
                             completedStagesFor(lesson),
                             lesson.hasQuiz,
                           ));
+                      const quizCompleted =
+                        lesson !== undefined &&
+                        completedStagesFor(lesson).includes("quiz");
                       const unlocked =
                         Boolean(lesson && card.quizId && quizUnlocked) &&
-                        priorLessonCardsCompleted(cardIndex);
+                        priorLessonCardsCompleted(cardIndex, lesson?.id);
                       return (
                         <Pressable
                           key={card.id}
@@ -385,7 +398,11 @@ export default function ModuleScreen() {
                           <View style={styles.flowCardHeader}>
                             <Text style={styles.flowBadge}>{typeLabel}</Text>
                             <Text style={styles.flowStatus}>
-                              {unlocked ? t("lessonReady") : t("lessonLocked")}
+                              {quizCompleted
+                                ? t("completed")
+                                : unlocked
+                                  ? t("lessonReady")
+                                  : t("lessonLocked")}
                             </Text>
                           </View>
                           <Text style={styles.flowTitle}>{card.title}</Text>
@@ -397,38 +414,105 @@ export default function ModuleScreen() {
                         </Pressable>
                       );
                     }
-                    const expanded = expandedCardId === card.id;
+                    if (card.type === "REFLECTION") {
+                      const lesson = card.lessonId
+                        ? lessonById.get(card.lessonId)
+                        : undefined;
+                      const completed = lesson
+                        ? completedStagesFor(lesson).includes("reflection")
+                        : false;
+                      const reflectionUnlocked = Boolean(
+                        lesson &&
+                          (lesson.progress?.status === "COMPLETED" ||
+                            isLessonStageUnlocked(
+                              "reflection",
+                              completedStagesFor(lesson),
+                              lesson.hasQuiz,
+                            )) &&
+                          priorLessonCardsCompleted(cardIndex, lesson.id),
+                      );
+                      return (
+                        <Pressable
+                          key={card.id}
+                          accessibilityRole="button"
+                          accessibilityState={{
+                            disabled: !lesson || !reflectionUnlocked,
+                          }}
+                          disabled={!lesson || !reflectionUnlocked}
+                          style={[
+                            styles.flowCard,
+                            styles.flowCardReflection,
+                            (!lesson || !reflectionUnlocked) &&
+                              styles.stageCardLocked,
+                          ]}
+                          onPress={() => {
+                            if (lesson && reflectionUnlocked) {
+                              router.push({
+                                pathname: "/lesson/[id]",
+                                params: {
+                                  id: lesson.id,
+                                  stage: "reflection",
+                                },
+                              });
+                            }
+                          }}
+                        >
+                          <View style={styles.flowCardHeader}>
+                            <Text style={styles.flowBadge}>{typeLabel}</Text>
+                            <Text style={styles.flowStatus}>
+                              {completed
+                                ? t("completed")
+                                : reflectionUnlocked
+                                  ? t("lessonReady")
+                                  : t("lessonLocked")}
+                            </Text>
+                          </View>
+                          <Text style={styles.flowTitle}>{card.title}</Text>
+                          {description ? (
+                            <Text style={styles.flowDescription}>
+                              {description}
+                            </Text>
+                          ) : null}
+                        </Pressable>
+                      );
+                    }
+                    const lesson = card.lessonId
+                      ? lessonById.get(card.lessonId)
+                      : undefined;
+                    const completed = lesson
+                      ? completedStagesFor(lesson).includes("reading")
+                      : false;
                     return (
                       <Pressable
                         key={card.id}
                         accessibilityRole="button"
-                        accessibilityState={{ expanded }}
+                        accessibilityState={{ disabled: !lesson }}
+                        disabled={!lesson}
                         style={[
                           styles.flowCard,
-                          card.type === "REFLECTION"
-                            ? styles.flowCardReflection
-                            : styles.flowCardBrainHack,
+                          styles.flowCardBrainHack,
+                          !lesson && styles.stageCardLocked,
                         ]}
-                        onPress={() =>
-                          setExpandedCardId((current) =>
-                            current === card.id ? null : card.id,
-                          )
-                        }
+                        onPress={() => {
+                          if (lesson) {
+                            router.push({
+                              pathname: "/lesson/[id]",
+                              params: { id: lesson.id, stage: "reading" },
+                            });
+                          }
+                        }}
                       >
                         <View style={styles.flowCardHeader}>
                           <Text style={styles.flowBadge}>{typeLabel}</Text>
                           <Text style={styles.flowStatus}>
-                            {expanded ? t("closeCard") : t("openCard")}
+                            {completed
+                              ? t("completed")
+                              : t("lessonReady")}
                           </Text>
                         </View>
                         <Text style={styles.flowTitle}>{card.title}</Text>
                         {description ? (
-                          <Text
-                            numberOfLines={expanded ? undefined : 2}
-                            style={
-                              expanded ? styles.flowBody : styles.flowDescription
-                            }
-                          >
+                          <Text style={styles.flowDescription}>
                             {description}
                           </Text>
                         ) : null}

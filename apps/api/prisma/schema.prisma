@@ -41,6 +41,7 @@ model User {
   lessonProgress LessonProgress[]
   moduleProgress ModuleProgress[]
   bookmarks      LessonBookmark[]
+  contentBookmarks LessonContentBookmark[]
   focusSessions  FocusSession[]
   habits         Habit[]
   reflections    DailyReflection[]
@@ -461,6 +462,7 @@ model Lesson {
   quizzes          Quiz[]
   progress         LessonProgress[]
   bookmarks        LessonBookmark[]
+  contentBookmarks LessonContentBookmark[]
 
   @@unique([moduleId, slug])
   @@unique([moduleId, order])
@@ -606,6 +608,7 @@ model LessonProgress {
   lessonId     String
   status       String
   completedStages String[] @default([])
+  reflection   String?
   lastPosition Json?
   completedAt  DateTime?
   updatedAt    DateTime @updatedAt
@@ -621,10 +624,23 @@ model LessonBookmark {
   userId   String
   lessonId String
   createdAt DateTime @default(now())
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
   @@unique([userId, lessonId])
+}
+
+model LessonContentBookmark {
+  id          String   @id @default(uuid())
+  userId      String
+  lessonId    String
+  contentType String
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId, contentType])
+  @@index([userId, createdAt])
 }
 
 model FocusSession {

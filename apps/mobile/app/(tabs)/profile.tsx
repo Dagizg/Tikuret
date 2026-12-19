@@ -96,6 +96,7 @@ export default function ProfileScreen() {
           </View>
         )}
         <Text style={styles.sectionTitle}>Your learning</Text>
+        <SettingRow label={t("library")} detail={t("libraryDetail")} onPress={() => router.push("/library")} />
         <SettingRow label={t("selfReflection")} detail={t("selfReflectionDetail")} onPress={() => router.push("/assessment")} />
         <SettingRow label={t("habits")} detail={t("habitsDetail")} onPress={() => router.push("/habits")} />
         <SettingRow label={t("reflection")} detail="Review your private check-ins" onPress={() => router.push("/reflection")} />

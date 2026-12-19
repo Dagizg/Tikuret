@@ -1323,7 +1323,7 @@ app.get("/api/v1/lessons/:id", async (c) => {
   if (!lesson)
     return c.json({ error: "NOT_FOUND", message: "Lesson not found." }, 404);
   const userId = await authenticate(c);
-  const [progress, bookmark] = userId
+  const [progress, bookmark, contentBookmarks] = userId
     ? await Promise.all([
         prisma.lessonProgress.findUnique({
           where: { userId_lessonId: { userId, lessonId: lesson.id } },
@@ -1331,8 +1331,15 @@ app.get("/api/v1/lessons/:id", async (c) => {
         prisma.lessonBookmark.findUnique({
           where: { userId_lessonId: { userId, lessonId: lesson.id } },
         }),
+        prisma.lessonContentBookmark.findMany({
+          where: { userId, lessonId: lesson.id },
+          select: { contentType: true },
+        }),
       ])
-    : [null, null];
+    : [null, null, [] as Array<{ contentType: string }>];
+  const savedContentTypes = new Set(
+    contentBookmarks.map((item) => item.contentType),
+  );
   return c.json({
     id: lesson.id,
     slug: lesson.slug,
@@ -1347,6 +1354,11 @@ app.get("/api/v1/lessons/:id", async (c) => {
     },
     progress,
     bookmarked: Boolean(bookmark),
+    contentBookmarks: {
+      TAKEAWAY: savedContentTypes.has("TAKEAWAY"),
+      BRAIN_HACK: savedContentTypes.has("BRAIN_HACK"),
+      REFLECTION: savedContentTypes.has("REFLECTION"),
+    },
   });
 });
 
@@ -1925,6 +1937,16 @@ app.post("/api/v1/progress/lessons/:id/stages/:stage/complete", async (c) => {
       400,
     );
   }
+  const rawBody = await c.req.json().catch(() => ({}));
+  const parsedBody = z
+    .object({ reflection: z.string().max(5000).optional() })
+    .safeParse(rawBody);
+  if (!parsedBody.success) {
+    return c.json(
+      { error: "VALIDATION_ERROR", message: "Reflection text is invalid." },
+      400,
+    );
+  }
   const result = await prisma.$transaction((transaction) =>
     completeLessonStage(
       transaction,
@@ -1932,6 +1954,7 @@ app.post("/api/v1/progress/lessons/:id/stages/:stage/complete", async (c) => {
       c.req.param("id"),
       parsedStage.data,
       new Date(),
+      parsedStage.data === "reflection" ? parsedBody.data.reflection : undefined,
     ),
   );
   if (!result.ok) {
@@ -2308,6 +2331,150 @@ app.delete("/api/v1/lessons/:id/bookmark", async (c) => {
     where: { userId, lessonId: c.req.param("id") },
   });
   return c.json({ status: "removed" });
+});
+
+const contentBookmarkTypes = ["TAKEAWAY", "BRAIN_HACK", "REFLECTION"] as const;
+const contentBookmarkTypeSchema = z.enum(contentBookmarkTypes);
+type LessonContentBlock = { type?: unknown; text?: unknown };
+
+function lessonBlocks(value: unknown): LessonContentBlock[] {
+  return Array.isArray(value)
+    ? value.filter(
+        (item): item is LessonContentBlock =>
+          typeof item === "object" && item !== null,
+      )
+    : [];
+}
+
+function blocksText(value: unknown, types: string[]) {
+  return lessonBlocks(value)
+    .filter((block) => typeof block.type === "string" && types.includes(block.type))
+    .flatMap((block) => (typeof block.text === "string" ? [block.text] : []))
+    .join("\n\n");
+}
+
+app.put("/api/v1/lessons/:id/content-bookmarks/:type", async (c) => {
+  const userId = await requireUser(c);
+  if (!userId)
+    return c.json(
+      { error: "UNAUTHORIZED", message: "Authentication required." },
+      401,
+    );
+  const parsedType = contentBookmarkTypeSchema.safeParse(c.req.param("type"));
+  if (!parsedType.success) {
+    return c.json(
+      { error: "VALIDATION_ERROR", message: "Bookmark type is invalid." },
+      400,
+    );
+  }
+  const lesson = await prisma.lesson.findFirst({
+    where: {
+      OR: [{ id: c.req.param("id") }, { slug: c.req.param("id") }],
+      status: "PUBLISHED",
+    },
+    select: { id: true },
+  });
+  if (!lesson)
+    return c.json(
+      { error: "NOT_FOUND", message: "Published lesson not found." },
+      404,
+    );
+  const contentType = parsedType.data;
+  await prisma.lessonContentBookmark.upsert({
+    where: {
+      userId_lessonId_contentType: {
+        userId,
+        lessonId: lesson.id,
+        contentType,
+      },
+    },
+    create: { userId, lessonId: lesson.id, contentType },
+    update: {},
+  });
+  return c.json({ contentType, bookmarked: true }, 201);
+});
+
+app.delete("/api/v1/lessons/:id/content-bookmarks/:type", async (c) => {
+  const userId = await requireUser(c);
+  if (!userId)
+    return c.json(
+      { error: "UNAUTHORIZED", message: "Authentication required." },
+      401,
+    );
+  const parsedType = contentBookmarkTypeSchema.safeParse(c.req.param("type"));
+  if (!parsedType.success) {
+    return c.json(
+      { error: "VALIDATION_ERROR", message: "Bookmark type is invalid." },
+      400,
+    );
+  }
+  await prisma.lessonContentBookmark.deleteMany({
+    where: {
+      userId,
+      contentType: parsedType.data,
+      lesson: {
+        OR: [{ id: c.req.param("id") }, { slug: c.req.param("id") }],
+      },
+    },
+  });
+  return c.json({ contentType: parsedType.data, bookmarked: false });
+});
+
+app.get("/api/v1/library", async (c) => {
+  const userId = await requireUser(c);
+  if (!userId)
+    return c.json(
+      { error: "UNAUTHORIZED", message: "Authentication required." },
+      401,
+    );
+  const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
+  const bookmarks = await prisma.lessonContentBookmark.findMany({
+    where: {
+      userId,
+      lesson: {
+        status: "PUBLISHED",
+        module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
+      },
+    },
+    include: { lesson: { include: { translations: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  const items = bookmarks.flatMap((bookmark) => {
+    const translation = translationFor(
+      bookmark.lesson.translations,
+      locale,
+    ).translation;
+    if (!translation) return [];
+    let content = "";
+    if (bookmark.contentType === "TAKEAWAY") {
+      content =
+        translation.keyTakeaway?.trim() ||
+        blocksText(translation.contentBlocks, ["takeaway"]);
+    } else if (bookmark.contentType === "BRAIN_HACK") {
+      content = blocksText(translation.contentBlocks, ["exercise"]);
+    } else if (bookmark.contentType === "REFLECTION") {
+      content = blocksText(translation.contentBlocks, ["reflection"]);
+    }
+    if (!content) return [];
+    return [
+      {
+        id: bookmark.id,
+        type: bookmark.contentType,
+        lessonId: bookmark.lesson.id,
+        lessonSlug: bookmark.lesson.slug,
+        lessonTitle: translation.title,
+        content,
+        stage:
+          bookmark.contentType === "TAKEAWAY"
+            ? "takeaway"
+            : bookmark.contentType === "REFLECTION"
+              ? "reflection"
+              : "reading",
+        createdAt: bookmark.createdAt,
+      },
+    ];
+  });
+  return c.json({ items });
 });
 
 app.post(
@@ -5212,12 +5379,18 @@ app.post("/api/v1/sync", zValidator("json", syncInput), async (c) => {
           ) {
             return reject("The lesson stage is invalid.");
           }
+          const reflection =
+            parsedStage.data === "reflection"
+            && typeof operation.payload.reflection === "string"
+              ? operation.payload.reflection.slice(0, 5000)
+              : undefined;
           const completed = await completeLessonStage(
             transaction,
             userId,
             lesson.id,
             parsedStage.data,
             now,
+            reflection,
           );
           if (!completed.ok) return reject(completed.message);
           await markProcessed();

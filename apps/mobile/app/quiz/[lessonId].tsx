@@ -490,7 +490,15 @@ export default function QuizScreen() {
                 </View>
               );
             })}
-            <Pressable style={styles.primary} onPress={() => router.back()}>
+            <Pressable
+              style={styles.primary}
+              onPress={() =>
+                router.replace({
+                  pathname: "/lesson/[id]",
+                  params: { id: lessonId, stage: "reflection" },
+                })
+              }
+            >
               <Text style={styles.primaryText}>{t("backToLesson")}</Text>
             </Pressable>
             {quiz && (quiz.maxAttempts === null || quiz.maxAttempts > 1) && (

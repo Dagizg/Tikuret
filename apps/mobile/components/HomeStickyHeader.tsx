@@ -1,4 +1,5 @@
 import { Animated, StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@tikuret/design-tokens";
 import { TikuretLogo } from "./TikuretLogo";
@@ -71,12 +72,13 @@ export function HomeStickyHeader({
         },
       ]}
     >
+      <StatusBar style="light" />
       <View style={styles.brandRow}>
         <View style={styles.brandMark}>
           <TikuretLogo
             width={34}
             height={34}
-            color={colors.parchmentCard}
+            color={colors.forest}
             symbolOnly
           />
         </View>
@@ -106,7 +108,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
     paddingHorizontal: 20,
     paddingBottom: HEADER_BOTTOM_PADDING,
-    backgroundColor: colors.supportingNeutral,
+    backgroundColor: colors.forest,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 8,
@@ -121,14 +123,15 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: colors.forest,
+    backgroundColor: colors.parchmentCard,
     alignItems: "center",
     justifyContent: "center",
   },
   brandCopy: { flex: 1, minWidth: 0 },
-  brand: { color: colors.forest, fontSize: 17, fontWeight: "800" },
+  brand: { color: colors.parchmentCard, fontSize: 17, fontWeight: "800" },
   brandSub: {
-    color: colors.inkMuted,
+    color: colors.parchmentCard,
+    opacity: 0.75,
     fontSize: 9,
     fontWeight: "700",
     letterSpacing: 1.4,
@@ -140,6 +143,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.parchmentBorder,
+    backgroundColor: colors.forestLight,
   },
 });

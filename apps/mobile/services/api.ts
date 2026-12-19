@@ -295,12 +295,16 @@ export async function queueLessonCompletion(lessonId: string) {
   });
 }
 
-export async function queueLessonStage(lessonId: string, stage: LessonStage) {
+export async function queueLessonStage(
+  lessonId: string,
+  stage: LessonStage,
+  reflection?: string,
+) {
   return queueOperation({
     entityType: "lesson_progress",
     entityId: lessonId,
     operationType: `stage:${stage}`,
-    payload: { stage },
+    payload: reflection !== undefined ? { stage, reflection } : { stage },
   });
 }
 
