@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { parseCurriculum } from "../src/curriculum.js";
 import { inflowLessonSeeds, moduleEnglishTitles } from "./inflowLessons.js";
+import { courseEnglish, curriculumEnglish } from "./curriculumEnglish.js";
 
 config({ path: resolve(process.cwd(), ".env") });
 config({ path: resolve(process.cwd(), "../../.env"), override: false });
@@ -211,25 +212,68 @@ function tokenCount(text: string): number {
     .filter(Boolean).length;
 }
 
-function loadInflowLesson(file: string): { title: string; sentences: string[] } {
-  const path = resolve(process.cwd(), "../../services/ocr/output", `${file}.txt`);
+function loadInflowLesson(folder: "output" | "output_am", file: string, reconstructTitle = false): { title: string; sentences: string[] } {
+  const path = resolve(process.cwd(), "../../services/ocr", folder, `${file}.txt`);
   const lines = readFileSync(path, "utf8")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-  if (lines.length === 0) throw new Error(`Empty OCR lesson: ${file}`);
+  if (lines.length === 0) throw new Error(`Empty OCR lesson: ${folder}/${file}`);
   let title = lines[0];
   let sentences = lines.slice(1);
-  const base = file.replace(/_\d+$/, "").replace(/_/g, " ");
-  const missing = tokenCount(base) - tokenCount(title);
-  if (missing > 0 && sentences.length > 0) {
-    const words = sentences[0].split(/\s+/);
-    const take = Math.min(missing, words.length);
-    title = `${title} ${words.slice(0, take).join(" ")}`.replace(/\s+/g, " ").trim();
-    const rest = words.slice(take).join(" ").trim();
-    sentences = rest ? [rest, ...sentences.slice(1)] : sentences.slice(1);
+  if (reconstructTitle) {
+    const base = file.replace(/_\d+$/, "").replace(/_/g, " ");
+    const missing = tokenCount(base) - tokenCount(title);
+    if (missing > 0 && sentences.length > 0) {
+      const words = sentences[0].split(/\s+/);
+      const take = Math.min(missing, words.length);
+      title = `${title} ${words.slice(0, take).join(" ")}`.replace(/\s+/g, " ").trim();
+      const rest = words.slice(take).join(" ").trim();
+      sentences = rest ? [rest, ...sentences.slice(1)] : sentences.slice(1);
+    }
   }
   return { title, sentences };
+}
+
+function inflowSlug(file: string): string {
+  return file
+    .replace(/_\d+$/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function pickSentenceIndex(
+  sentences: string[],
+  kind: "takeaway" | "practice",
+  exclude?: number,
+): number {
+  let best = -1;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const [index, raw] of sentences.entries()) {
+    if (exclude !== undefined && index === exclude) continue;
+    const text = raw.trim();
+    if (!text) continue;
+    if (kind === "takeaway") {
+      if (text.length < 35 || text.length > 240 || text.endsWith("?")) continue;
+      const score = Math.min(text.length, 200);
+      if (score > bestScore) {
+        bestScore = score;
+        best = index;
+      }
+      continue;
+    }
+    if (text.length < 25 || text.length > 240) continue;
+    const cueCount = (text.match(/\b(try|can|could|use|practice|start|write|make|create|plan|set|take|keep|ask|tell|remember|choose|focus|help|instead|when)\b/gi) ?? []).length;
+    const score = cueCount * 20 + Math.min(text.length, 160) / 10 - (text.endsWith("?") ? 5 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = index;
+    }
+  }
+  if (best >= 0) return best;
+  if (kind === "takeaway") return 0;
+  return exclude === 0 && sentences.length > 1 ? 1 : 0;
 }
 
 async function main() {
@@ -318,7 +362,16 @@ async function main() {
     },
   });
 
-  await prisma.courseTranslation.deleteMany({ where: { courseId: course.id, locale: "en" } });
+  await prisma.courseTranslation.upsert({
+    where: { courseId_locale: { courseId: course.id, locale: "en" } },
+    update: { title: courseEnglish.title, description: courseEnglish.description },
+    create: {
+      courseId: course.id,
+      locale: "en",
+      title: courseEnglish.title,
+      description: courseEnglish.description,
+    },
+  });
   await prisma.courseTranslation.upsert({
     where: { courseId_locale: { courseId: course.id, locale: "am" } },
     update: {
@@ -403,35 +456,56 @@ async function main() {
           contentVersion: 1,
         },
       });
-      await prisma.lessonTranslation.upsert({
-        where: { lessonId_locale: { lessonId: lesson.id, locale: "am" } },
-        update: {
-          title: curriculumLesson.title,
-          contentBlocks: curriculumLesson.blocks,
-          introduction: `የ${curriculumLesson.key} ትምህርት።`,
-          keyTakeaway: curriculumLesson.blocks.find((block) => block.type === "takeaway")?.text ?? null,
-        },
-        create: {
-          lessonId: lesson.id,
+      const englishLesson = curriculumEnglish[curriculumLesson.key];
+      if (!englishLesson) throw new Error(`Missing English curriculum for ${curriculumLesson.key}`);
+      const lessonTranslations = [
+        {
           locale: "am",
           title: curriculumLesson.title,
-          contentBlocks: curriculumLesson.blocks,
+          blocks: curriculumLesson.blocks,
           introduction: `የ${curriculumLesson.key} ትምህርት።`,
-          keyTakeaway: curriculumLesson.blocks.find((block) => block.type === "takeaway")?.text ?? null,
         },
-      });
+        {
+          locale: "en",
+          title: englishLesson.title,
+          blocks: englishLesson.blocks,
+          introduction: `Lesson ${curriculumLesson.key}.`,
+        },
+      ];
+      for (const translation of lessonTranslations) {
+        const takeawayText = translation.blocks.find((block) => block.type === "takeaway")?.text ?? null;
+        await prisma.lessonTranslation.upsert({
+          where: { lessonId_locale: { lessonId: lesson.id, locale: translation.locale } },
+          update: {
+            title: translation.title,
+            contentBlocks: translation.blocks,
+            introduction: translation.introduction,
+            keyTakeaway: takeawayText,
+          },
+          create: {
+            lessonId: lesson.id,
+            locale: translation.locale,
+            title: translation.title,
+            contentBlocks: translation.blocks,
+            introduction: translation.introduction,
+            keyTakeaway: takeawayText,
+          },
+        });
+      }
 
       const knowledgeCheck = curriculumLesson.blocks.find((block) => block.type === "knowledge_check");
+      const englishKnowledgeCheck = englishLesson.blocks.find((block) => block.type === "knowledge_check");
       if (knowledgeCheck?.type === "knowledge_check" && knowledgeCheck.questions.length > 0) {
+        const quizTitle = `Knowledge check · ${englishLesson.title}`;
         const quiz = await prisma.quiz.upsert({
           where: { lessonId_version: { lessonId: lesson.id, version: 1 } },
           update: {
-            title: `የ${curriculumLesson.key} የእውቀት ማረጋገጫ`,
+            title: quizTitle,
             status: ContentStatus.PUBLISHED,
           },
           create: {
             lessonId: lesson.id,
-            title: `የ${curriculumLesson.key} የእውቀት ማረጋገጫ`,
+            title: quizTitle,
             version: 1,
             passingScore: 0,
             status: ContentStatus.PUBLISHED,
@@ -439,6 +513,12 @@ async function main() {
         });
 
         for (const [questionIndex, item] of knowledgeCheck.questions.entries()) {
+          const englishItem = englishKnowledgeCheck?.type === "knowledge_check"
+            ? englishKnowledgeCheck.questions[questionIndex]
+            : undefined;
+          if (!englishItem) {
+            throw new Error(`Missing English quiz question for ${curriculumLesson.key} #${questionIndex + 1}`);
+          }
           const question = await prisma.quizQuestion.upsert({
             where: { quizId_order: { quizId: quiz.id, order: questionIndex + 1 } },
             update: {
@@ -454,16 +534,21 @@ async function main() {
               configuration: { expectedAnswer: item.answer },
             },
           });
-          await prisma.quizQuestionTranslation.upsert({
-            where: { questionId_locale: { questionId: question.id, locale: "am" } },
-            update: { questionText: item.prompt, explanation: item.answer },
-            create: {
-              questionId: question.id,
-              locale: "am",
-              questionText: item.prompt,
-              explanation: item.answer,
-            },
-          });
+          for (const [locale, questionItem] of [
+            ["am", item],
+            ["en", englishItem],
+          ] as const) {
+            await prisma.quizQuestionTranslation.upsert({
+              where: { questionId_locale: { questionId: question.id, locale } },
+              update: { questionText: questionItem.prompt, explanation: questionItem.answer },
+              create: {
+                questionId: question.id,
+                locale,
+                questionText: questionItem.prompt,
+                explanation: questionItem.answer,
+              },
+            });
+          }
         }
       }
     }
@@ -484,21 +569,99 @@ async function main() {
     });
   }
 
+  const inflowSlugs = inflowLessonSeeds.map((seedItem) => inflowSlug(seedItem.file));
+  const existingInflowLessons = await prisma.lesson.findMany({
+    where: { slug: { in: inflowSlugs }, module: { courseId: course.id } },
+    select: { id: true, translations: { select: { locale: true } } },
+  });
+  const incompleteInflowIds = new Set(
+    existingInflowLessons
+      .filter((lesson) => {
+        const locales = new Set(lesson.translations.map((translation) => translation.locale));
+        return !locales.has("en") || !locales.has("am");
+      })
+      .map((lesson) => lesson.id),
+  );
+  if (incompleteInflowIds.size > 0) {
+    for (const moduleId of modulesByNumber.values()) {
+      const moduleRow = await prisma.learningModule.findUnique({
+        where: { id: moduleId },
+        select: { cardFlow: true },
+      });
+      if (!Array.isArray(moduleRow?.cardFlow)) continue;
+      const filtered = moduleRow.cardFlow.filter((card) => {
+        if (card === null || typeof card !== "object" || Array.isArray(card)) return true;
+        const lessonId = (card as Record<string, unknown>).lessonId;
+        return typeof lessonId !== "string" || !incompleteInflowIds.has(lessonId);
+      });
+      if (filtered.length === moduleRow.cardFlow.length) continue;
+      const cards = filtered.map((card, index) =>
+        card !== null && typeof card === "object" && !Array.isArray(card)
+          ? { ...(card as Record<string, unknown>), order: index + 1 }
+          : card,
+      );
+      await prisma.learningModule.update({
+        where: { id: moduleId },
+        data: { cardFlow: cards },
+      });
+    }
+    await prisma.lesson.deleteMany({ where: { id: { in: [...incompleteInflowIds] } } });
+  }
+
+  const inflowLessonIds = new Set(existingInflowLessons.map((lesson) => lesson.id));
+  const moduleCards = new Map<number, Array<Record<string, unknown>>>();
+  const preservedCardIds = new Map<string, string>();
+  for (const [moduleNumber, moduleId] of modulesByNumber) {
+    const moduleRow = await prisma.learningModule.findUnique({
+      where: { id: moduleId },
+      select: { cardFlow: true },
+    });
+    const cards: Array<Record<string, unknown>> = [];
+    for (const rawCard of Array.isArray(moduleRow?.cardFlow) ? moduleRow.cardFlow : []) {
+      if (rawCard === null || typeof rawCard !== "object" || Array.isArray(rawCard)) {
+        continue;
+      }
+      const card = rawCard as Record<string, unknown>;
+      const lessonId = typeof card.lessonId === "string" ? card.lessonId : null;
+      if (lessonId && inflowLessonIds.has(lessonId)) {
+        const key = `${lessonId}:${String(card.type ?? "LESSON")}`;
+        if (typeof card.id === "string") preservedCardIds.set(key, card.id);
+        continue;
+      }
+      cards.push(card);
+    }
+    moduleCards.set(moduleNumber, cards);
+  }
+
   const inflowOrder = new Map<number, number>();
   for (const seedItem of inflowLessonSeeds) {
     const moduleId = modulesByNumber.get(seedItem.module);
     const topicId = topicsBySlug.get(seedItem.topic);
     if (!moduleId) throw new Error(`Unknown module for ${seedItem.file}`);
     if (!topicId) throw new Error(`Unknown topic for ${seedItem.file}`);
-    const slug = seedItem.file
-      .replace(/_\d+$/, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
+    const slug = inflowSlug(seedItem.file);
     const nextOrder = 4 + (inflowOrder.get(seedItem.module) ?? 0) + 1;
     inflowOrder.set(seedItem.module, nextOrder - 4);
-    const { title, sentences } = loadInflowLesson(seedItem.file);
-    const words = sentences.join(" ").split(/\s+/).filter(Boolean).length;
+    const english = loadInflowLesson("output", seedItem.file, true);
+    const amharic = loadInflowLesson("output_am", seedItem.file, false);
+    if (english.sentences.length !== amharic.sentences.length) {
+      throw new Error(`English and Amharic sentence count mismatch for ${seedItem.file}`);
+    }
+    const takeawayIndex = pickSentenceIndex(english.sentences, "takeaway");
+    const practiceIndex = pickSentenceIndex(english.sentences, "practice", takeawayIndex);
+    const takeaway = {
+      en: english.sentences[takeawayIndex],
+      am: amharic.sentences[takeawayIndex],
+    };
+    const practice = {
+      en: english.sentences[practiceIndex],
+      am: amharic.sentences[practiceIndex],
+    };
+    const reflection = {
+      en: `How can you use what you learned in “${english.title}” in your daily life this week?`,
+      am: `በዚህ ሳምንት «${amharic.title}» ከተማሩት ሐሳብ በዕለታዊ ሕይወትዎ ላይ እንዴት መጠቀም ይችላሉ?`,
+    };
+    const words = english.sentences.join(" ").split(/\s+/).filter(Boolean).length;
     const estimatedDuration = Math.max(3, Math.ceil(words / 150));
     const lesson = await prisma.lesson.upsert({
       where: { moduleId_slug: { moduleId, slug } },
@@ -517,51 +680,182 @@ async function main() {
         contentVersion: 1,
       },
     });
-    const contentBlocks = sentences.map((text) => ({ type: "text", text }));
-    await prisma.lessonTranslation.upsert({
-      where: { lessonId_locale: { lessonId: lesson.id, locale: "en" } },
-      update: { title, introduction: null, contentBlocks, keyTakeaway: null },
+    const lessonContentByLocale = {
+      en: { title: english.title, sentences: english.sentences, takeaway: takeaway.en, reflection: reflection.en },
+      am: { title: amharic.title, sentences: amharic.sentences, takeaway: takeaway.am, reflection: reflection.am },
+    };
+    for (const locale of ["en", "am"] as const) {
+      const lessonContent = lessonContentByLocale[locale];
+      const contentBlocks = [
+        ...lessonContent.sentences.map((text) => ({ type: "text", text })),
+        { type: "takeaway", text: lessonContent.takeaway },
+        { type: "reflection", text: lessonContent.reflection },
+      ];
+      await prisma.lessonTranslation.upsert({
+        where: { lessonId_locale: { lessonId: lesson.id, locale } },
+        update: {
+          title: lessonContent.title,
+          introduction: null,
+          contentBlocks,
+          keyTakeaway: lessonContent.takeaway,
+        },
+        create: {
+          lessonId: lesson.id,
+          locale,
+          title: lessonContent.title,
+          introduction: null,
+          contentBlocks,
+          keyTakeaway: lessonContent.takeaway,
+        },
+      });
+    }
+
+    const quizTitle = `Knowledge check · ${english.title}`;
+    const amQuizTitle = `የእውቀት ማረጋገጫ · ${amharic.title}`;
+    const quiz = await prisma.quiz.upsert({
+      where: { lessonId_version: { lessonId: lesson.id, version: 1 } },
+      update: {
+        title: quizTitle,
+        passingScore: 70,
+        status: ContentStatus.PUBLISHED,
+        configuration: {
+          feedback: "after_submission",
+          showExplanations: true,
+          randomizeQuestions: false,
+          randomizeOptions: false,
+        },
+      },
       create: {
         lessonId: lesson.id,
-        locale: "en",
-        title,
-        introduction: null,
-        contentBlocks,
-        keyTakeaway: null,
+        title: quizTitle,
+        version: 1,
+        passingScore: 70,
+        status: ContentStatus.PUBLISHED,
+        configuration: {
+          feedback: "after_submission",
+          showExplanations: true,
+          randomizeQuestions: false,
+          randomizeOptions: false,
+        },
       },
     });
+    const quizQuestions = [
+      {
+        order: 1,
+        expectedAnswer: takeaway.am,
+        en: {
+          questionText: `What is the main idea of “${english.title}”?`,
+          explanation: takeaway.en,
+        },
+        am: {
+          questionText: `የ«${amharic.title}» ዋና ሐሳብ ምንድን ነው?`,
+          explanation: takeaway.am,
+        },
+      },
+      {
+        order: 2,
+        expectedAnswer: practice.am,
+        en: {
+          questionText: `Which idea from “${english.title}” can you try in your daily life?`,
+          explanation: practice.en,
+        },
+        am: {
+          questionText: `ከ«${amharic.title}» ትምህርት ውስጥ የትኛውን ሐሳብ በዕለታዊ ሕይወትዎ ላይ መሞከር ይችላሉ?`,
+          explanation: practice.am,
+        },
+      },
+    ];
+    for (const quizQuestion of quizQuestions) {
+      const question = await prisma.quizQuestion.upsert({
+        where: { quizId_order: { quizId: quiz.id, order: quizQuestion.order } },
+        update: {
+          questionType: "SELF_CHECK",
+          points: 1,
+          configuration: { expectedAnswer: quizQuestion.expectedAnswer, difficulty: "foundational" },
+        },
+        create: {
+          quizId: quiz.id,
+          questionType: "SELF_CHECK",
+          order: quizQuestion.order,
+          points: 1,
+          configuration: { expectedAnswer: quizQuestion.expectedAnswer, difficulty: "foundational" },
+        },
+      });
+      for (const locale of ["en", "am"] as const) {
+        await prisma.quizQuestionTranslation.upsert({
+          where: { questionId_locale: { questionId: question.id, locale } },
+          update: quizQuestion[locale],
+          create: {
+            questionId: question.id,
+            locale,
+            ...quizQuestion[locale],
+          },
+        });
+      }
+    }
+
     await prisma.moduleTopic.upsert({
       where: { moduleId_topicId: { moduleId, topicId } },
       update: {},
       create: { moduleId, topicId },
     });
-    const moduleRow = await prisma.learningModule.findUnique({
-      where: { id: moduleId },
-      select: { cardFlow: true },
-    });
-    const cards = Array.isArray(moduleRow?.cardFlow) ? [...moduleRow.cardFlow] : [];
-    const exists = cards.some(
-      (card) =>
-        card !== null &&
-        typeof card === "object" &&
-        !Array.isArray(card) &&
-        (card as Record<string, unknown>).lessonId === lesson.id,
-    );
-    if (!exists) {
+    const cards = moduleCards.get(seedItem.module) ?? [];
+    moduleCards.set(seedItem.module, cards);
+    const addCard = (
+      type: "LESSON" | "REFLECTION" | "QUIZ",
+      baseTitle: string,
+      baseDescription: string,
+      translations: Array<{ locale: "en" | "am"; title: string; description: string }>,
+      reference: { lessonId?: string; quizId?: string },
+    ) => {
+      const id = preservedCardIds.get(`${lesson.id}:${type}`) ?? randomUUID();
       cards.push({
-        id: randomUUID(),
-        type: "LESSON",
+        id,
+        type,
         order: cards.length + 1,
-        title,
-        description: "",
-        translations: [{ locale: "en", title, description: "" }],
-        lessonId: lesson.id,
+        title: baseTitle.slice(0, 160),
+        description: baseDescription,
+        translations: translations.map((item) => ({
+          ...item,
+          title: item.title.slice(0, 160),
+        })),
+        ...reference,
       });
-      await prisma.learningModule.update({
-        where: { id: moduleId },
-        data: { cardFlow: cards },
-      });
-    }
+    };
+    addCard(
+      "LESSON",
+      english.title,
+      "",
+      [
+        { locale: "en", title: english.title, description: "" },
+        { locale: "am", title: amharic.title, description: "" },
+      ],
+      { lessonId: lesson.id },
+    );
+    addCard(
+      "REFLECTION",
+      `ራስ-ነጸብራቅ · ${amharic.title}`,
+      reflection.am,
+      [
+        { locale: "en", title: `Reflection · ${english.title}`, description: reflection.en },
+        { locale: "am", title: `ራስ-ነጸብራቅ · ${amharic.title}`, description: reflection.am },
+      ],
+      { lessonId: lesson.id },
+    );
+    addCard(
+      "QUIZ",
+      quizTitle,
+      "",
+      [
+        { locale: "en", title: quizTitle, description: "" },
+        { locale: "am", title: amQuizTitle, description: "" },
+      ],
+      { quizId: quiz.id, lessonId: lesson.id },
+    );
+    await prisma.learningModule.update({
+      where: { id: moduleId },
+      data: { cardFlow: cards },
+    });
   }
 
   for (const topicSeed of topicSeeds) {
@@ -777,7 +1071,7 @@ async function main() {
       lessons: {
         orderBy: { order: "asc" },
         include: {
-          translations: { where: { locale: "am" }, take: 1 },
+          translations: true,
           quizzes: {
             where: { status: ContentStatus.PUBLISHED },
             orderBy: { version: "desc" },
@@ -790,68 +1084,101 @@ async function main() {
   });
 
   for (const module of modulesForFlow) {
-    if (Array.isArray(module.cardFlow) && module.cardFlow.length > 0) continue;
     const cards: Array<Record<string, unknown>> = [];
     for (const lesson of module.lessons) {
-      const translation = lesson.translations[0];
-      if (!translation) continue;
-      const blocks = Array.isArray(translation.contentBlocks)
-        ? (translation.contentBlocks as Array<{ type?: string; text?: string }>)
-        : [];
-      const lessonTitle = translation.title;
-      const reflectionPrompt = blocks
-        .filter((block) => block.type === "reflection" && typeof block.text === "string")
-        .map((block) => block.text!.trim())
-        .filter(Boolean)
-        .join("\n\n");
-      const strategyContent = blocks
-        .filter((block) => block.type === "exercise" && typeof block.text === "string")
-        .map((block) => block.text!.trim())
-        .filter(Boolean)
-        .join("\n\n");
+      const amharic = lesson.translations.find((translation) => translation.locale === "am");
+      const english = lesson.translations.find((translation) => translation.locale === "en");
+      if (!amharic || !english) {
+        throw new Error(`Lesson ${lesson.slug} is missing an Amharic or English translation.`);
+      }
+      const blockText = (
+        translation: typeof amharic,
+        type: "reflection" | "exercise",
+      ) => {
+        const blocks = Array.isArray(translation.contentBlocks)
+          ? (translation.contentBlocks as Array<{ type?: string; text?: string }>)
+          : [];
+        return blocks
+          .filter((block) => block.type === type && typeof block.text === "string")
+          .map((block) => block.text!.trim())
+          .filter(Boolean)
+          .join("\n\n");
+      };
+      const reflection = {
+        am: blockText(amharic, "reflection"),
+        en: blockText(english, "reflection"),
+      };
+      const strategy = {
+        am: blockText(amharic, "exercise"),
+        en: blockText(english, "exercise"),
+      };
       const quiz = lesson.quizzes[0];
       const addCard = (
         type: "LESSON" | "REFLECTION" | "BRAIN_HACK" | "QUIZ",
-        title: string,
-        description: string,
+        content: { amTitle: string; enTitle: string; amDescription: string; enDescription: string },
         reference?: { lessonId?: string; quizId?: string },
       ) => {
         const order = cards.length + 1;
-        const trimmedTitle = title.slice(0, 160);
+        const amTitle = content.amTitle.slice(0, 160);
+        const enTitle = content.enTitle.slice(0, 160);
+        const amDescription = content.amDescription.slice(0, 2000);
+        const enDescription = content.enDescription.slice(0, 2000);
         cards.push({
           id: randomUUID(),
           type,
           order,
-          title: trimmedTitle,
-          description,
-          translations: [{ locale: "am", title: trimmedTitle, description }],
+          title: amTitle,
+          description: amDescription,
+          translations: [
+            { locale: "en", title: enTitle, description: enDescription },
+            { locale: "am", title: amTitle, description: amDescription },
+          ],
           ...reference,
         });
       };
       addCard(
         "LESSON",
-        lessonTitle,
-        translation.introduction ?? "",
+        {
+          amTitle: amharic.title,
+          enTitle: english.title,
+          amDescription: amharic.introduction ?? "",
+          enDescription: english.introduction ?? "",
+        },
         { lessonId: lesson.id },
       );
-      if (reflectionPrompt) {
-        addCard("REFLECTION", `ራስ-ነጸብራቅ · ${lessonTitle}`, reflectionPrompt);
-      }
-      if (strategyContent) {
-        addCard("BRAIN_HACK", `ተግባራዊ ስልት · ${lessonTitle}`, strategyContent);
-      }
-      if (quiz) {
-        addCard("QUIZ", `የእውቀት ማረጋገጫ · ${lessonTitle}`, "", {
-          quizId: quiz.id,
+      if (reflection.am && reflection.en) {
+        addCard("REFLECTION", {
+          amTitle: `ራስ-ነጸብራቅ · ${amharic.title}`,
+          enTitle: `Reflection · ${english.title}`,
+          amDescription: reflection.am,
+          enDescription: reflection.en,
         });
       }
+      if (strategy.am && strategy.en) {
+        addCard("BRAIN_HACK", {
+          amTitle: `ተግባራዊ ልምምድ · ${amharic.title}`,
+          enTitle: `Practical exercise · ${english.title}`,
+          amDescription: strategy.am,
+          enDescription: strategy.en,
+        });
+      }
+      if (quiz) {
+        addCard(
+          "QUIZ",
+          {
+            amTitle: `የእውቀት ማረጋገጫ · ${amharic.title}`,
+            enTitle: `Knowledge check · ${english.title}`,
+            amDescription: "",
+            enDescription: "",
+          },
+          { quizId: quiz.id },
+        );
+      }
     }
-    if (cards.length > 0) {
-      await prisma.learningModule.update({
-        where: { id: module.id },
-        data: { cardFlow: cards },
-      });
-    }
+    await prisma.learningModule.update({
+      where: { id: module.id },
+      data: { cardFlow: cards },
+    });
   }
 
   const adminEmail = process.env.SEED_ADMIN_EMAIL;
