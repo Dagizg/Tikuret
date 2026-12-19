@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { parseCurriculum } from "../src/curriculum.js";
+import { inflowLessonSeeds, moduleEnglishTitles } from "./inflowLessons.js";
 
 config({ path: resolve(process.cwd(), ".env") });
 config({ path: resolve(process.cwd(), "../../.env"), override: false });
@@ -202,6 +203,34 @@ const seedQuizzes = [
     ],
   },
 ];
+
+function tokenCount(text: string): number {
+  return text
+    .replace(/['’]s\b/gi, "")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean).length;
+}
+
+function loadInflowLesson(file: string): { title: string; sentences: string[] } {
+  const path = resolve(process.cwd(), "../../services/ocr/output", `${file}.txt`);
+  const lines = readFileSync(path, "utf8")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) throw new Error(`Empty OCR lesson: ${file}`);
+  let title = lines[0];
+  let sentences = lines.slice(1);
+  const base = file.replace(/_\d+$/, "").replace(/_/g, " ");
+  const missing = tokenCount(base) - tokenCount(title);
+  if (missing > 0 && sentences.length > 0) {
+    const words = sentences[0].split(/\s+/);
+    const take = Math.min(missing, words.length);
+    title = `${title} ${words.slice(0, take).join(" ")}`.replace(/\s+/g, " ").trim();
+    const rest = words.slice(take).join(" ").trim();
+    sentences = rest ? [rest, ...sentences.slice(1)] : sentences.slice(1);
+  }
+  return { title, sentences };
+}
 
 async function main() {
   const curriculum = parseCurriculum(
@@ -437,6 +466,101 @@ async function main() {
           });
         }
       }
+    }
+  }
+
+  for (const [number, meta] of Object.entries(moduleEnglishTitles)) {
+    const moduleId = modulesByNumber.get(Number(number));
+    if (!moduleId) continue;
+    await prisma.moduleTranslation.upsert({
+      where: { moduleId_locale: { moduleId, locale: "en" } },
+      update: { title: meta.title, description: meta.description },
+      create: {
+        moduleId,
+        locale: "en",
+        title: meta.title,
+        description: meta.description,
+      },
+    });
+  }
+
+  const inflowOrder = new Map<number, number>();
+  for (const seedItem of inflowLessonSeeds) {
+    const moduleId = modulesByNumber.get(seedItem.module);
+    const topicId = topicsBySlug.get(seedItem.topic);
+    if (!moduleId) throw new Error(`Unknown module for ${seedItem.file}`);
+    if (!topicId) throw new Error(`Unknown topic for ${seedItem.file}`);
+    const slug = seedItem.file
+      .replace(/_\d+$/, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const nextOrder = 4 + (inflowOrder.get(seedItem.module) ?? 0) + 1;
+    inflowOrder.set(seedItem.module, nextOrder - 4);
+    const { title, sentences } = loadInflowLesson(seedItem.file);
+    const words = sentences.join(" ").split(/\s+/).filter(Boolean).length;
+    const estimatedDuration = Math.max(3, Math.ceil(words / 150));
+    const lesson = await prisma.lesson.upsert({
+      where: { moduleId_slug: { moduleId, slug } },
+      update: {
+        order: nextOrder,
+        estimatedDuration,
+        status: ContentStatus.PUBLISHED,
+        contentVersion: 1,
+      },
+      create: {
+        moduleId,
+        slug,
+        order: nextOrder,
+        estimatedDuration,
+        status: ContentStatus.PUBLISHED,
+        contentVersion: 1,
+      },
+    });
+    const contentBlocks = sentences.map((text) => ({ type: "text", text }));
+    await prisma.lessonTranslation.upsert({
+      where: { lessonId_locale: { lessonId: lesson.id, locale: "en" } },
+      update: { title, introduction: null, contentBlocks, keyTakeaway: null },
+      create: {
+        lessonId: lesson.id,
+        locale: "en",
+        title,
+        introduction: null,
+        contentBlocks,
+        keyTakeaway: null,
+      },
+    });
+    await prisma.moduleTopic.upsert({
+      where: { moduleId_topicId: { moduleId, topicId } },
+      update: {},
+      create: { moduleId, topicId },
+    });
+    const moduleRow = await prisma.learningModule.findUnique({
+      where: { id: moduleId },
+      select: { cardFlow: true },
+    });
+    const cards = Array.isArray(moduleRow?.cardFlow) ? [...moduleRow.cardFlow] : [];
+    const exists = cards.some(
+      (card) =>
+        card !== null &&
+        typeof card === "object" &&
+        !Array.isArray(card) &&
+        (card as Record<string, unknown>).lessonId === lesson.id,
+    );
+    if (!exists) {
+      cards.push({
+        id: randomUUID(),
+        type: "LESSON",
+        order: cards.length + 1,
+        title,
+        description: "",
+        translations: [{ locale: "en", title, description: "" }],
+        lessonId: lesson.id,
+      });
+      await prisma.learningModule.update({
+        where: { id: moduleId },
+        data: { cardFlow: cards },
+      });
     }
   }
 

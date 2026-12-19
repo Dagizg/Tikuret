@@ -1,3 +1,4 @@
 # PaddlePaddle 3.2.0 is pinned: 3.3.x currently crashes the CPU pipeline in PaddleOCR 3.8.0.
 paddlepaddle==3.2.0
 paddleocr==3.8.0
+deep-translator==1.11.4

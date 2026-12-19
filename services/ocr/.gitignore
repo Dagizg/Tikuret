@@ -1,6 +1,9 @@
 .venv/
 __pycache__/
 models/
+input/
 output/
 .paddlex/
 *.egg-info/
+.cache/
+output_am/
