@@ -1,5 +1,7 @@
 {
   "typescript.tsdk": "apps/mobile/node_modules/typescript/lib",
   "typescript.enablePromptUseWorkspaceTsdk": true,
-  "python.terminal.useEnvFile": true
+  "python.terminal.useEnvFile": true,
+  "github.copilot.chat.copilotDebugCommand.enabled": false,
+  "terminal.integrated.enablePersistentSessions": false
 }
