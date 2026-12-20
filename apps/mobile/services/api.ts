@@ -135,6 +135,16 @@ export async function saveSession(accessToken: string, refreshToken: string) {
   await setStoredValue(REFRESH_TOKEN_KEY, refreshToken);
 }
 
+/** Copy the learner web session into the CMS storage keys before /admin redirect. */
+export function handOffSessionToCms() {
+  if (Platform.OS !== "web") return;
+  const storage = browserSessionStorage();
+  const accessToken = storage.getItem(ACCESS_TOKEN_KEY);
+  const refreshToken = storage.getItem(REFRESH_TOKEN_KEY);
+  if (accessToken) storage.setItem("tikuret.admin.accessToken", accessToken);
+  if (refreshToken) storage.setItem("tikuret.admin.refreshToken", refreshToken);
+}
+
 async function clearLocalUserData() {
   if (Platform.OS === "web") {
     const storage = browserSessionStorage();

@@ -192,7 +192,7 @@ app.post(
       "VERIFY_EMAIL",
       24 * 60,
     );
-    sendTransactionalEmail({
+    await sendTransactionalEmail({
       to: user.email,
       subject: "Welcome to Tikuret · እንኳን ወደ ትኩረት በደህና መጡ",
       text: `Verify your email with this code. It expires in 24 hours.\n\n${verificationToken}`,
@@ -224,7 +224,10 @@ app.post("/api/v1/auth/login", zValidator("json", loginSchema), async (c) => {
   const input = c.req.valid("json");
   const user = await prisma.user.findUnique({
     where: { email: input.email.toLowerCase() },
-    include: { profile: true },
+    include: {
+      profile: true,
+      roles: { include: { role: { select: { name: true } } } },
+    },
   });
   if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
     return c.json(
@@ -241,8 +244,15 @@ app.post("/api/v1/auth/login", zValidator("json", loginSchema), async (c) => {
       403,
     );
   }
+  const canAccessAdmin = await hasPermission(user.id, "content.view");
   return c.json({
-    user: { id: user.id, email: user.email, profile: user.profile },
+    user: {
+      id: user.id,
+      email: user.email,
+      profile: user.profile,
+      roles: user.roles.map((item) => item.role.name),
+    },
+    canAccessAdmin,
     ...(await createSession(user.id)),
   });
 });
@@ -550,11 +560,16 @@ app.get("/api/v1/users/me", async (c) => {
       emailVerifiedAt: true,
       profile: true,
       createdAt: true,
+      roles: { include: { role: { select: { name: true } } } },
     },
   });
   if (!user)
     return c.json({ error: "NOT_FOUND", message: "User not found." }, 404);
-  return c.json(user);
+  return c.json({
+    ...user,
+    roles: user.roles.map((item) => item.role.name),
+    canAccessAdmin: await hasPermission(userId, "content.view"),
+  });
 });
 
 app.patch(
@@ -808,7 +823,7 @@ app.post(
         "GUARDIAN_CONSENT",
         7 * 24 * 60,
       );
-      sendTransactionalEmail({
+      await sendTransactionalEmail({
         to: guardianEmail,
         subject: "Guardian consent for Tikuret self-reflection · የአሳዳጊ ፈቃድ",
         text: [

@@ -25,6 +25,8 @@ import {
 import { FormEvent, useEffect, useState } from "react";
 import { AdminApiError, adminApi, adminLogin, clearAdminSession } from "../../lib/api";
 
+const ADMIN_BASE_PATH = process.env.NEXT_PUBLIC_ADMIN_BASE_PATH?.trim() || "/admin";
+
 const navigationGroups: Array<{
   label: string;
   items: Array<{ label: string; href: string; icon: LucideIcon }>;
@@ -63,6 +65,7 @@ const navigationGroups: Array<{
 
 export function AdminGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const activePath = pathname.replace(/^\/admin(?=\/|$)/, "") || "/";
   const [authenticated, setAuthenticated] = useState(false);
   const [checking, setChecking] = useState(true);
   const [email, setEmail] = useState("");
@@ -122,7 +125,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     return (
       <main className="authShell">
         <form className="authCard" onSubmit={(event) => void submit(event)}>
-          <img src="/tikuret-logo.svg" alt="" width="58" height="58" />
+          <img src={`${ADMIN_BASE_PATH}/tikuret-logo.svg`} alt="" width="58" height="58" />
           <p className="eyebrow">Tikuret CMS</p>
           <h1>Administrator sign in</h1>
           <label>Email<input autoComplete="username" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
@@ -137,7 +140,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const activePage = navigationGroups.flatMap((group) => group.items).find((item) => item.href === pathname);
+  const activePage = navigationGroups.flatMap((group) => group.items).find((item) => item.href === activePath);
 
   return (
     <div className={`adminShell${collapsed ? " sidebarCollapsed" : ""}`}>
@@ -145,7 +148,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
       <aside className={`adminSidebar${mobileOpen ? " mobileOpen" : ""}`} aria-label="CMS sidebar">
         <div className="sidebarHeader">
           <Link href="/" className="adminBrand" aria-label="Tikuret CMS home">
-            <img src="/tikuret-logo.svg" alt="" width="34" height="34" />
+            <img src={`${ADMIN_BASE_PATH}/tikuret-logo.svg`} alt="" width="34" height="34" />
             <span>Tikuret CMS</span>
           </Link>
           <button className="sidebarIconButton desktopSidebarToggle" type="button" onClick={toggleCollapsed} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
@@ -160,7 +163,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
             <div className="sidebarGroup" key={group.label}>
               <p className="sidebarGroupLabel">{group.label}</p>
               {group.items.map(({ label, href, icon: Icon }) => {
-                const active = pathname === href;
+                const active = activePath === href;
                 return (
                   <Link
                     className={`sidebarLink${active ? " active" : ""}`}

@@ -76,9 +76,12 @@ The CMS requires an account with the `ADMIN` role. Set `SEED_ADMIN_EMAIL` and
 pnpm --filter @tikuret/api prisma:seed
 ```
 
-Sign in to the CMS at `http://localhost:3000`. The CMS calls the API at
+Sign in to the CMS at `http://localhost:3000/admin`. The CMS calls the API at
 `http://localhost:4000` by default; set `NEXT_PUBLIC_API_URL` for a different
 API origin and include the CMS origin in the API's `CORS_ORIGIN`.
+
+For production deployment on `https://tikuret.yejsira.com`, see
+`docs/deployment.md`.
 
 ### Mobile API connection
 

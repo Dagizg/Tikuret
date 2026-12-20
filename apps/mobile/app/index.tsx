@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { Redirect } from "expo-router";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator } from "react-native";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
-import { hasSession } from "../services/api";
 import { TikuretLogo } from "../components/TikuretLogo";
+import { apiRequest, handOffSessionToCms, hasSession } from "../services/api";
 
 export default function Entry() {
   const { t } = useTranslation();
@@ -14,7 +15,20 @@ export default function Entry() {
   useEffect(() => {
     let active = true;
     hasSession()
-      .then((authenticated) => {
+      .then(async (authenticated) => {
+        if (!active) return;
+        if (authenticated && Platform.OS === "web") {
+          try {
+            const me = await apiRequest<{ canAccessAdmin?: boolean }>("/api/v1/users/me");
+            if (me.canAccessAdmin) {
+              handOffSessionToCms();
+              window.location.replace("/admin");
+              return;
+            }
+          } catch {
+            // If the profile cannot be loaded, keep the normal learner session.
+          }
+        }
         if (active) setDestination(authenticated ? "/(tabs)" : "/welcome");
       })
       .catch((requestError: unknown) => {

@@ -15,7 +15,12 @@
     },
     "android": {
       "package": "com.tikuret.app",
+      "versionCode": 1,
       "backgroundColor": "#173D32"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
     },
     "plugins": [
       "expo-router",

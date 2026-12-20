@@ -29,7 +29,7 @@ authRecoveryRoutes.post(
       return c.json({ status: "sent" });
     }
     const token = await issueAuthToken(user.id, "RESET_PASSWORD", 60);
-    sendTransactionalEmail({
+    await sendTransactionalEmail({
       to: user.email,
       subject: "Tikuret password reset · የይለፍ ቃል ማደሻ",
       text: `Use this code to reset your Tikuret password. It expires in 60 minutes.\n\n${token}\n\nIf you did not request this, you can ignore this message.`,
@@ -155,7 +155,7 @@ authRecoveryRoutes.post("/api/v1/auth/resend-verification", async (c) => {
   if (!user) return c.json({ error: "NOT_FOUND", message: "User not found." }, 404);
   if (user.emailVerifiedAt) return c.json({ status: "already_verified" });
   const token = await issueAuthToken(user.id, "VERIFY_EMAIL", 24 * 60);
-  sendTransactionalEmail({
+  await sendTransactionalEmail({
     to: user.email,
     subject: "Verify your Tikuret email · ኢሜይልዎን ያረጋግጡ",
     text: `Use this code to verify your Tikuret email address. It expires in 24 hours.\n\n${token}`,

@@ -24,17 +24,53 @@ export async function issueAuthToken(userId: string, type: AuthTokenType, ttlMin
   return token;
 }
 
+const RESEND_ENDPOINT = "https://api.resend.com/emails";
+
 /**
- * Development notifier. Production deployments should replace this with the
- * configured transactional email provider; the token is never logged outside
- * development.
+ * Send a transactional email through Resend. Set RESEND_API_KEY and EMAIL_FROM
+ * in production. When RESEND_API_KEY is missing outside production, the message
+ * is printed to the console so local flows still work.
  */
-export function sendTransactionalEmail(input: {
+export async function sendTransactionalEmail(input: {
   to: string;
   subject: string;
   text: string;
 }) {
-  if (process.env.NODE_ENV !== "production") {
-    console.info(`[tikuret-email] ${input.subject} → ${input.to}\n${input.text}`);
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.EMAIL_FROM?.trim() || "Tikuret <onboarding@resend.dev>";
+
+  if (!apiKey) {
+    if (process.env.NODE_ENV !== "production") {
+      console.info(`[tikuret-email] ${input.subject} → ${input.to}\n${input.text}`);
+      return;
+    }
+    console.error("[tikuret-email] RESEND_API_KEY is not set. Email was not sent.");
+    return;
+  }
+
+  try {
+    const response = await fetch(RESEND_ENDPOINT, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [input.to],
+        subject: input.subject,
+        text: input.text,
+      }),
+    });
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      console.error(
+        `[tikuret-email] Resend rejected the email (${response.status}). ${body.slice(0, 500)}`,
+      );
+    }
+  } catch (error) {
+    console.error(
+      `[tikuret-email] Could not send email: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
