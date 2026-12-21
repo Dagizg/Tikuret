@@ -4902,39 +4902,38 @@ app.get("/api/v1/admin/self-reflections/:id", async (c) => {
   const responseByQuestion = new Map(
     attempt.responses.map((response) => [response.questionId, response]),
   );
-  const answers = attempt.assessment.sections.flatMap((section) =>
-    section.questions.map((question) => {
-      const response = responseByQuestion.get(question.id);
-      const answerRecord =
-        response?.answer && typeof response.answer === "object"
-          ? (response.answer as Record<string, unknown>)
-          : {};
-      const skipped = answerRecord.skipped === true;
-      const optionKey =
-        typeof answerRecord.optionKey === "string"
-          ? answerRecord.optionKey
-          : null;
-      const option = optionKey
-        ? question.options.find((item) => item.optionKey === optionKey)
-        : undefined;
-      const sectionTranslation = translationFor(section.translations, "en").translation;
-      return {
-        questionId: question.id,
-        section: sectionTranslation?.title ?? section.title,
-        question:
-          translationFor(question.translations, "en").translation?.questionText ??
-          question.questionKey,
-        answer: skipped
-          ? "Skipped"
-          : option
+  const answers = attempt.assessment.sections
+    .flatMap((section) =>
+      section.questions.map((question) => {
+        const response = responseByQuestion.get(question.id);
+        const answerRecord =
+          response?.answer && typeof response.answer === "object"
+            ? (response.answer as Record<string, unknown>)
+            : {};
+        const skipped = answerRecord.skipped === true;
+        const optionKey =
+          typeof answerRecord.optionKey === "string"
+            ? answerRecord.optionKey
+            : null;
+        if (!response || skipped || !optionKey) return null;
+        const option = question.options.find(
+          (item) => item.optionKey === optionKey,
+        );
+        const sectionTranslation = translationFor(section.translations, "en").translation;
+        return {
+          questionId: question.id,
+          section: sectionTranslation?.title ?? section.title,
+          question:
+            translationFor(question.translations, "en").translation?.questionText ??
+            question.questionKey,
+          answer: option
             ? (translationFor(option.translations, "en").translation?.label ?? optionKey)
-            : response
-              ? "No answer"
-              : "Not answered",
-        score: response?.score ?? null,
-      };
-    }),
-  );
+            : optionKey,
+          score: response.score ?? null,
+        };
+      }),
+    )
+    .filter((answer) => answer !== null);
   return c.json({
     id: attempt.id,
     status: attempt.status,

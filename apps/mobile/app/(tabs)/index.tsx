@@ -76,7 +76,7 @@ export default function HomeScreen() {
     } catch (requestError) {
       setError(
         requestError instanceof ApiError && requestError.status === 401
-          ? "Sign in to see your learning plan."
+          ? t("homeSignInError")
           : requestError instanceof Error
             ? requestError.message
             : t("errorGeneric"),
@@ -103,7 +103,8 @@ export default function HomeScreen() {
         <View style={styles.headerSpacer} />
         <View style={styles.body}>
           <Text style={styles.greeting}>
-            ሰላም{data?.greetingName ? `, ${data.greetingName}` : ""}
+            {t("greeting")}
+            {data?.greetingName ? `, ${data.greetingName}` : ""}
           </Text>
           <Text style={styles.title}>{t("oneThing")}</Text>
           {loading && (
@@ -113,7 +114,7 @@ export default function HomeScreen() {
             <View style={styles.card}>
               <Text style={styles.heroText}>{error}</Text>
               <Pressable onPress={() => router.push("/account")}>
-                <Text style={styles.link}>Sign in or create account</Text>
+                <Text style={styles.link}>{t("signInOrCreate")}</Text>
               </Pressable>
               <Pressable onPress={() => void load()}>
                 <Text style={styles.link}>{t("tryAgain")}</Text>
@@ -123,22 +124,21 @@ export default function HomeScreen() {
           {data && (
             <>
               <View style={styles.card}>
-                <Text style={styles.eyebrow}>
-                  {t("today")}&apos;s intention
-                </Text>
+                <Text style={styles.eyebrow}>{t("todaysIntention")}</Text>
                 <Text style={styles.cardTitle}>
                   {data.continueLesson
-                    ? "Continue with one small lesson"
-                    : "Choose one small next step"}
+                    ? t("continueSmallLesson")
+                    : t("chooseSmallStep")}
                 </Text>
                 <Text style={styles.heroText}>
-                  {data.completedLessons} lessons completed. Progress at your
-                  own pace.
+                  {t("lessonsCompletedProgress", {
+                    count: data.completedLessons,
+                  })}
                 </Text>
                 <View style={styles.progressSummary}>
                   <View style={styles.progressLabels}>
                     <Text style={styles.progressLabel}>
-                      YOUR LEARNING JOURNEY
+                      {t("yourLearningJourney")}
                     </Text>
                     <Text style={styles.progressLabel}>
                       {data.completedLessons}/{totalLessons}
@@ -175,7 +175,7 @@ export default function HomeScreen() {
                   >
                     <Text style={styles.buttonText}>
                       {data.continueLesson.translation?.title ??
-                        "Continue lesson"}{" "}
+                        t("continueLesson")}{" "}
                       · {data.continueLesson.module.translation?.title ?? ""}
                     </Text>
                   </Pressable>
@@ -192,10 +192,10 @@ export default function HomeScreen() {
               <SabaeanDivider />
               <View style={styles.reflectionCard}>
                 <Text style={styles.reflectionEyebrow}>
-                  OPTIONAL SELF-REFLECTION
+                  {t("optionalSelfReflection")}
                 </Text>
                 <Text style={styles.reflectionTitle}>
-                  Notice your attention patterns
+                  {t("noticeAttentionPatterns")}
                 </Text>
                 <Text style={styles.heroText}>{t("assessmentNotice")}</Text>
                 <Pressable
@@ -203,12 +203,12 @@ export default function HomeScreen() {
                   onPress={() => router.push("/assessment")}
                 >
                   <Text style={styles.secondaryButtonText}>
-                    Open self-reflection
+                    {t("openSelfReflection")}
                   </Text>
                 </Pressable>
               </View>
               <View style={styles.sectionHead}>
-                <Text style={styles.sectionTitle}>For you</Text>
+                <Text style={styles.sectionTitle}>{t("forYou")}</Text>
                 <Pressable onPress={() => router.push("/habits")}>
                   <Text style={styles.link}>{t("habits")}</Text>
                 </Pressable>
@@ -226,20 +226,19 @@ export default function HomeScreen() {
                     }
                   >
                     <Text style={styles.recommendationTitle}>
-                      {item.module.translation?.title ?? "Recommended module"}
+                      {item.module.translation?.title ?? t("recommendedModule")}
                     </Text>
                     <Text style={styles.recommendationText}>{item.reason}</Text>
                   </Pressable>
                 ))
               ) : (
                 <View style={styles.empty}>
-                  <Text style={styles.emptyTitle}>No recommendations yet</Text>
+                  <Text style={styles.emptyTitle}>{t("noRecommendations")}</Text>
                   <Text style={styles.emptyText}>
-                    Choose learning goals during onboarding to get relevant
-                    module suggestions.
+                    {t("noRecommendationsDetail")}
                   </Text>
                   <Pressable onPress={() => router.push("/onboarding")}>
-                    <Text style={styles.link}>Set learning goals</Text>
+                    <Text style={styles.link}>{t("setLearningGoals")}</Text>
                   </Pressable>
                 </View>
               )}
@@ -249,8 +248,8 @@ export default function HomeScreen() {
       </ScrollView>
       <HomeStickyHeader
         scrollY={scrollY}
-        title="ትኩረት"
-        subtitle="TIKURET · LEARN AT YOUR PACE"
+        title={t("home")}
+        subtitle={`TIKURET · ${t("homeSubtitle")}`}
       />
     </SafeAreaView>
   );

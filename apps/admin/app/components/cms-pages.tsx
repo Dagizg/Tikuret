@@ -5775,7 +5775,7 @@ export function UsersPage() {
                 {selectedUser.lessonProgress.length === 0 ? (
                   <p className="cmsMuted">No lesson progress yet.</p>
                 ) : (
-                  <ul className="cmsAuditList">
+                  <ul className="cmsAuditList cmsAuditListTwoCol">
                     {selectedUser.lessonProgress.map((progress) => (
                       <li key={`${progress.lesson.id}-${progress.updatedAt}`}>
                         <strong>{lessonTitle(progress.lesson)}</strong>
@@ -5803,7 +5803,7 @@ export function UsersPage() {
                 {selectedUser.moduleProgress.length === 0 ? (
                   <p className="cmsMuted">No module progress yet.</p>
                 ) : (
-                  <ul className="cmsAuditList">
+                  <ul className="cmsAuditList cmsAuditListTwoCol">
                     {selectedUser.moduleProgress.map((progress) => (
                       <li key={`${progress.module.id}-${progress.completedAt ?? progress.startedAt}`}>
                         <strong>{moduleTitle(progress.module)}</strong>
@@ -7304,7 +7304,7 @@ export function SelfReflectionsPage() {
                 <div className="cmsCardHeader">
                   <div>
                     <p className="cmsEyebrow">Answers</p>
-                    <h2>{selected.answers.length} questions</h2>
+                    <h2>{selected.answers.length} answered questions</h2>
                   </div>
                 </div>
                 <ul className="cmsAuditList">

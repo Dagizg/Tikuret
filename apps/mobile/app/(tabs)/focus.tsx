@@ -164,7 +164,7 @@ export default function FocusScreen() {
       })
       .catch((requestError) => {
         if (requestError instanceof ApiError && requestError.status === 401) {
-          setError("Sign in to save focus sessions.");
+          setError(t("focusSignInError"));
         } else {
           setError(
             requestError instanceof Error
@@ -199,12 +199,12 @@ export default function FocusScreen() {
   const progress = session ? remaining / (session.plannedDuration * 60) : 1;
   const breathElapsed = 60 - breathSecondsLeft;
   const breathPhase = !breathing
-    ? "Ready when you are"
+    ? t("breathReady")
     : breathElapsed % 12 < 4
-      ? "Breathe in"
+      ? t("breatheIn")
       : breathElapsed % 12 < 8
-        ? "Hold gently"
-        : "Breathe out";
+        ? t("holdGently")
+        : t("breatheOut");
 
   const start = async () => {
     setBusy(true);
@@ -336,7 +336,7 @@ export default function FocusScreen() {
                 activeTool === "focus" && styles.toolTabTextSelected,
               ]}
             >
-              Focus time
+              {t("focusTimeTab")}
             </Text>
           </Pressable>
           <Pressable
@@ -354,7 +354,7 @@ export default function FocusScreen() {
                 activeTool === "breathing" && styles.toolTabTextSelected,
               ]}
             >
-              Breathing break
+              {t("breathingTab")}
             </Text>
           </Pressable>
           <Pressable
@@ -372,7 +372,7 @@ export default function FocusScreen() {
                 activeTool === "step" && styles.toolTabTextSelected,
               ]}
             >
-              Two minute step
+              {t("stepTab")}
             </Text>
           </Pressable>
         </View>
@@ -384,15 +384,15 @@ export default function FocusScreen() {
         )}
         {activeTool === "focus" && (
           <View style={styles.toolCard}>
-            <Text style={styles.toolEyebrow}>1 · TIME ANCHOR</Text>
-            <Text style={styles.cardTitle}>Visual focus timer</Text>
+            <Text style={styles.toolEyebrow}>{t("focusTimeAnchor")}</Text>
+            <Text style={styles.cardTitle}>{t("visualFocusTimer")}</Text>
             {!session && (
               <>
                 <Text style={styles.prompt}>{t("focusTask")}</Text>
                 <TextInput
                   value={task}
                   onChangeText={setTask}
-                  placeholder="Task (optional)"
+                  placeholder={t("taskOptional")}
                   style={styles.input}
                 />
                 <View style={styles.durationRow}>
@@ -413,7 +413,7 @@ export default function FocusScreen() {
                             styles.durationTextSelected,
                         ]}
                       >
-                        {duration} min
+                        {duration} {t("minutes")}
                       </Text>
                     </Pressable>
                   ))}
@@ -422,7 +422,7 @@ export default function FocusScreen() {
             )}
             {session && (
               <Text style={styles.taskCaption}>
-                {session.taskDescription || "One thing at a time."}
+                {session.taskDescription || t("oneThing")}
               </Text>
             )}
             <View style={styles.timerWrap}>
@@ -453,10 +453,10 @@ export default function FocusScreen() {
                 <Text style={styles.time}>{timeLabel}</Text>
                 <Text style={styles.timerLabel}>
                   {session?.status === "PAUSED"
-                    ? "Paused"
+                    ? t("focusPaused")
                     : session?.status === "IN_PROGRESS"
-                      ? "Focus gently"
-                      : "Ready"}
+                      ? t("focusInProgress")
+                      : t("focusReady")}
                 </Text>
               </View>
             </View>
@@ -496,7 +496,7 @@ export default function FocusScreen() {
                   style={styles.secondary}
                   onPress={() => void updateSession("reset")}
                 >
-                  <Text style={styles.secondaryText}>Reset</Text>
+                  <Text style={styles.secondaryText}>{t("reset")}</Text>
                 </Pressable>
                 <Pressable
                   disabled={busy}
@@ -509,11 +509,8 @@ export default function FocusScreen() {
             )}
             {session && (
               <View style={styles.parkBox}>
-                <Text style={styles.parkTitle}>Notice · Park · Return</Text>
-                <Text style={styles.cardCopy}>
-                  Write down a distraction, then return to your next small
-                  action.
-                </Text>
+                <Text style={styles.parkTitle}>{t("noticeParkReturn")}</Text>
+                <Text style={styles.cardCopy}>{t("parkDistractionCopy")}</Text>
                 <View style={styles.parkRow}>
                   <TextInput
                     ref={distractionInputRef}
@@ -521,7 +518,7 @@ export default function FocusScreen() {
                     onChangeText={setDistraction}
                     onSubmitEditing={() => void parkDistraction()}
                     returnKeyType="done"
-                    placeholder="Park a distraction"
+                    placeholder={t("parkDistractionPlaceholder")}
                     style={[styles.input, styles.parkInput]}
                   />
                   <Pressable
@@ -542,11 +539,9 @@ export default function FocusScreen() {
         )}
         {activeTool === "breathing" && (
           <View style={styles.toolCard}>
-            <Text style={styles.toolEyebrow}>2 · GENTLE RESET</Text>
-            <Text style={styles.cardTitle}>A 60-second breathing break</Text>
-            <Text style={styles.cardCopy}>
-              Take a moment to notice your breath. Stop whenever you prefer.
-            </Text>
+            <Text style={styles.toolEyebrow}>{t("breathEyebrow")}</Text>
+            <Text style={styles.cardTitle}>{t("breathTitle")}</Text>
+            <Text style={styles.cardCopy}>{t("breathCopy")}</Text>
             <View style={styles.breathingArea}>
               <Animated.View
                 style={[
@@ -563,7 +558,9 @@ export default function FocusScreen() {
                 <Text style={styles.breathPhase}>{breathPhase}</Text>
               </Animated.View>
               <Text style={styles.breathCountdown}>
-                {breathing ? `${breathSecondsLeft}s remaining` : "60 seconds"}
+                {breathing
+                  ? t("secondsRemaining", { count: breathSecondsLeft })
+                  : t("sixtySeconds")}
               </Text>
             </View>
             <Pressable
@@ -574,25 +571,23 @@ export default function FocusScreen() {
               }}
             >
               <Text style={styles.primaryText}>
-                {breathing ? "Stop breathing break" : "Start breathing break"}
+                {breathing ? t("stopBreathing") : t("startBreathing")}
               </Text>
             </Pressable>
           </View>
         )}
         {activeTool === "step" && (
           <View style={styles.toolCard}>
-            <Text style={styles.toolEyebrow}>3 · MAKE A START</Text>
-            <Text style={styles.cardTitle}>Choose one two-minute step</Text>
-            <Text style={styles.cardCopy}>
-              Break a difficult task into a first step small enough to begin.
-            </Text>
+            <Text style={styles.toolEyebrow}>{t("stepEyebrow")}</Text>
+            <Text style={styles.cardTitle}>{t("stepTitle")}</Text>
+            <Text style={styles.cardCopy}>{t("stepCopy")}</Text>
             <View style={styles.parkRow}>
               <TextInput
                 value={microTaskInput}
                 onChangeText={setMicroTaskInput}
                 onSubmitEditing={addMicroTask}
                 returnKeyType="done"
-                placeholder="Write one tiny first step"
+                placeholder={t("stepPlaceholder")}
                 style={[styles.input, styles.parkInput]}
               />
               <Pressable onPress={addMicroTask} style={styles.parkButton}>
@@ -605,7 +600,7 @@ export default function FocusScreen() {
                 onPress={() => setMicroTasks([])}
                 style={styles.clearTasksButton}
               >
-                <Text style={styles.clearTasksText}>Clear list</Text>
+                <Text style={styles.clearTasksText}>{t("clearList")}</Text>
               </Pressable>
             )}
             {orderedMicroTasks.map((item) => (
@@ -638,9 +633,7 @@ export default function FocusScreen() {
               </Pressable>
             ))}
             {microTasks.length === 0 && (
-              <Text style={styles.emptyTask}>
-                Your small steps will appear here.
-              </Text>
+              <Text style={styles.emptyTask}>{t("stepsEmpty")}</Text>
             )}
           </View>
         )}

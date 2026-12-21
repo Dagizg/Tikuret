@@ -93,11 +93,24 @@ export default function LibraryScreen() {
   const sections: Array<{
     type: LibraryItem["type"];
     title: string;
+    description: string;
   }> = [
-    { type: "LESSON", title: t("libraryLessons") },
-    { type: "TAKEAWAY", title: t("libraryTakeaways") },
-    { type: "BRAIN_HACK", title: t("libraryBrainHacks") },
-    { type: "REFLECTION", title: t("libraryReflections") },
+    { type: "LESSON", title: t("libraryLessons"), description: t("libraryLessonsDesc") },
+    {
+      type: "TAKEAWAY",
+      title: t("libraryTakeaways"),
+      description: t("libraryTakeawaysDesc"),
+    },
+    {
+      type: "BRAIN_HACK",
+      title: t("libraryBrainHacks"),
+      description: t("libraryBrainHacksDesc"),
+    },
+    {
+      type: "REFLECTION",
+      title: t("libraryReflections"),
+      description: t("libraryReflectionsDesc"),
+    },
   ];
 
   return (
@@ -123,79 +136,65 @@ export default function LibraryScreen() {
             <Text style={styles.primaryText}>{t("signIn")}</Text>
           </Pressable>
         )}
-        {!loading && !error && attempts.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>
-              {t("librarySelfReflections")}
-            </Text>
-            {attempts.map((attempt) => (
+        {!loading && !error && (
+          <View style={styles.cards}>
+            {attempts.length > 0 && (
               <Pressable
-                key={attempt.id}
                 accessibilityRole="button"
-                style={styles.card}
+                style={styles.categoryCard}
                 onPress={() =>
                   router.push({
-                    pathname: "/reflection-result/[attemptId]",
-                    params: { attemptId: attempt.id },
+                    pathname: "/library-category/[type]",
+                    params: { type: "SELF_REFLECTIONS" },
                   })
                 }
               >
-                <Text style={styles.lessonTitle}>
-                  {attempt.assessment.title}
-                </Text>
-                <Text style={styles.contentText}>
-                  {attempt.completedAt
-                    ? new Date(attempt.completedAt).toLocaleDateString(i18n.language)
-                    : ""}
-                </Text>
-                {attempt.result && (
-                  <Text style={styles.attemptScores}>
-                    {attempt.result.inattentionScore} /{" "}
-                    {attempt.result.hyperactivityScore} /{" "}
-                    {attempt.result.emotionalRegulationScore}
+                <View style={styles.categoryHead}>
+                  <Text style={styles.categoryTitle}>
+                    {t("librarySelfReflections")}
                   </Text>
-                )}
-              </Pressable>
-            ))}
-          </View>
-        )}
-        {!loading && !error && items.length === 0 && attempts.length === 0 && (
-          <Text style={styles.empty}>{t("libraryEmpty")}</Text>
-        )}
-        {sections.map((section) => {
-          const sectionItems = items.filter(
-            (item) => item.type === section.type,
-          );
-          if (sectionItems.length === 0) return null;
-          return (
-            <View key={section.type} style={styles.categoryCard}>
-              <View style={styles.categoryHeader}>
-                <Text style={styles.categoryTitle}>{section.title}</Text>
-                <Text style={styles.categoryCount}>
-                  {sectionItems.length}
+                  <Text style={styles.categoryCount}>{attempts.length}</Text>
+                </View>
+                <Text style={styles.categoryDescription}>
+                  {t("librarySelfReflectionsDesc")}
                 </Text>
-              </View>
-              {sectionItems.map((item) => (
+                <Text style={styles.openCard}>{t("openCard")}</Text>
+              </Pressable>
+            )}
+            {sections.map((section) => {
+              const count = items.filter(
+                (item) => item.type === section.type,
+              ).length;
+              if (count === 0) return null;
+              return (
                 <Pressable
-                  key={item.id}
+                  key={section.type}
                   accessibilityRole="button"
-                  style={styles.card}
+                  style={styles.categoryCard}
                   onPress={() =>
                     router.push({
-                      pathname: "/lesson/[id]",
-                      params: { id: item.lessonId, stage: item.stage },
+                      pathname: "/library-category/[type]",
+                      params: { type: section.type },
                     })
                   }
                 >
-                  <Text style={styles.lessonTitle}>{item.lessonTitle}</Text>
-                  {item.content ? (
-                    <Text style={styles.contentText}>{item.content}</Text>
-                  ) : null}
+                  <View style={styles.categoryHead}>
+                    <Text style={styles.categoryTitle}>{section.title}</Text>
+                    <Text style={styles.categoryCount}>{count}</Text>
+                  </View>
+                  <Text style={styles.categoryDescription}>
+                    {section.description}
+                  </Text>
+                  <Text style={styles.openCard}>{t("openCard")}</Text>
                 </Pressable>
-              ))}
-            </View>
-          );
-        })}
+              );
+            })}
+            {attempts.length === 0 &&
+              items.length === 0 && (
+                <Text style={styles.empty}>{t("libraryEmpty")}</Text>
+              )}
+          </View>
+        )}
       </ScrollView>
       <PageStickyHeader
         scrollY={scrollY}
@@ -216,64 +215,49 @@ const styles = StyleSheet.create({
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   error: { color: colors.terracotta, marginBottom: 12 },
   empty: { color: colors.inkMuted, lineHeight: 23, marginTop: 12 },
-  section: { marginTop: 18 },
+  cards: { gap: 14, marginTop: 16 },
   categoryCard: {
-    marginTop: 18,
-    backgroundColor: colors.parchmentSubtle,
+    backgroundColor: colors.parchmentCard,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: colors.parchmentBorder,
-    padding: 14,
+    padding: 18,
   },
-  categoryHeader: {
+  categoryHead: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 10,
-    paddingHorizontal: 2,
+    gap: 10,
   },
   categoryTitle: {
+    flex: 1,
     color: colors.forest,
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: "800",
+  },
+  categoryDescription: {
+    color: colors.inkMuted,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: 6,
   },
   categoryCount: {
     color: colors.parchmentCard,
     backgroundColor: colors.forest,
     borderRadius: 11,
-    minWidth: 22,
-    paddingHorizontal: 7,
+    minWidth: 24,
+    paddingHorizontal: 8,
     paddingVertical: 2,
     textAlign: "center",
     fontSize: 12,
     fontWeight: "800",
     overflow: "hidden",
   },
-  sectionTitle: {
+  openCard: {
     color: colors.forest,
-    fontSize: 17,
+    fontSize: 12,
     fontWeight: "800",
-    marginBottom: 10,
-  },
-  card: {
-    backgroundColor: colors.parchmentCard,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.parchmentBorder,
-    padding: 16,
-    marginBottom: 10,
-  },
-  lessonTitle: { color: colors.terracotta, fontSize: 12, fontWeight: "800" },
-  contentText: {
-    color: colors.ink,
-    fontSize: 16,
-    lineHeight: 25,
-    marginTop: 6,
-  },
-  attemptScores: {
-    color: colors.inkMuted,
-    fontSize: 13,
-    marginTop: 4,
+    marginTop: 10,
   },
   primary: {
     backgroundColor: colors.forest,

@@ -2,16 +2,18 @@ import i18next from "i18next";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 
 export default function LanguageScreen() {
+  const { t } = useTranslation();
   const select = (locale: "am" | "en") => {
     void i18next.changeLanguage(locale);
     router.replace("/onboarding");
   };
   return (
     <SafeAreaView style={styles.safe}>
-      <Text style={styles.title}>Choose your language{"\n"}ቋንቋዎን ይምረጡ</Text>
+      <Text style={styles.title}>{t("chooseLanguage")}</Text>
       <View style={styles.options}>
         <Pressable style={styles.option} onPress={() => select("am")}><Text style={styles.optionText}>አማርኛ</Text><Text style={styles.sub}>Amharic</Text><Text style={styles.arrow}>→</Text></Pressable>
         <Pressable style={styles.option} onPress={() => select("en")}><Text style={styles.optionText}>English</Text><Text style={styles.sub}>እንግሊዝኛ</Text><Text style={styles.arrow}>→</Text></Pressable>

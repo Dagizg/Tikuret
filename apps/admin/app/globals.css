@@ -879,6 +879,18 @@ select {
   font-size: 11px;
   color: var(--ink-muted);
 }
+.cmsAuditList.cmsAuditListTwoCol {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cmsAuditList.cmsAuditListTwoCol li {
+  align-content: start;
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  .cmsAuditList.cmsAuditListTwoCol {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* Ordered module-flow editor */
 .cmsFlowWorkspace {
