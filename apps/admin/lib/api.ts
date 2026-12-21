@@ -14,6 +14,19 @@ function saveTokens(accessToken: string, refreshToken: string) {
   sessionStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
 }
 
+/** Read session tokens passed from the learner web app in the URL hash, then remove them. */
+export function adoptHandoffTokens() {
+  if (typeof window === "undefined") return;
+  const hash = window.location.hash.replace(/^#/, "");
+  if (!hash) return;
+  const params = new URLSearchParams(hash);
+  const accessToken = params.get("accessToken");
+  const refreshToken = params.get("refreshToken");
+  if (accessToken && refreshToken) saveTokens(accessToken, refreshToken);
+  const clean = `${window.location.pathname}${window.location.search}`;
+  window.history.replaceState(null, "", clean);
+}
+
 export function clearAdminSession() {
   sessionStorage.removeItem(ACCESS_TOKEN_KEY);
   sessionStorage.removeItem(REFRESH_TOKEN_KEY);

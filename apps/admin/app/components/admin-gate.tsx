@@ -23,7 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
-import { AdminApiError, adminApi, adminLogin, clearAdminSession } from "../../lib/api";
+import { AdminApiError, adoptHandoffTokens, adminApi, adminLogin, clearAdminSession } from "../../lib/api";
 
 const ADMIN_BASE_PATH = process.env.NEXT_PUBLIC_ADMIN_BASE_PATH?.trim() || "/admin";
 
@@ -93,7 +93,10 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     }
   };
 
-  useEffect(() => { void validate(); }, []);
+  useEffect(() => {
+    adoptHandoffTokens();
+    void validate();
+  }, []);
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
   useEffect(() => {

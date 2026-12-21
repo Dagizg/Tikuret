@@ -50,8 +50,7 @@ export default function AccountScreen() {
       });
       await saveSession(session.accessToken, session.refreshToken);
       if (Platform.OS === "web" && session.canAccessAdmin) {
-        handOffSessionToCms();
-        window.location.replace("/admin");
+        window.location.replace(handOffSessionToCms());
         return;
       }
       if (session.emailVerificationSent) {

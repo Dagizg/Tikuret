@@ -135,14 +135,27 @@ export async function saveSession(accessToken: string, refreshToken: string) {
   await setStoredValue(REFRESH_TOKEN_KEY, refreshToken);
 }
 
-/** Copy the learner web session into the CMS storage keys before /admin redirect. */
+/** URL of the CMS on web. Local dev serves the CMS on port 3000; production uses /admin. */
+export function adminWebUrl() {
+  const configured = process.env.EXPO_PUBLIC_ADMIN_URL?.trim();
+  if (configured) return configured;
+  if (Platform.OS !== "web" || typeof window === "undefined") return "/admin";
+  const { protocol, hostname, port } = window.location;
+  if (!port || port === "80" || port === "443") return "/admin";
+  return `${protocol}//${hostname}:3000/admin`;
+}
+
+/** Hand off the learner web session to the CMS and return the CMS URL to open. */
 export function handOffSessionToCms() {
-  if (Platform.OS !== "web") return;
+  const target = adminWebUrl();
+  if (Platform.OS !== "web" || typeof window === "undefined") return target;
   const storage = browserSessionStorage();
   const accessToken = storage.getItem(ACCESS_TOKEN_KEY);
   const refreshToken = storage.getItem(REFRESH_TOKEN_KEY);
-  if (accessToken) storage.setItem("tikuret.admin.accessToken", accessToken);
-  if (refreshToken) storage.setItem("tikuret.admin.refreshToken", refreshToken);
+  if (accessToken && refreshToken && target.includes("#") === false) {
+    return `${target}#accessToken=${encodeURIComponent(accessToken)}&refreshToken=${encodeURIComponent(refreshToken)}`;
+  }
+  return target;
 }
 
 async function clearLocalUserData() {

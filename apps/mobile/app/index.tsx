@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Easing, Platform, StyleSheet, Text, View } from "react-native";
 import { Redirect } from "expo-router";
 import { ActivityIndicator } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -11,6 +11,47 @@ export default function Entry() {
   const { t } = useTranslation();
   const [destination, setDestination] = useState<"/(tabs)" | "/welcome" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const logoScale = useRef(new Animated.Value(0.9)).current;
+  const useNativeDriver = Platform.OS !== "web";
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(logoOpacity, {
+        toValue: 1,
+        duration: 700,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver,
+      }),
+      Animated.spring(logoScale, {
+        toValue: 1,
+        friction: 7,
+        tension: 40,
+        useNativeDriver,
+      }),
+    ]).start();
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(logoScale, {
+          toValue: 1.04,
+          duration: 900,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver,
+        }),
+        Animated.timing(logoScale, {
+          toValue: 1,
+          duration: 900,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver,
+        }),
+      ]),
+    );
+    const timer = setTimeout(() => pulse.start(), 700);
+    return () => {
+      clearTimeout(timer);
+      pulse.stop();
+    };
+  }, [logoOpacity, logoScale, useNativeDriver]);
 
   useEffect(() => {
     let active = true;
@@ -21,8 +62,7 @@ export default function Entry() {
           try {
             const me = await apiRequest<{ canAccessAdmin?: boolean }>("/api/v1/users/me");
             if (me.canAccessAdmin) {
-              handOffSessionToCms();
-              window.location.replace("/admin");
+              window.location.replace(handOffSessionToCms());
               return;
             }
           } catch {
@@ -51,7 +91,9 @@ export default function Entry() {
   if (!destination) {
     return (
       <View style={styles.state}>
-        <TikuretLogo width={112} height={112} color={colors.parchmentCard} symbolOnly />
+        <Animated.View style={{ opacity: logoOpacity, transform: [{ scale: logoScale }] }}>
+          <TikuretLogo width={112} height={112} color={colors.parchmentCard} symbolOnly />
+        </Animated.View>
         <Text style={styles.brand}>Tikuret · ትኩረት</Text>
         <ActivityIndicator color={colors.forest} />
       </View>
