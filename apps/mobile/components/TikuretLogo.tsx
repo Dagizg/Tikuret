@@ -8,7 +8,7 @@ type Props = {
   symbolOnly?: boolean;
 };
 
-const fullViewBox = 'viewBox="0 0 1024.000000 1024.000000"';
+const fullViewBox = 'viewBox="278.600000 72.400000 507.100000 832.600000"';
 
 export function TikuretLogo({
   width = 240,
@@ -20,7 +20,7 @@ export function TikuretLogo({
     .replace('fill="#173d32"', `fill="${color}"`)
     .replace(
       fullViewBox,
-      symbolOnly ? 'viewBox="0 0 1024.000000 910.000000"' : fullViewBox,
+      fullViewBox,
     );
 
   return (

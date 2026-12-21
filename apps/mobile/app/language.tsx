@@ -1,5 +1,7 @@
 import i18next from "i18next";
+import { useEffect } from "react";
 import { router } from "expo-router";
+import { hasSession } from "../services/api";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -7,6 +9,11 @@ import { colors } from "@tikuret/design-tokens";
 
 export default function LanguageScreen() {
   const { t } = useTranslation();
+  useEffect(() => {
+    hasSession().then((authenticated) => {
+      if (authenticated) router.replace("/(tabs)");
+    });
+  }, []);
   const select = (locale: "am" | "en") => {
     void i18next.changeLanguage(locale);
     router.replace("/onboarding");

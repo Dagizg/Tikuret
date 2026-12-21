@@ -8,7 +8,7 @@ import { PageStickyHeader } from "../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../components/SabaeanDivider";
 import { useScrollHeader } from "../hooks/useScrollHeader";
-import { ApiError, apiRequest } from "../services/api";
+import { apiRequest, hasSession } from "../services/api";
 
 type Goal = { id: string; key: string; name: string; description: string | null };
 type UserGoal = { goalId: string; priority: number };
@@ -21,25 +21,35 @@ export default function OnboardingScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [signInRequired, setSignInRequired] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      apiRequest<Goal[]>("/api/v1/goals"),
-      apiRequest<UserGoal[]>("/api/v1/users/me/goals").catch((requestError: unknown) => {
-        if (requestError instanceof ApiError && requestError.status === 401) return [];
-        throw requestError;
-      }),
-    ]).then(([available, current]) => {
-      setGoals(available);
-      setSelected(current.sort((a, b) => a.priority - b.priority).map((item) => item.goalId));
-    }).catch((requestError) => {
-      const needsSignIn = requestError instanceof ApiError && requestError.status === 401;
-      setSignInRequired(needsSignIn);
-      setError(needsSignIn
-        ? "Sign in to save your learning goals."
-        : requestError instanceof Error ? requestError.message : t("errorGeneric"));
-    }).finally(() => setLoading(false));
+    let active = true;
+    hasSession().then((isAuthenticated) => {
+      if (!active) return;
+      setAuthenticated(isAuthenticated);
+      if (isAuthenticated) {
+        router.replace("/(tabs)");
+        return;
+      }
+      Promise.all([
+        apiRequest<Goal[]>("/api/v1/goals"),
+        Promise.resolve([] as UserGoal[]),
+      ]).then(([available]) => {
+        if (!active) return;
+        setGoals(available);
+      }).catch((requestError) => {
+        if (!active) return;
+        setError(requestError instanceof Error ? requestError.message : t("errorGeneric"));
+      }).finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+    });
+    return () => {
+      active = false;
+    };
   }, [t]);
 
   const toggleGoal = (id: string) => {
@@ -53,26 +63,13 @@ export default function OnboardingScreen() {
       setError("Select at least one goal to continue.");
       return;
     }
-    setSaving(true);
-    setError(null);
-    setSignInRequired(false);
-    try {
-      await apiRequest("/api/v1/users/me/goals", {
-        method: "PUT",
-        body: JSON.stringify({ goals: selected.map((goalId, index) => ({ goalId, priority: index + 1 })) }),
-      });
-      await apiRequest("/api/v1/onboarding/complete", { method: "POST" });
-      router.replace("/(tabs)");
-    } catch (requestError) {
-      const needsSignIn = requestError instanceof ApiError && requestError.status === 401;
-      setSignInRequired(needsSignIn);
-      setError(needsSignIn
-        ? "Sign in to save your learning goals."
-        : requestError instanceof Error ? requestError.message : t("errorGeneric"));
-    } finally {
-      setSaving(false);
-    }
   };
+
+  const signIn = () => {
+    router.push({ pathname: "/account", params: { returnTo: "onboarding" } });
+  };
+
+  if (authenticated) return null;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -108,21 +105,24 @@ export default function OnboardingScreen() {
         )}
       </ScrollView>
       <View style={styles.footer}>
-        {signInRequired && (
+        {!authenticated && (
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.push({ pathname: "/account", params: { returnTo: "onboarding" } })}
+            style={styles.button}
+            onPress={signIn}
           >
-            <Text style={styles.signIn}>Sign in</Text>
+            <Text style={styles.buttonText}>Sign in</Text>
           </Pressable>
         )}
-        <Pressable
-          disabled={loading || saving || goals.length === 0 || selected.length === 0}
-          style={[styles.button, (loading || saving || goals.length === 0 || selected.length === 0) && styles.buttonDisabled]}
-          onPress={() => void save()}
-        >
-          <Text style={styles.buttonText}>{saving ? t("loading") : t("continue")}</Text>
-        </Pressable>
+        {authenticated && (
+          <Pressable
+            disabled={loading || saving || goals.length === 0 || selected.length === 0}
+            style={[styles.button, (loading || saving || goals.length === 0 || selected.length === 0) && styles.buttonDisabled]}
+            onPress={() => void save()}
+          >
+            <Text style={styles.buttonText}>{saving ? t("loading") : t("continue")}</Text>
+          </Pressable>
+        )}
       </View>
       <PageStickyHeader
         scrollY={scrollY}

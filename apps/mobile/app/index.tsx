@@ -5,6 +5,7 @@ import { ActivityIndicator } from "react-native";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import { TikuretLogo } from "../components/TikuretLogo";
+import LottieView from "lottie-react-native";
 import { apiRequest, handOffSessionToCms, hasSession } from "../services/api";
 
 export default function Entry() {
@@ -94,7 +95,13 @@ export default function Entry() {
   if (!destination) {
     return (
       <View style={styles.state}>
-        <Animated.View style={{ opacity: logoOpacity, transform: [{ scale: logoScale }] }}>
+        <LottieView
+          source={require("../assets/splash-animation.json")}
+          autoPlay
+          loop={false}
+          style={styles.lottie}
+        />
+        <Animated.View style={[styles.logo, { opacity: logoOpacity, transform: [{ scale: logoScale }] }]}>
           <TikuretLogo width={112} height={112} color={colors.parchmentCard} symbolOnly />
         </Animated.View>
         <Text style={styles.brand}>Tikuret · ትኩረት</Text>
@@ -107,6 +114,8 @@ export default function Entry() {
 
 const styles = StyleSheet.create({
   state: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 24, backgroundColor: colors.forest },
+  lottie: { position: "absolute", width: 280, height: 280 },
+  logo: { zIndex: 2 },
   brand: { color: colors.parchmentCard, fontSize: 22, fontWeight: "800" },
   error: { color: colors.terracotta, textAlign: "center" },
 });

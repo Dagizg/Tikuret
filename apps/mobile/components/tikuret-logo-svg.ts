@@ -1,5 +1,5 @@
 export const tikuretLogoXml = String.raw`<svg version="1.0" xmlns="http://www.w3.org/2000/svg"
- width="1024.000000pt" height="1024.000000pt" viewBox="0 0 1024.000000 1024.000000"
+ width="507.100000pt" height="832.600000pt" viewBox="278.600000 72.400000 507.100000 832.600000"
  preserveAspectRatio="xMidYMid meet">
 
 <defs>
