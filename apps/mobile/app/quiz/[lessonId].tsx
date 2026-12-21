@@ -16,15 +16,25 @@ import {
   queueQuizAttempt,
 } from "../../services/api";
 
-type Option = { id: string; order: number; label: string; isCorrect?: boolean };
+type Option = {
+  id: string;
+  order: number;
+  translation: { locale?: string; label?: string | null } | null;
+  isCorrect?: boolean;
+};
 type Question = {
   id: string;
   order: number;
   questionType: "SELF_CHECK" | "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE";
   points: number;
   difficulty: string | null;
-  questionText: string;
-  explanation?: string | null;
+  translation: {
+    locale?: string;
+    questionText?: string | null;
+    explanation?: string | null;
+  } | null;
+  contentLocale?: string | null;
+  translationFallback?: boolean;
   options: Option[];
 };
 type QuizConfiguration = {
@@ -50,6 +60,7 @@ type ResultQuestion = Question & {
   selfAssessment?: "understood" | "review";
   isCorrect: boolean;
   pointsAwarded: number;
+  explanation?: string | null;
 };
 type QuizResult = {
   id: string;
@@ -370,7 +381,7 @@ export default function QuizScreen() {
                 <Text style={styles.badge}>{questionTypeLabel(current.questionType, t)}</Text>
                 <Text style={styles.points}>{current.points} {current.points === 1 ? t("point") : t("points")}</Text>
               </View>
-              <Text style={styles.question}>{current.questionText || t("questionUnavailable")}</Text>
+              <Text style={styles.question}>{current.translation?.questionText || t("questionUnavailable")}</Text>
               {current.questionType === "MULTIPLE_CHOICE" && (
                 <Text style={styles.hint}>{t("selectAllThatApply")}</Text>
               )}
@@ -400,7 +411,7 @@ export default function QuizScreen() {
                       style={[styles.option, selected && styles.optionSelected]}
                       onPress={() => toggleOption(current, option.id)}
                     >
-                      <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{option.label}</Text>
+                      <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{option.translation?.label ?? ""}</Text>
                     </Pressable>
                   );
                 })
@@ -459,10 +470,12 @@ export default function QuizScreen() {
               <Text style={styles.resultNote}>{t("quizPrivacyNote")}</Text>
             </View>
             {result.questions.map((question) => {
-              const correctLabels = question.options.filter((option) => option.isCorrect).map((option) => option.label);
+              const correctLabels = question.options
+                .filter((option) => option.isCorrect)
+                .map((option) => option.translation?.label ?? "");
               const selectedLabels = question.options
                 .filter((option) => question.selectedOptionIds.includes(option.id))
-                .map((option) => option.label);
+                .map((option) => option.translation?.label ?? "");
               return (
                 <View key={question.id} style={styles.card}>
                   <View style={styles.questionHead}>
@@ -471,7 +484,7 @@ export default function QuizScreen() {
                       {question.isCorrect ? t("correctMark") : t("incorrectMark")} · {question.pointsAwarded}/{question.points}
                     </Text>
                   </View>
-                  <Text style={styles.question}>{question.questionText}</Text>
+                  <Text style={styles.question}>{question.translation?.questionText || t("questionUnavailable")}</Text>
                   {question.questionType === "SELF_CHECK" ? (
                     <Text style={styles.copy}>
                       {question.selfAssessment === "understood" ? t("understoodAnswer") : t("reviewAnswer")}

@@ -28,11 +28,11 @@ import {
   requireUser,
 } from "./middleware/auth.js";
 import type { Variables } from "./types.js";
-import { translationFor } from "./shared/translations.js";
+import { normalizeLocale, translationFor } from "./shared/translations.js";
 import { logger } from "./shared/logger.js";
 import { readPagination } from "./shared/pagination.js";
 import { requestContext } from "./middleware/request-context.js";
-import { assessmentRoutes } from "./modules/assessments/routes.js";
+import { assessmentRoutes, localizedRecommendationReasons } from "./modules/assessments/routes.js";
 import { buildRecommendations } from "./modules/assessments/scoring.js";
 import { notificationRoutes } from "./modules/notifications/routes.js";
 import { learningPathRoutes } from "./modules/learning-paths/routes.js";
@@ -2140,8 +2140,15 @@ app.get("/api/v1/progress", async (c) => {
       { error: "UNAUTHORIZED", message: "Authentication required." },
       401,
     );
-  const [lessonsCompleted, modules, focusSessions, quizAttempts, activity] =
+  const queryLocale = c.req.query("locale");
+  const [profile, lessonsCompleted, modules, focusSessions, quizAttempts, activity] =
     await Promise.all([
+      queryLocale
+        ? Promise.resolve(null)
+        : prisma.userProfile.findUnique({
+            where: { userId },
+            select: { preferredLanguage: true },
+          }),
       prisma.lessonProgress.count({ where: { userId, status: "COMPLETED" } }),
       prisma.moduleProgress.findMany({
         where: { userId },
@@ -2175,7 +2182,12 @@ app.get("/api/v1/progress", async (c) => {
         )
       : null,
     modules: modules.map((item) => ({
-      ...translationFor(item.module.translations, "am"),
+      ...translationFor(
+        item.module.translations,
+        queryLocale
+          ? normalizeLocale(queryLocale)
+          : normalizeLocale(profile?.preferredLanguage),
+      ),
       status: item.status,
       completionPercentage: item.completionPercentage,
     })),
@@ -2190,6 +2202,7 @@ app.get("/api/v1/home", async (c) => {
       { error: "UNAUTHORIZED", message: "Authentication required." },
       401,
     );
+  const queryLocale = c.req.query("locale");
   const [profile, nextLesson, recommendations, progress] = await Promise.all([
     prisma.userProfile.findUnique({ where: { userId } }),
     prisma.lesson.findFirst({
@@ -2216,6 +2229,9 @@ app.get("/api/v1/home", async (c) => {
     }),
     prisma.lessonProgress.count({ where: { userId, status: "COMPLETED" } }),
   ]);
+  const locale = queryLocale
+    ? normalizeLocale(queryLocale)
+    : normalizeLocale(profile?.preferredLanguage);
   const recommendedModules = recommendations.length
     ? await prisma.learningModule.findMany({
         where: {
@@ -2225,6 +2241,9 @@ app.get("/api/v1/home", async (c) => {
         include: { translations: true },
       })
     : [];
+  const localizedReasons = recommendations.length
+    ? await localizedRecommendationReasons(userId, locale)
+    : new Map<string, string>();
   return c.json({
     greetingName: profile?.displayName ?? null,
     completedLessons: progress,
@@ -2232,14 +2251,8 @@ app.get("/api/v1/home", async (c) => {
       ? {
           id: nextLesson.id,
           slug: nextLesson.slug,
-          ...translationFor(
-            nextLesson.translations,
-            profile?.preferredLanguage ?? "am",
-          ),
-          module: translationFor(
-            nextLesson.module.translations,
-            profile?.preferredLanguage ?? "am",
-          ),
+          ...translationFor(nextLesson.translations, locale),
+          module: translationFor(nextLesson.module.translations, locale),
           nextStage:
             nextLessonStage(
               nextLesson.progress[0]?.status === "COMPLETED"
@@ -2256,14 +2269,13 @@ app.get("/api/v1/home", async (c) => {
       return module
         ? [
             {
-              reason: recommendation.reason,
+              reason:
+                localizedReasons.get(recommendation.targetId) ??
+                recommendation.reason,
               module: {
                 id: module.id,
                 slug: module.slug,
-                ...translationFor(
-                  module.translations,
-                  profile?.preferredLanguage ?? "am",
-                ),
+                ...translationFor(module.translations, locale),
               },
             },
           ]
@@ -2443,18 +2455,50 @@ app.get("/api/v1/library", async (c) => {
       401,
     );
   const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
-  const bookmarks = await prisma.lessonContentBookmark.findMany({
-    where: {
-      userId,
-      lesson: {
-        status: "PUBLISHED",
-        module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
+  const [bookmarks, lessonBookmarks] = await Promise.all([
+    prisma.lessonContentBookmark.findMany({
+      where: {
+        userId,
+        lesson: {
+          status: "PUBLISHED",
+          module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
+        },
       },
-    },
-    include: { lesson: { include: { translations: true } } },
-    orderBy: { createdAt: "desc" },
+      include: { lesson: { include: { translations: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.lessonBookmark.findMany({
+      where: {
+        userId,
+        lesson: {
+          status: "PUBLISHED",
+          module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
+        },
+      },
+      include: { lesson: { include: { translations: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  const lessonItems = lessonBookmarks.flatMap((bookmark) => {
+    const translation = translationFor(
+      bookmark.lesson.translations,
+      locale,
+    ).translation;
+    if (!translation) return [];
+    return [
+      {
+        id: bookmark.id,
+        type: "LESSON" as const,
+        lessonId: bookmark.lesson.id,
+        lessonSlug: bookmark.lesson.slug,
+        lessonTitle: translation.title,
+        content: translation.introduction?.trim() ?? "",
+        stage: "reading" as const,
+        createdAt: bookmark.createdAt,
+      },
+    ];
   });
-  const items = bookmarks.flatMap((bookmark) => {
+  const contentItems = bookmarks.flatMap((bookmark) => {
     const translation = translationFor(
       bookmark.lesson.translations,
       locale,
@@ -2489,6 +2533,10 @@ app.get("/api/v1/library", async (c) => {
       },
     ];
   });
+  const items = [...lessonItems, ...contentItems].sort(
+    (left, right) =>
+      new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
+  );
   return c.json({ items });
 });
 
@@ -4726,6 +4774,187 @@ app.get("/api/v1/admin/users/:id", async (c) => {
     return c.json({ error: "NOT_FOUND", message: "User not found." }, 404);
   }
   return c.json(user);
+});
+
+app.get("/api/v1/admin/self-reflections", async (c) => {
+  const auth = await requirePermission(c, "users.manage");
+  if ("denied" in auth) return auth.denied;
+  const attempts = await prisma.assessmentAttempt.findMany({
+    orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }],
+    take: 200,
+    select: {
+      id: true,
+      status: true,
+      startedAt: true,
+      completedAt: true,
+      assessmentVersion: true,
+      user: {
+        select: {
+          id: true,
+          email: true,
+          profile: { select: { displayName: true } },
+        },
+      },
+      assessment: {
+        select: { id: true, title: true, assessmentType: true },
+      },
+      result: {
+        select: {
+          inattentionScore: true,
+          hyperactivityScore: true,
+          emotionalRegulationScore: true,
+          recommendationSummary: true,
+          calculatedAt: true,
+        },
+      },
+      _count: { select: { responses: true } },
+    },
+  });
+  return c.json(
+    attempts.map((attempt) => ({
+      id: attempt.id,
+      status: attempt.status,
+      startedAt: attempt.startedAt,
+      completedAt: attempt.completedAt,
+      assessmentVersion: attempt.assessmentVersion,
+      user: {
+        id: attempt.user.id,
+        email: attempt.user.email,
+        displayName: attempt.user.profile?.displayName ?? null,
+      },
+      assessment: attempt.assessment,
+      result: attempt.result,
+      responseCount: attempt._count.responses,
+    })),
+  );
+});
+
+app.get("/api/v1/admin/self-reflections/:id", async (c) => {
+  const auth = await requirePermission(c, "users.manage");
+  if ("denied" in auth) return auth.denied;
+  const attempt = await prisma.assessmentAttempt.findUnique({
+    where: { id: c.req.param("id") },
+    select: {
+      id: true,
+      status: true,
+      startedAt: true,
+      completedAt: true,
+      assessmentVersion: true,
+      user: {
+        select: {
+          id: true,
+          email: true,
+          profile: { select: { displayName: true, preferredLanguage: true } },
+        },
+      },
+      assessment: {
+        select: {
+          id: true,
+          title: true,
+          assessmentType: true,
+          sections: {
+            orderBy: { order: "asc" },
+            select: {
+              id: true,
+              key: true,
+              title: true,
+              translations: { select: { locale: true, title: true } },
+              questions: {
+                orderBy: { order: "asc" },
+                select: {
+                  id: true,
+                  questionKey: true,
+                  order: true,
+                  translations: {
+                    select: { locale: true, questionText: true },
+                  },
+                  options: {
+                    orderBy: { order: "asc" },
+                    select: {
+                      optionKey: true,
+                      score: true,
+                      translations: { select: { locale: true, label: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        select: { questionId: true, answer: true, score: true },
+      },
+      result: {
+        select: {
+          inattentionScore: true,
+          hyperactivityScore: true,
+          emotionalRegulationScore: true,
+          recommendationSummary: true,
+          calculatedAt: true,
+        },
+      },
+    },
+  });
+  if (!attempt) {
+    return c.json({ error: "NOT_FOUND", message: "Self-reflection not found." }, 404);
+  }
+  const responseByQuestion = new Map(
+    attempt.responses.map((response) => [response.questionId, response]),
+  );
+  const answers = attempt.assessment.sections.flatMap((section) =>
+    section.questions.map((question) => {
+      const response = responseByQuestion.get(question.id);
+      const answerRecord =
+        response?.answer && typeof response.answer === "object"
+          ? (response.answer as Record<string, unknown>)
+          : {};
+      const skipped = answerRecord.skipped === true;
+      const optionKey =
+        typeof answerRecord.optionKey === "string"
+          ? answerRecord.optionKey
+          : null;
+      const option = optionKey
+        ? question.options.find((item) => item.optionKey === optionKey)
+        : undefined;
+      const sectionTranslation = translationFor(section.translations, "en").translation;
+      return {
+        questionId: question.id,
+        section: sectionTranslation?.title ?? section.title,
+        question:
+          translationFor(question.translations, "en").translation?.questionText ??
+          question.questionKey,
+        answer: skipped
+          ? "Skipped"
+          : option
+            ? (translationFor(option.translations, "en").translation?.label ?? optionKey)
+            : response
+              ? "No answer"
+              : "Not answered",
+        score: response?.score ?? null,
+      };
+    }),
+  );
+  return c.json({
+    id: attempt.id,
+    status: attempt.status,
+    startedAt: attempt.startedAt,
+    completedAt: attempt.completedAt,
+    assessmentVersion: attempt.assessmentVersion,
+    user: {
+      id: attempt.user.id,
+      email: attempt.user.email,
+      displayName: attempt.user.profile?.displayName ?? null,
+      preferredLanguage: attempt.user.profile?.preferredLanguage ?? "am",
+    },
+    assessment: {
+      id: attempt.assessment.id,
+      title: attempt.assessment.title,
+      assessmentType: attempt.assessment.assessmentType,
+    },
+    result: attempt.result,
+    answers,
+  });
 });
 
 app.patch("/api/v1/admin/users/:id/status", async (c) => {

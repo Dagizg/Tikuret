@@ -599,5 +599,56 @@ assessmentRoutes.get("/api/v1/assessment-attempts/:id/results", async (c) => {
   return c.json(results);
 });
 
+export async function localizedRecommendationReasons(userId: string, locale: "am" | "en") {
+  const [goals, modules, attempt] = await Promise.all([
+    prisma.userGoal.findMany({ where: { userId }, include: { goal: true }, orderBy: { priority: "asc" } }),
+    prisma.learningModule.findMany({
+      where: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
+      include: { translations: true },
+    }),
+    prisma.assessmentAttempt.findFirst({
+      where: { userId, status: "COMPLETED", result: { isNot: null } },
+      orderBy: { completedAt: "desc" },
+      include: {
+        assessment: { include: { sections: { include: { questions: true } } } },
+        responses: true,
+        result: true,
+      },
+    }),
+  ]);
+  const dimensions = attempt?.result
+    ? computeDimensionResults(
+        parseScoringConfiguration(attempt.assessment.scoringConfiguration),
+        attempt.assessment.sections.flatMap((section) => section.questions.map((question) => ({
+          id: question.id,
+          questionKey: question.questionKey,
+          sectionKey: section.key,
+          order: question.order,
+        }))),
+        attempt.responses.map((response) => ({
+          questionId: response.questionId,
+          score: response.score,
+          answer: response.answer,
+        })),
+        locale,
+      )
+    : [];
+  const moduleRows = modules.map((module) => ({
+    id: module.id,
+    slug: module.slug,
+    title: translationFor(module.translations, locale).translation?.title ?? module.slug,
+  }));
+  const reasons = new Map<string, string>();
+  for (const recommendation of buildRecommendations({
+    goals: goals.map((goal) => ({ key: goal.goal.key, priority: goal.priority })),
+    dimensions,
+    modules: moduleRows,
+    locale,
+  })) {
+    reasons.set(recommendation.targetId, recommendation.reason);
+  }
+  return reasons;
+}
+
 export { assessmentRoutes };
 export type { DimensionResult };

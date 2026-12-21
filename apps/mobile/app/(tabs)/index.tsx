@@ -58,7 +58,7 @@ export default function HomeScreen() {
     setError(null);
     try {
       const [home, courses] = await Promise.all([
-        apiRequest<HomeData>("/api/v1/home"),
+        apiRequest<HomeData>(`/api/v1/home?locale=${i18n.language}`),
         apiRequest<Course[]>(`/api/v1/courses?locale=${i18n.language}`),
       ]);
       setData(home);

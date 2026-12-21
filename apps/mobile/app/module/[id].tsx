@@ -279,11 +279,11 @@ export default function ModuleScreen() {
               {module.translationFallback && (
                 <Text style={styles.fallback}>{t("contentFallback")}</Text>
               )}
-              {module.translation?.description && (
+              {module.translation?.description ? (
                 <Text style={styles.description}>
                   {module.translation.description}
                 </Text>
-              )}
+              ) : null}
               {module.translation?.objectives?.length ? (
                 <View style={styles.objectives}>
                   <Text style={styles.objectivesTitle}>

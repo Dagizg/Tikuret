@@ -20,18 +20,30 @@ type Progress = {
 };
 
 export default function ProgressScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    apiRequest<Progress>("/api/v1/progress")
-      .then(setProgress)
-      .catch((requestError) => setError(requestError instanceof Error ? requestError.message : t("errorGeneric")))
-      .finally(() => setLoading(false));
-  }, [t]);
+    let active = true;
+    setLoading(true);
+    setError(null);
+    apiRequest<Progress>(`/api/v1/progress?locale=${i18n.language}`)
+      .then((result) => {
+        if (active) setProgress(result);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError instanceof Error ? requestError.message : t("errorGeneric"));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [i18n.language, t]);
 
   return (
     <SafeAreaView
@@ -47,23 +59,23 @@ export default function ProgressScreen() {
           <>
             <View style={styles.grid}>
               {[
-                [progress.lessonsCompleted, "Lessons"],
-                [progress.modulesCompleted, "Modules"],
-                [progress.focusSessions, "Focus sessions"],
-                [progress.quizAttempts, "Quizzes"],
+                [progress.lessonsCompleted, t("progressLessons")],
+                [progress.modulesCompleted, t("progressModules")],
+                [progress.focusSessions, t("progressFocusSessions")],
+                [progress.quizAttempts, t("progressQuizzes")],
               ].map(([value, label]) => (
                 <View key={String(label)} style={styles.stat}><Text style={styles.number}>{value}</Text><Text style={styles.label}>{label}</Text></View>
               ))}
             </View>
-            {progress.averageQuizScore !== null && <Text style={styles.note}>Average self-check: {progress.averageQuizScore}% · a personal learning indicator, not a clinical score.</Text>}
-            <Text style={styles.sectionTitle}>Module progress</Text>
+            {progress.averageQuizScore !== null && <Text style={styles.note}>{t("progressAverage", { score: progress.averageQuizScore })}</Text>}
+            <Text style={styles.sectionTitle}>{t("progressModuleProgress")}</Text>
             {progress.modules.map((module, index) => (
               <View key={`${index}-${module.translation?.title}`} style={styles.module}>
                 <View style={styles.moduleHead}><Text style={styles.moduleTitle}>{module.translation?.title ?? `Module ${index + 1}`}</Text><Text style={styles.percent}>{module.completionPercentage}%</Text></View>
                 <View style={styles.track}><View style={[styles.fill, { width: `${Math.min(100, Math.max(0, module.completionPercentage))}%` }]} /></View>
               </View>
             ))}
-            {progress.modules.length === 0 && <Text style={styles.label}>Your module progress will appear as you learn.</Text>}
+            {progress.modules.length === 0 && <Text style={styles.label}>{t("progressEmpty")}</Text>}
           </>
         )}
       </ScrollView>

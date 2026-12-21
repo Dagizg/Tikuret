@@ -5728,7 +5728,7 @@ export function UsersPage() {
                     </h2>
                   </div>
                 </div>
-                <dl className="cmsForm" style={{ gridTemplateColumns: "1fr" }}>
+                <dl className="cmsForm">
                   <div>
                     <dt className="cmsEyebrow">Email</dt>
                     <dd>{selectedUser.email}</dd>
@@ -7033,6 +7033,296 @@ export function AnalyticsPage() {
             </section>
           </div>
         )
+      )}
+    </Page>
+  );
+}
+
+type SelfReflectionRow = {
+  id: string;
+  status: string;
+  startedAt: string;
+  completedAt: string | null;
+  assessmentVersion: number;
+  user: { id: string; email: string; displayName: string | null };
+  assessment: { id: string; title: string; assessmentType: string };
+  result: {
+    inattentionScore: number;
+    hyperactivityScore: number;
+    emotionalRegulationScore: number;
+    recommendationSummary: string;
+    calculatedAt: string;
+  } | null;
+  responseCount: number;
+};
+type SelfReflectionDetail = {
+  id: string;
+  status: string;
+  startedAt: string;
+  completedAt: string | null;
+  assessmentVersion: number;
+  user: {
+    id: string;
+    email: string;
+    displayName: string | null;
+    preferredLanguage: string;
+  };
+  assessment: { id: string; title: string; assessmentType: string };
+  result: SelfReflectionRow["result"];
+  answers: Array<{
+    questionId: string;
+    section: string;
+    question: string;
+    answer: string;
+    score: number | null;
+  }>;
+};
+
+export function SelfReflectionsPage() {
+  const [rows, setRows] = useState<SelfReflectionRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<SelfReflectionDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const pagination = usePagination(rows);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setRows(
+        await adminApi<SelfReflectionRow[]>("/api/v1/admin/self-reflections"),
+      );
+    } catch (requestError) {
+      setError(messageOf(requestError, "Could not load self-reflections."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const openDetail = async (row: SelfReflectionRow) => {
+    setSelected(null);
+    setDetailError(null);
+    setDetailLoading(true);
+    try {
+      setSelected(
+        await adminApi<SelfReflectionDetail>(
+          `/api/v1/admin/self-reflections/${row.id}`,
+        ),
+      );
+    } catch (requestError) {
+      setDetailError(
+        messageOf(requestError, "Could not load this self-reflection."),
+      );
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  return (
+    <Page
+      eyebrow="Learner insights"
+      title="Self-reflections"
+      description="Completed learner self-reflection assessments, their scores, and answers."
+      action={
+        <button
+          type="button"
+          className="cmsSecondary cmsHeaderAction"
+          disabled={loading}
+          onClick={() => void load()}
+        >
+          Refresh
+        </button>
+      }
+    >
+      <Feedback error={error} notice={null} />
+      {loading ? (
+        <p className="cmsMuted">Loading self-reflections…</p>
+      ) : rows.length === 0 ? (
+        <p className="cmsMuted">No self-reflections found yet.</p>
+      ) : (
+        <div className="cmsStack">
+          <section className="cmsCard">
+            <div className="cmsCardHeader">
+              <div>
+                <p className="cmsEyebrow">Attempts</p>
+                <h2>{rows.length} self-reflections</h2>
+              </div>
+            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>User</TableHead>
+                  <TableHead>Assessment</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Completed</TableHead>
+                  <TableHead>Scores</TableHead>
+                  <TableHead>Answers</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pagination.items.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell>
+                      <strong>{row.user.displayName || row.user.email}</strong>
+                      <div className="cmsMuted">{row.user.email}</div>
+                    </TableCell>
+                    <TableCell>
+                      {row.assessment.title}
+                      <div className="cmsMuted">v{row.assessmentVersion}</div>
+                    </TableCell>
+                    <TableCell>
+                      <span className="cmsStatus" data-status={row.status}>
+                        {row.status}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      {row.completedAt
+                        ? new Date(row.completedAt).toLocaleString()
+                        : "—"}
+                    </TableCell>
+                    <TableCell>
+                      {row.result
+                        ? `${row.result.inattentionScore} / ${row.result.hyperactivityScore} / ${row.result.emotionalRegulationScore}`
+                        : "—"}
+                    </TableCell>
+                    <TableCell>{row.responseCount}</TableCell>
+                    <TableCell>
+                      <div className="cmsRowActions">
+                        <button
+                          type="button"
+                          className="cmsIconButton"
+                          title="View self-reflection"
+                          aria-label={`View self-reflection for ${row.user.email}`}
+                          onClick={() => void openDetail(row)}
+                        >
+                          <Eye size={17} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <PaginationControls pagination={pagination} />
+          </section>
+        </div>
+      )}
+      {(detailLoading || selected || detailError) && (
+        <CmsDrawer
+          eyebrow="Self-reflection"
+          title={selected ? selected.user.email : "Loading self-reflection"}
+          onClose={() => {
+            setSelected(null);
+            setDetailError(null);
+          }}
+        >
+          {detailLoading ? (
+            <p className="cmsMuted">Loading self-reflection…</p>
+          ) : detailError ? (
+            <p className="cmsError" role="alert">
+              {detailError}
+            </p>
+          ) : selected ? (
+            <div className="cmsStack">
+              <section className="cmsCard">
+                <div className="cmsDrawerMeta">
+                  <div>
+                    <span>User</span>
+                    <strong>
+                      {selected.user.displayName || selected.user.email}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Email</span>
+                    <strong>{selected.user.email}</strong>
+                  </div>
+                  <div>
+                    <span>Assessment</span>
+                    <strong>
+                      {selected.assessment.title} · v{selected.assessmentVersion}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Status</span>
+                    <strong>{selected.status}</strong>
+                  </div>
+                  <div>
+                    <span>Started</span>
+                    <strong>{new Date(selected.startedAt).toLocaleString()}</strong>
+                  </div>
+                  <div>
+                    <span>Completed</span>
+                    <strong>
+                      {selected.completedAt
+                        ? new Date(selected.completedAt).toLocaleString()
+                        : "—"}
+                    </strong>
+                  </div>
+                </div>
+              </section>
+              {selected.result && (
+                <section className="cmsCard">
+                  <div className="cmsCardHeader">
+                    <div>
+                      <p className="cmsEyebrow">Results</p>
+                      <h2>Scores</h2>
+                    </div>
+                  </div>
+                  <div className="cmsDrawerMeta">
+                    <div>
+                      <span>Inattention</span>
+                      <strong>{selected.result.inattentionScore}</strong>
+                    </div>
+                    <div>
+                      <span>Hyperactivity</span>
+                      <strong>{selected.result.hyperactivityScore}</strong>
+                    </div>
+                    <div>
+                      <span>Emotional regulation</span>
+                      <strong>{selected.result.emotionalRegulationScore}</strong>
+                    </div>
+                    <div>
+                      <span>Calculated</span>
+                      <strong>
+                        {new Date(selected.result.calculatedAt).toLocaleString()}
+                      </strong>
+                    </div>
+                  </div>
+                  <p className="cmsDrawerText">
+                    {selected.result.recommendationSummary}
+                  </p>
+                </section>
+              )}
+              <section className="cmsCard">
+                <div className="cmsCardHeader">
+                  <div>
+                    <p className="cmsEyebrow">Answers</p>
+                    <h2>{selected.answers.length} questions</h2>
+                  </div>
+                </div>
+                <ul className="cmsAuditList">
+                  {selected.answers.map((answer) => (
+                    <li key={answer.questionId}>
+                      <strong>{answer.question}</strong>
+                      <span>{answer.answer}</span>
+                      <small>
+                        {answer.section}
+                        {answer.score !== null ? ` · score ${answer.score}` : ""}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          ) : null}
+        </CmsDrawer>
       )}
     </Page>
   );

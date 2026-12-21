@@ -56,6 +56,7 @@ const navigationGroups: Array<{
     label: "Management",
     items: [
       { label: "Users", href: "/users", icon: Users },
+      { label: "Self-reflections", href: "/self-reflections", icon: ClipboardCheck },
       { label: "Media library", href: "/media", icon: Files },
       { label: "Editors & roles", href: "/editors", icon: Shield },
       { label: "Revision history", href: "/revisions", icon: FileClock },

@@ -19,7 +19,7 @@ import { ApiError, apiRequest } from "../services/api";
 
 type LibraryItem = {
   id: string;
-  type: "TAKEAWAY" | "BRAIN_HACK" | "REFLECTION";
+  type: "LESSON" | "TAKEAWAY" | "BRAIN_HACK" | "REFLECTION";
   lessonId: string;
   lessonSlug: string;
   lessonTitle: string;
@@ -27,11 +27,25 @@ type LibraryItem = {
   stage: "takeaway" | "reading" | "reflection";
   createdAt: string;
 };
+type ReflectionAttempt = {
+  id: string;
+  status: string;
+  startedAt: string;
+  completedAt: string | null;
+  assessment: { title: string; version: number };
+  result: {
+    inattentionScore: number;
+    hyperactivityScore: number;
+    emotionalRegulationScore: number;
+    calculatedAt: string;
+  } | null;
+};
 
 export default function LibraryScreen() {
   const { t, i18n } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
   const [items, setItems] = useState<LibraryItem[]>([]);
+  const [attempts, setAttempts] = useState<ReflectionAttempt[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,6 +72,19 @@ export default function LibraryScreen() {
       .finally(() => {
         if (active) setLoading(false);
       });
+    apiRequest<ReflectionAttempt[]>(
+      "/api/v1/users/me/assessment-attempts?limit=20",
+    )
+      .then((result) => {
+        if (active) {
+          setAttempts(
+            result.filter(
+              (attempt) => attempt.status === "COMPLETED" && attempt.result,
+            ),
+          );
+        }
+      })
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -67,6 +94,7 @@ export default function LibraryScreen() {
     type: LibraryItem["type"];
     title: string;
   }> = [
+    { type: "LESSON", title: t("libraryLessons") },
     { type: "TAKEAWAY", title: t("libraryTakeaways") },
     { type: "BRAIN_HACK", title: t("libraryBrainHacks") },
     { type: "REFLECTION", title: t("libraryReflections") },
@@ -95,7 +123,43 @@ export default function LibraryScreen() {
             <Text style={styles.primaryText}>{t("signIn")}</Text>
           </Pressable>
         )}
-        {!loading && !error && items.length === 0 && (
+        {!loading && !error && attempts.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>
+              {t("librarySelfReflections")}
+            </Text>
+            {attempts.map((attempt) => (
+              <Pressable
+                key={attempt.id}
+                accessibilityRole="button"
+                style={styles.card}
+                onPress={() =>
+                  router.push({
+                    pathname: "/reflection-result/[attemptId]",
+                    params: { attemptId: attempt.id },
+                  })
+                }
+              >
+                <Text style={styles.lessonTitle}>
+                  {attempt.assessment.title}
+                </Text>
+                <Text style={styles.contentText}>
+                  {attempt.completedAt
+                    ? new Date(attempt.completedAt).toLocaleDateString(i18n.language)
+                    : ""}
+                </Text>
+                {attempt.result && (
+                  <Text style={styles.attemptScores}>
+                    {attempt.result.inattentionScore} /{" "}
+                    {attempt.result.hyperactivityScore} /{" "}
+                    {attempt.result.emotionalRegulationScore}
+                  </Text>
+                )}
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {!loading && !error && items.length === 0 && attempts.length === 0 && (
           <Text style={styles.empty}>{t("libraryEmpty")}</Text>
         )}
         {sections.map((section) => {
@@ -104,8 +168,13 @@ export default function LibraryScreen() {
           );
           if (sectionItems.length === 0) return null;
           return (
-            <View key={section.type} style={styles.section}>
-              <Text style={styles.sectionTitle}>{section.title}</Text>
+            <View key={section.type} style={styles.categoryCard}>
+              <View style={styles.categoryHeader}>
+                <Text style={styles.categoryTitle}>{section.title}</Text>
+                <Text style={styles.categoryCount}>
+                  {sectionItems.length}
+                </Text>
+              </View>
               {sectionItems.map((item) => (
                 <Pressable
                   key={item.id}
@@ -119,7 +188,9 @@ export default function LibraryScreen() {
                   }
                 >
                   <Text style={styles.lessonTitle}>{item.lessonTitle}</Text>
-                  <Text style={styles.contentText}>{item.content}</Text>
+                  {item.content ? (
+                    <Text style={styles.contentText}>{item.content}</Text>
+                  ) : null}
                 </Pressable>
               ))}
             </View>
@@ -146,6 +217,38 @@ const styles = StyleSheet.create({
   error: { color: colors.terracotta, marginBottom: 12 },
   empty: { color: colors.inkMuted, lineHeight: 23, marginTop: 12 },
   section: { marginTop: 18 },
+  categoryCard: {
+    marginTop: 18,
+    backgroundColor: colors.parchmentSubtle,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.parchmentBorder,
+    padding: 14,
+  },
+  categoryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+    paddingHorizontal: 2,
+  },
+  categoryTitle: {
+    color: colors.forest,
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  categoryCount: {
+    color: colors.parchmentCard,
+    backgroundColor: colors.forest,
+    borderRadius: 11,
+    minWidth: 22,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    textAlign: "center",
+    fontSize: 12,
+    fontWeight: "800",
+    overflow: "hidden",
+  },
   sectionTitle: {
     color: colors.forest,
     fontSize: 17,
@@ -166,6 +269,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 25,
     marginTop: 6,
+  },
+  attemptScores: {
+    color: colors.inkMuted,
+    fontSize: 13,
+    marginTop: 4,
   },
   primary: {
     backgroundColor: colors.forest,
