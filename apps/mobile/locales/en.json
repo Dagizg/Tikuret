@@ -214,5 +214,18 @@
   "deleteAccountTitle": "Delete account?",
   "deleteAccountBody": "This will deactivate your account and revoke active sessions. This cannot be undone.",
   "cancel": "Cancel",
-  "chooseLanguage": "Choose your language"
+  "chooseLanguage": "Choose your language",
+  "lessonCompleteTitle": "Lesson complete!",
+  "lessonCompleteBody": "Great work. You finished this lesson. Tap to continue.",
+  "quizPerfect": "Perfect!",
+  "quizGreat": "Great job!",
+  "quizKeepItUp": "Keep it up!",
+  "quizFeedbackAwesome": "Awesome!",
+  "quizFeedbackAwesomeBody": "You got it right. Keep going.",
+  "quizFeedbackCorrection": "Correction",
+  "quizFeedbackCorrectionBody": "That answer is not correct. Review the correction and keep going.",
+  "checkAnswer": "Check answer",
+  "quizResultGreat": "Great job! You just learned a new technique - one step closer to a more mindful life.",
+  "quizResultGood": "Good effort! You got some right. Feel free to review the exercise and give the quiz another try later.",
+  "quizResultZero": "It's okay! Feel free to review the exercise and give the quiz another try later."
 }

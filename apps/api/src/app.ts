@@ -1697,22 +1697,25 @@ app.post(
     return c.json({
       attemptId: attempt.id,
       saved: gradedAnswers.length,
-      feedback:
-        configuration.feedback === "immediate"
-          ? gradedAnswers.map((answer) => {
-              const question = questionById.get(answer.questionId);
-              return {
-                questionId: answer.questionId,
-                isCorrect: answer.isCorrect,
-                pointsAwarded: answer.pointsAwarded,
-                explanation:
-                  configuration.showExplanations && question
-                    ? (translationFor(question.translations, "am").translation
-                        ?.explanation ?? null)
-                    : null,
-              };
-            })
-          : null,
+      feedback: gradedAnswers.map((answer) => {
+        const question = questionById.get(answer.questionId);
+        return {
+          questionId: answer.questionId,
+          isCorrect: answer.isCorrect,
+          pointsAwarded: answer.pointsAwarded,
+          explanation:
+            configuration.showExplanations && question
+              ? (translationFor(question.translations, "am").translation
+                  ?.explanation ?? null)
+              : null,
+          correctOptionIds:
+            question && question.questionType !== "SELF_CHECK"
+              ? question.options
+                  .filter((option) => option.isCorrect)
+                  .map((option) => option.id)
+              : [],
+        };
+      }),
     });
   },
 );

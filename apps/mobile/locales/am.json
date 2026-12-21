@@ -214,5 +214,18 @@
   "deleteAccountTitle": "መለያ ይሰረዝ?",
   "deleteAccountBody": "ይህ መለያዎን ያሰናክላል እና ንቁ ክፍለ ጊዜዎችን ይሰርዛል። ይህ አይቀለበስም።",
   "cancel": "ተወው",
-  "chooseLanguage": "ቋንቋዎን ይምረጡ"
+  "chooseLanguage": "ቋንቋዎን ይምረጡ",
+  "lessonCompleteTitle": "ትምህርቱ ተጠናቅቋል!",
+  "lessonCompleteBody": "ጥሩ ሥራ። ይህን ትምህርት ጨርሰዋል። ለመቀጠል ይንኩ።",
+  "quizPerfect": "ፍጹም!",
+  "quizGreat": "በጣም ጥሩ!",
+  "quizKeepItUp": "ቀጥል!",
+  "quizFeedbackAwesome": "አስደናቂ!",
+  "quizFeedbackAwesomeBody": "ትክክል መልሰዋል። ይቀጥሉ።",
+  "quizFeedbackCorrection": "ማስተካከያ",
+  "quizFeedbackCorrectionBody": "ያ መልስ ትክክል አይደለም። ማስተካከያውን ተመልክተው ይቀጥሉ።",
+  "checkAnswer": "መልሱን አረጋግጥ",
+  "quizResultGreat": "በጣም ጥሩ ሥራ! አዲስ ᔥልት ተምረዋል - ወደ የበለጠ ንቁ ሕይወት አንድ እርምጃ ቀርበዋል።",
+  "quizResultGood": "ጥሩ ጥረት! የተወሰነውን በትክክል መልሰዋል። ልምምዱን እንደገና ተመልክተው በኋላ ኩዊዙን እንደገና ይሞክሩ።",
+  "quizResultZero": "ችግር የለም! ልምምዱን እንደገና ተመልክተው በኋላ ኩዊዙን እንደገና ይሞክሩ።"
 }

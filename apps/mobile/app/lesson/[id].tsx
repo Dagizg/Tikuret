@@ -23,6 +23,7 @@ import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { BookmarkButton } from "../../components/BookmarkButton";
+import { LessonCompleteOverlay } from "../../components/LessonCompleteOverlay";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import {
   ApiError,
@@ -111,6 +112,8 @@ export default function LessonScreen() {
   );
   const [sequenceError, setSequenceError] = useState<string | null>(null);
   const [sequenceRetry, setSequenceRetry] = useState(0);
+  const [showComplete, setShowComplete] = useState(false);
+  const [afterComplete, setAfterComplete] = useState<"quiz" | "reflection" | "exit" | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -352,22 +355,36 @@ export default function LessonScreen() {
         params: { id: lesson.id, stage: "takeaway" },
       });
     } else if (stage === "takeaway") {
-      if (hasQuiz) {
-        router.replace({
-          pathname: "/quiz/[lessonId]",
-          params: { lessonId: lesson.id },
-        });
-      } else {
-        router.replace({
-          pathname: "/lesson/[id]",
-          params: { id: lesson.id, stage: "reflection" },
-        });
-      }
+      setAfterComplete(hasQuiz ? "quiz" : "reflection");
+      setShowComplete(true);
     } else {
+      setAfterComplete("exit");
+      setShowComplete(true);
+    }
+  };
+  const finishLessonComplete = () => {
+    setShowComplete(false);
+    const next = afterComplete;
+    setAfterComplete(null);
+    if (!lesson || !next) return;
+    if (next === "quiz") {
+      router.replace({
+        pathname: "/quiz/[lessonId]",
+        params: { lessonId: lesson.id },
+      });
+    } else if (next === "reflection") {
+      router.replace({
+        pathname: "/lesson/[id]",
+        params: { id: lesson.id, stage: "reflection" },
+      });
+    } else if (router.canGoBack()) {
       router.back();
+    } else {
+      router.replace("/(tabs)/learn");
     }
   };
   const goBack = () => {
+    setShowComplete(false);
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -572,6 +589,10 @@ export default function LessonScreen() {
           </Pressable>
         </View>
       )}
+      <LessonCompleteOverlay
+        visible={showComplete}
+        onDone={finishLessonComplete}
+      />
       {!showBackOnly && (
         <PageStickyHeader
           scrollY={scrollY}

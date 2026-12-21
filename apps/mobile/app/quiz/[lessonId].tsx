@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocalSearchParams, router } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as Crypto from "expo-crypto";
+import Svg, { Circle, Path } from "react-native-svg";
 import { colors } from "@tikuret/design-tokens";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
+import { QuizFeedbackDrawer } from "../../components/QuizFeedbackDrawer";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { OfflineBanner } from "../../components/OfflineBanner";
@@ -53,7 +55,12 @@ type Quiz = {
   questions: Question[];
 };
 type Answer = { selectedOptionIds?: string[]; selfAssessment?: "understood" | "review" };
-type ImmediateFeedback = { isCorrect: boolean; pointsAwarded: number; explanation: string | null };
+type ImmediateFeedback = {
+  isCorrect: boolean;
+  pointsAwarded: number;
+  explanation: string | null;
+  correctOptionIds?: string[];
+};
 type ResultQuestion = Question & {
   options: Array<Option & { isCorrect: boolean }>;
   selectedOptionIds: string[];
@@ -89,6 +96,7 @@ export default function QuizScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   useEffect(() => {
     if (!lessonId) return;
@@ -114,21 +122,18 @@ export default function QuizScreen() {
     };
   }, [lessonId, i18n.language, t]);
 
+  useEffect(() => {
+    if (!quiz || attempt || result || loading) return;
+    void begin();
+    // Start the attempt at once so the learner goes straight to the first question.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quiz, attempt, result, loading]);
+
   const questions = quiz?.questions ?? [];
   const current = questions[currentIndex];
   const currentAnswer = current ? answers[current.id] : undefined;
   const currentFeedback = current ? feedbackByQuestion[current.id] : undefined;
   const progress = questions.length === 0 ? 0 : Math.round(((currentIndex + 1) / questions.length) * 100);
-
-  const answeredCount = useMemo(
-    () => questions.filter((question) => {
-      const answer = answers[question.id];
-      if (!answer) return false;
-      if (question.questionType === "SELF_CHECK") return Boolean(answer.selfAssessment);
-      return Boolean(answer.selectedOptionIds?.length);
-    }).length,
-    [answers, questions],
-  );
 
   const begin = async () => {
     if (!quiz) return;
@@ -139,6 +144,7 @@ export default function QuizScreen() {
       setAttempt({ id: newAttempt.id, offline: false });
       setAnswers({});
       setFeedbackByQuestion({});
+      setFeedbackOpen(false);
       setCurrentIndex(0);
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 401) {
@@ -149,6 +155,7 @@ export default function QuizScreen() {
         setAttempt({ id: Crypto.randomUUID(), offline: true });
         setAnswers({});
         setFeedbackByQuestion({});
+        setFeedbackOpen(false);
         setCurrentIndex(0);
         setError(null);
       } else {
@@ -159,35 +166,6 @@ export default function QuizScreen() {
     }
   };
 
-  const toggleOption = (question: Question, optionId: string) => {
-    setError(null);
-    setFeedbackByQuestion((currentFeedbackMap) => {
-      const next = { ...currentFeedbackMap };
-      delete next[question.id];
-      return next;
-    });
-    setAnswers((currentAnswers) => {
-      if (question.questionType === "MULTIPLE_CHOICE") {
-        const existing = currentAnswers[question.id]?.selectedOptionIds ?? [];
-        const nextSelected = existing.includes(optionId)
-          ? existing.filter((value) => value !== optionId)
-          : [...existing, optionId];
-        return { ...currentAnswers, [question.id]: { selectedOptionIds: nextSelected } };
-      }
-      return { ...currentAnswers, [question.id]: { selectedOptionIds: [optionId] } };
-    });
-  };
-
-  const setSelfAssessment = (question: Question, value: "understood" | "review") => {
-    setError(null);
-    setFeedbackByQuestion((currentFeedbackMap) => {
-      const next = { ...currentFeedbackMap };
-      delete next[question.id];
-      return next;
-    });
-    setAnswers((currentAnswers) => ({ ...currentAnswers, [question.id]: { selfAssessment: value } }));
-  };
-
   const currentHasAnswer = (question: Question) => {
     const answer = answers[question.id];
     if (!answer) return false;
@@ -195,14 +173,9 @@ export default function QuizScreen() {
     return Boolean(answer.selectedOptionIds?.length);
   };
 
-  const saveCurrent = async () => {
-    if (!quiz || !attempt || !current) return false;
-    if (!currentHasAnswer(current)) {
-      setError(t("chooseAnswer"));
-      return false;
-    }
-    if (attempt.offline) return true;
-    const answer = answers[current.id];
+  const saveAnswer = async (question: Question, answer: Answer): Promise<ImmediateFeedback | null | false> => {
+    if (!attempt) return false;
+    if (attempt.offline) return null;
     try {
       const response = await apiRequest<{
         feedback: Array<ImmediateFeedback & { questionId: string }> | null;
@@ -210,29 +183,27 @@ export default function QuizScreen() {
         method: "POST",
         body: JSON.stringify({
           answers: [{
-            questionId: current.id,
-            ...(current.questionType === "SELF_CHECK"
+            questionId: question.id,
+            ...(question.questionType === "SELF_CHECK"
               ? { selfAssessment: answer.selfAssessment }
               : { selectedOptionIds: answer.selectedOptionIds }),
           }],
         }),
       });
-      const immediate = response.feedback?.find((item) => item.questionId === current.id);
+      const immediate = response.feedback?.find((item) => item.questionId === question.id);
       if (immediate) {
-        setFeedbackByQuestion((currentFeedbackMap) => ({
-          ...currentFeedbackMap,
-          [current.id]: {
-            isCorrect: immediate.isCorrect,
-            pointsAwarded: immediate.pointsAwarded,
-            explanation: immediate.explanation,
-          },
-        }));
+        return {
+          isCorrect: immediate.isCorrect,
+          pointsAwarded: immediate.pointsAwarded,
+          explanation: immediate.explanation,
+          correctOptionIds: immediate.correctOptionIds ?? [],
+        };
       }
-      return true;
+      return null;
     } catch (requestError) {
       if (isNetworkFailure(requestError)) {
         setAttempt({ ...attempt, offline: true });
-        return true;
+        return null;
       }
       setError(requestError instanceof Error ? requestError.message : t("errorGeneric"));
       return false;
@@ -282,22 +253,7 @@ export default function QuizScreen() {
     }
   };
 
-  const next = async () => {
-    if (!current || !quiz || !attempt) return;
-    const wantsImmediateFeedback = !attempt.offline && feedbackEnabledImmediately(quiz, current);
-    if (currentFeedback || !wantsImmediateFeedback) {
-      if (currentIndex >= questions.length - 1) {
-        await submit();
-      } else {
-        setCurrentIndex((index) => index + 1);
-      }
-      return;
-    }
-    setBusy(true);
-    const saved = await saveCurrent();
-    setBusy(false);
-    if (!saved) return;
-    if (quiz.configuration.feedback === "immediate" && !attempt.offline) return;
+  const advance = async () => {
     if (currentIndex >= questions.length - 1) {
       await submit();
     } else {
@@ -305,15 +261,61 @@ export default function QuizScreen() {
     }
   };
 
-  const back = () => {
+  const gradeAnswer = async (question: Question, answer: Answer) => {
+    if (!attempt || busy) return;
     setError(null);
-    if (currentIndex === 0) {
-      setAttempt(null);
-      setAnswers({});
-      setFeedbackByQuestion({});
-    } else {
-      setCurrentIndex((index) => index - 1);
+    setBusy(true);
+    const saved = await saveAnswer(question, answer);
+    setBusy(false);
+    if (saved === false) return;
+    if (saved) {
+      setFeedbackByQuestion((currentFeedbackMap) => ({
+        ...currentFeedbackMap,
+        [question.id]: saved,
+      }));
+      setFeedbackOpen(true);
+      return;
     }
+    await advance();
+  };
+
+  const selectOption = (question: Question, optionId: string) => {
+    if (busy || feedbackOpen || feedbackByQuestion[question.id]) return;
+    setError(null);
+    if (question.questionType === "MULTIPLE_CHOICE") {
+      const existing = answers[question.id]?.selectedOptionIds ?? [];
+      const nextSelected = existing.includes(optionId)
+        ? existing.filter((value) => value !== optionId)
+        : [...existing, optionId];
+      setAnswers((currentAnswers) => ({ ...currentAnswers, [question.id]: { selectedOptionIds: nextSelected } }));
+      return;
+    }
+    const answer: Answer = { selectedOptionIds: [optionId] };
+    setAnswers((currentAnswers) => ({ ...currentAnswers, [question.id]: answer }));
+    void gradeAnswer(question, answer);
+  };
+
+  const setSelfAssessment = (question: Question, value: "understood" | "review") => {
+    if (busy || feedbackOpen || feedbackByQuestion[question.id]) return;
+    setError(null);
+    const answer: Answer = { selfAssessment: value };
+    setAnswers((currentAnswers) => ({ ...currentAnswers, [question.id]: answer }));
+    void gradeAnswer(question, answer);
+  };
+
+  const checkMultipleChoice = () => {
+    if (!current || busy || feedbackOpen || feedbackByQuestion[current.id]) return;
+    if (!currentHasAnswer(current)) {
+      setError(t("chooseAnswer"));
+      return;
+    }
+    void gradeAnswer(current, answers[current.id]);
+  };
+
+  const continueFromFeedback = async () => {
+    if (busy) return;
+    setFeedbackOpen(false);
+    await advance();
   };
 
   const restart = () => {
@@ -322,6 +324,7 @@ export default function QuizScreen() {
     setOfflineSaved(false);
     setAnswers({});
     setFeedbackByQuestion({});
+    setFeedbackOpen(false);
     setCurrentIndex(0);
     setError(null);
   };
@@ -344,27 +347,10 @@ export default function QuizScreen() {
           </Pressable>
         )}
 
-        {quiz && !attempt && !result && (
-          <>
-            <View style={styles.card}>
-              <Text style={styles.copy}>
-                {t("quizIntro", {
-                  count: questions.length,
-                  passing: quiz.passingScore,
-                })}
-              </Text>
-              <View style={styles.metaRow}>
-                <Text style={styles.meta}>{t("questionsCount", { count: questions.length })}</Text>
-                <Text style={styles.meta}>{t("passingScore", { score: quiz.passingScore })}</Text>
-              </View>
-              {quiz.configuration.feedback === "immediate" && (
-                <Text style={styles.note}>{t("immediateFeedbackNote")}</Text>
-              )}
-            </View>
-            <Pressable disabled={busy} style={[styles.primary, busy && styles.disabled]} onPress={() => void begin()}>
-              <Text style={styles.primaryText}>{busy ? t("loading") : t("beginCheck")}</Text>
-            </Pressable>
-          </>
+        {quiz && !attempt && !result && !loading && !error && (
+          <View style={styles.card}>
+            <ActivityIndicator color={colors.forest} style={styles.loading} />
+          </View>
         )}
 
         {quiz && attempt && !result && !offlineSaved && current && (
@@ -391,6 +377,7 @@ export default function QuizScreen() {
                   <Pressable
                     accessibilityRole="radio"
                     accessibilityState={{ checked: currentAnswer?.selfAssessment === choice }}
+                    disabled={busy}
                     key={choice}
                     style={[styles.option, currentAnswer?.selfAssessment === choice && styles.optionSelected]}
                     onPress={() => setSelfAssessment(current, choice)}
@@ -407,9 +394,10 @@ export default function QuizScreen() {
                     <Pressable
                       accessibilityRole={current.questionType === "MULTIPLE_CHOICE" ? "checkbox" : "radio"}
                       accessibilityState={{ checked: selected }}
+                      disabled={busy}
                       key={option.id}
                       style={[styles.option, selected && styles.optionSelected]}
-                      onPress={() => toggleOption(current, option.id)}
+                      onPress={() => selectOption(current, option.id)}
                     >
                       <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{option.translation?.label ?? ""}</Text>
                     </Pressable>
@@ -417,33 +405,16 @@ export default function QuizScreen() {
                 })
               )}
 
-              {currentFeedback && (
-                <View style={[styles.feedback, currentFeedback.isCorrect ? styles.feedbackCorrect : styles.feedbackIncorrect]}>
-                  <Text style={styles.feedbackTitle}>
-                    {currentFeedback.isCorrect ? t("answerCorrect") : t("answerIncorrect")}
-                  </Text>
-                  {quiz.configuration.showExplanations && currentFeedback.explanation && (
-                    <Text style={styles.copy}>{currentFeedback.explanation}</Text>
-                  )}
-                </View>
+              {current.questionType === "MULTIPLE_CHOICE" && (
+                <Pressable
+                  disabled={busy || !currentHasAnswer(current)}
+                  style={[styles.primary, (busy || !currentHasAnswer(current)) && styles.disabled]}
+                  onPress={checkMultipleChoice}
+                >
+                  <Text style={styles.primaryText}>{busy ? t("loading") : t("checkAnswer")}</Text>
+                </Pressable>
               )}
             </View>
-
-            <View style={styles.navRow}>
-              <Pressable style={styles.secondarySmall} onPress={back}>
-                <Text style={styles.secondaryText}>{t("back")}</Text>
-              </Pressable>
-              <Pressable disabled={busy} style={[styles.primarySmall, busy && styles.disabled]} onPress={() => void next()}>
-                <Text style={styles.primaryText}>
-                  {busy
-                    ? t("loading")
-                    : currentIndex === questions.length - 1
-                      ? (attempt.offline ? t("saveForSync") : t("finish"))
-                      : t("next")}
-                </Text>
-              </Pressable>
-            </View>
-            <Text style={styles.answered}>{t("answeredCount", { answered: answeredCount, total: questions.length })}</Text>
           </>
         )}
 
@@ -457,52 +428,36 @@ export default function QuizScreen() {
           </View>
         )}
 
-        {result && (
+        {result && (() => {
+          const correctCount = result.questions.filter((question) => question.isCorrect).length;
+          const totalCount = result.questions.length;
+          const allCorrect = totalCount > 0 && correctCount === totalCount;
+          const message = allCorrect || (correctCount > 0 && correctCount * 2 >= totalCount)
+            ? t("quizResultGreat")
+            : correctCount > 0
+              ? t("quizResultGood")
+              : t("quizResultZero");
+          return (
           <>
-            <View style={[styles.resultHero, result.passed ? styles.resultPassed : styles.resultNotPassed]}>
-              <Text style={styles.resultEyebrow}>{t("quizResult")}</Text>
-              <Text style={styles.score}>{Math.round(result.score)}%</Text>
-              <Text style={styles.resultStatus}>
-                {result.passed
-                  ? t("quizPassed", { score: result.passingScore })
-                  : t("quizNotPassed", { score: result.passingScore })}
-              </Text>
-              <Text style={styles.resultNote}>{t("quizPrivacyNote")}</Text>
+            <View style={styles.resultWrap}>
+              <Svg width={200} height={200} viewBox="0 0 200 200">
+                <Circle cx={100} cy={100} r={96} fill={colors.forestMuted} />
+                <Circle cx={100} cy={100} r={72} fill={colors.forest} />
+                <Circle cx={100} cy={100} r={58} fill="none" stroke={colors.antiqueGold} strokeWidth={3} />
+                <Path
+                  d="M72 102 L92 122 L130 80"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth={10}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <Path d="M168 34 L171 42 L179 45 L171 48 L168 56 L165 48 L157 45 L165 42 Z" fill={colors.antiqueGold} />
+                <Path d="M34 148 L36 153 L41 155 L36 157 L34 162 L32 157 L27 155 L32 153 Z" fill={colors.terracotta} />
+              </Svg>
+              <Text style={styles.resultScore}>{correctCount}/{totalCount}</Text>
+              <Text style={styles.resultMessage}>{message}</Text>
             </View>
-            {result.questions.map((question) => {
-              const correctLabels = question.options
-                .filter((option) => option.isCorrect)
-                .map((option) => option.translation?.label ?? "");
-              const selectedLabels = question.options
-                .filter((option) => question.selectedOptionIds.includes(option.id))
-                .map((option) => option.translation?.label ?? "");
-              return (
-                <View key={question.id} style={styles.card}>
-                  <View style={styles.questionHead}>
-                    <Text style={styles.badge}>{questionTypeLabel(question.questionType, t)}</Text>
-                    <Text style={[styles.points, question.isCorrect ? styles.pointsCorrect : styles.pointsIncorrect]}>
-                      {question.isCorrect ? t("correctMark") : t("incorrectMark")} · {question.pointsAwarded}/{question.points}
-                    </Text>
-                  </View>
-                  <Text style={styles.question}>{question.translation?.questionText || t("questionUnavailable")}</Text>
-                  {question.questionType === "SELF_CHECK" ? (
-                    <Text style={styles.copy}>
-                      {question.selfAssessment === "understood" ? t("understoodAnswer") : t("reviewAnswer")}
-                    </Text>
-                  ) : (
-                    <>
-                      <Text style={styles.copy}>{t("yourAnswer")}: {selectedLabels.join(", ") || "—"}</Text>
-                      {result.feedback.showExplanations && !question.isCorrect && (
-                        <Text style={styles.copy}>{t("correctAnswer")}: {correctLabels.join(", ")}</Text>
-                      )}
-                    </>
-                  )}
-                  {result.feedback.showExplanations && question.explanation && (
-                    <Text style={styles.explanation}>{question.explanation}</Text>
-                  )}
-                </View>
-              );
-            })}
             <Pressable
               style={styles.primary}
               onPress={() =>
@@ -520,8 +475,27 @@ export default function QuizScreen() {
               </Pressable>
             )}
           </>
-        )}
+          );
+        })()}
       </ScrollView>
+      {quiz && attempt && current && currentFeedback && feedbackOpen && (
+        <QuizFeedbackDrawer
+          visible={feedbackOpen}
+          isCorrect={currentFeedback.isCorrect}
+          explanation={quiz.configuration.showExplanations ? currentFeedback.explanation : null}
+          correctAnswer={
+            currentFeedback.isCorrect
+              ? null
+              : current.options
+                  .filter((option) => currentFeedback.correctOptionIds?.includes(option.id))
+                  .map((option) => option.translation?.label ?? "")
+                  .filter(Boolean)
+                  .join(", ")
+          }
+          busy={busy}
+          onContinue={() => void continueFromFeedback()}
+        />
+      )}
       <PageStickyHeader
         scrollY={scrollY}
         title={quiz?.title ?? t("quiz")}
@@ -530,10 +504,6 @@ export default function QuizScreen() {
       />
     </SafeAreaView>
   );
-}
-
-function feedbackEnabledImmediately(quiz: Quiz, question: Question) {
-  return question.questionType !== "SELF_CHECK" && quiz.configuration.feedback === "immediate";
 }
 
 function questionTypeLabel(type: Question["questionType"], t: (key: string) => string) {
@@ -590,13 +560,7 @@ const styles = StyleSheet.create({
   feedbackTitle: { color: colors.ink, fontWeight: "800" },
   navRow: { flexDirection: "row", gap: 10, marginTop: 14 },
   answered: { color: colors.inkMuted, textAlign: "center", marginTop: 12, fontSize: 12 },
-  resultHero: { borderRadius: 24, padding: 22, marginBottom: 14 },
-  resultPassed: { backgroundColor: colors.forest },
-  resultNotPassed: { backgroundColor: "#7A3B2E" },
-  resultEyebrow: { color: colors.antiqueGold, fontWeight: "800", fontSize: 11, letterSpacing: 1 },
-  score: { color: "white", fontSize: 44, fontWeight: "900", marginTop: 4 },
-  resultStatus: { color: "white", fontWeight: "700", marginTop: 4 },
-  resultNote: { color: colors.parchmentCard, opacity: 0.85, lineHeight: 21, marginTop: 10 },
-  explanation: { color: colors.forest, lineHeight: 22, marginTop: 10, fontWeight: "600" },
-  yourAnswer: { color: colors.inkMuted },
+  resultWrap: { alignItems: "center", paddingVertical: 24 },
+  resultScore: { color: colors.forest, fontSize: 52, fontWeight: "900", marginTop: 18 },
+  resultMessage: { color: colors.ink, fontSize: 17, lineHeight: 25, fontWeight: "700", textAlign: "center", marginTop: 10, paddingHorizontal: 8 },
 });
