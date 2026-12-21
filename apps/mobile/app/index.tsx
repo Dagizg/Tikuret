@@ -9,7 +9,7 @@ import { apiRequest, handOffSessionToCms, hasSession } from "../services/api";
 
 export default function Entry() {
   const { t } = useTranslation();
-  const [destination, setDestination] = useState<"/(tabs)" | "/welcome" | null>(null);
+  const [destination, setDestination] = useState<"/(tabs)" | "/welcome" | "/account" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const logoOpacity = useRef(new Animated.Value(0)).current;
   const logoScale = useRef(new Animated.Value(0.9)).current;
@@ -69,7 +69,10 @@ export default function Entry() {
             // If the profile cannot be loaded, keep the normal learner session.
           }
         }
-        if (active) setDestination(authenticated ? "/(tabs)" : "/welcome");
+        if (active) {
+          if (authenticated) setDestination("/(tabs)");
+          else setDestination(Platform.OS === "web" ? "/account" : "/welcome");
+        }
       })
       .catch((requestError: unknown) => {
         if (active) {

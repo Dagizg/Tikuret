@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -107,7 +108,7 @@ export default function ProfileScreen() {
             void apiRequest("/api/v1/users/me", { method: "DELETE" })
               .then(async () => {
                 await clearSession();
-                router.replace("/welcome");
+                router.replace(Platform.OS === "web" ? "/account" : "/welcome");
               })
               .catch((requestError: unknown) =>
                 setError(

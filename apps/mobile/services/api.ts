@@ -43,6 +43,14 @@ let databasePromise: Promise<SQLite.SQLiteDatabase> | undefined;
 let sessionEpoch = 0;
 let offline = false;
 const offlineListeners = new Set<(value: boolean) => void>();
+const sessionEndedListeners = new Set<() => void>();
+
+export function subscribeSessionEnded(listener: () => void) {
+  sessionEndedListeners.add(listener);
+  return () => {
+    sessionEndedListeners.delete(listener);
+  };
+}
 
 function setOffline(value: boolean) {
   if (offline === value) return;
@@ -178,6 +186,7 @@ export async function clearSession() {
   await clearLocalUserData();
   await deleteStoredValue(ACCESS_TOKEN_KEY);
   await deleteStoredValue(REFRESH_TOKEN_KEY);
+  for (const listener of sessionEndedListeners) listener();
 }
 
 export async function hasSession() {
@@ -240,6 +249,10 @@ async function sendRequest<T>(path: string, init: RequestInit, retryAuth: boolea
 
   if (response.status === 401 && retryAuth && await refreshSession()) {
     return sendRequest<T>(path, init, false);
+  }
+  if (response.status === 401 && retryAuth && token) {
+    // The session could not be renewed. Clear it so the app can return to sign in.
+    await clearSession();
   }
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);

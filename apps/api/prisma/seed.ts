@@ -1244,6 +1244,24 @@ async function main() {
       create: { userId: admin.id, roleId: adminRole.id },
     });
   }
+
+  // Local test learner. Production uses SEED_USER_EMAIL and SEED_USER_PASSWORD only.
+  const isProduction = process.env.NODE_ENV === "production";
+  const userEmail = process.env.SEED_USER_EMAIL || (isProduction ? "" : "user@tikuret.com");
+  const userPassword = process.env.SEED_USER_PASSWORD || (isProduction ? "" : "user123");
+  if (userEmail && userPassword) {
+    const passwordHash = await bcrypt.hash(userPassword, 12);
+    await prisma.user.upsert({
+      where: { email: userEmail.toLowerCase() },
+      update: { passwordHash, emailVerifiedAt: new Date() },
+      create: {
+        email: userEmail.toLowerCase(),
+        passwordHash,
+        emailVerifiedAt: new Date(),
+        profile: { create: { displayName: "Test User", preferredLanguage: "en" } },
+      },
+    });
+  }
 }
 
 main()
