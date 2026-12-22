@@ -35,7 +35,7 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env.production}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in .env.production}
-      CORS_ORIGIN: https://tikuret.com
+      CORS_ORIGIN: https://tikuret.com,https://app.tikuret.com
       RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY in .env.production}
       EMAIL_FROM: ${EMAIL_FROM:-Tikuret <noreply@tikuret.com>}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}

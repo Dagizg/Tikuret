@@ -27,6 +27,7 @@ At your DNS provider, add:
 
 - `A` record for `tikuret.com` to the public IPv4 of the Dokploy server.
 - `A` record for `www.tikuret.com` to the same IPv4.
+- `A` record for `app.tikuret.com` to the same IPv4 (for the mobile web app).
 
 If you use Cloudflare, set the proxy on and SSL/TLS mode **Full (strict)**.
 Do not use **Flexible**; it causes a redirect loop.
@@ -81,6 +82,8 @@ SEED_USER_PASSWORD=user123
 
 `APP_ORIGIN` is used for CORS and for the API URL in the CMS and the learner
 web build. Keep it at `https://tikuret.com` and do not add `/api`.
+The compose file also allows `https://app.tikuret.com` for CORS so the mobile
+web app can call the API from that host.
 
 Use `openssl rand -hex 32` for each secret. Do not reuse the local
 `admin@tikuret.com` / `admin123` values.
@@ -95,9 +98,10 @@ Open the **Domains** tab and add two records:
 | --- | --- | --- | --- |
 | `tikuret.com` | `web` | 80 | on, Let's Encrypt |
 | `www.tikuret.com` | `web` | 80 | on, Let's Encrypt |
+| `app.tikuret.com` | `web` | 80 | on, Let's Encrypt |
 
-The `web` container answers `www.tikuret.com` with a redirect to
-`https://tikuret.com`.
+The `web` container serves the marketing site on `www.tikuret.com` and the
+learner web app on `tikuret.com` and `app.tikuret.com`.
 
 Domain changes need a new deploy before Traefik reads them.
 

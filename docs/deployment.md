@@ -122,6 +122,10 @@ The Nginx config in `deploy/nginx.conf` routes:
 | `/admin` | CMS on port 3000 |
 | `/` | Expo web export (`apps/mobile/dist`) |
 
+The same web container also serves `https://app.tikuret.com`. Add an `A`
+record for `app.tikuret.com` pointing at this server, and proxy or route it to
+port 80.
+
 The `/` route adds `Cross-Origin-Opener-Policy` and
 `Cross-Origin-Embedder-Policy` headers. The browser needs these headers for
 the SQLite WASM offline store.
