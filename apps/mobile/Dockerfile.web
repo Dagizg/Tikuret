@@ -8,7 +8,7 @@ COPY packages/design-tokens/package.json packages/design-tokens/package.json
 RUN pnpm install --filter @tikuret/mobile... --frozen-lockfile
 COPY apps/mobile apps/mobile
 COPY packages packages
-ARG EXPO_PUBLIC_API_URL=https://tikuret.yejsira.com
+ARG EXPO_PUBLIC_API_URL=https://tikuret.com
 ENV EXPO_PUBLIC_API_URL=$EXPO_PUBLIC_API_URL
 RUN pnpm --filter @tikuret/mobile build:web
 

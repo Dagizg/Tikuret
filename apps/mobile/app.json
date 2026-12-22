@@ -14,6 +14,7 @@
       "backgroundColor": "#173D32"
     },
     "ios": {
+      "bundleIdentifier": "com.tikuret.app",
       "supportsTablet": true,
       "icon": "./assets/icon.png"
     },

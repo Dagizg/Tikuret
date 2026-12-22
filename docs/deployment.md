@@ -1,14 +1,16 @@
-# Deployment guide — tikuret.yejsira.com
+# Deployment guide — tikuret.com
+
+If your server uses Dokploy, follow `docs/deployment-dokploy.md` instead.
 
 This guide deploys all three parts of Tikuret from this monorepo to one
 domain:
 
-- `https://tikuret.yejsira.com/` — learner web app (Expo web export of `apps/mobile`)
-- `https://tikuret.yejsira.com/admin` — CMS (`apps/admin`)
-- `https://tikuret.yejsira.com/api/` — API (`apps/api`)
+- `https://tikuret.com/` — learner web app (Expo web export of `apps/mobile`)
+- `https://tikuret.com/admin` — CMS (`apps/admin`)
+- `https://tikuret.com/api/` — API (`apps/api`)
 
 The Android app uses the same API origin:
-`EXPO_PUBLIC_API_URL=https://tikuret.yejsira.com`. The code adds `/api/v1` to
+`EXPO_PUBLIC_API_URL=https://tikuret.com`. The code adds `/api/v1` to
 that value, so do not add `/api` to the variable.
 
 When a learner signs in at `/` with an account that has CMS permission, the
@@ -25,14 +27,14 @@ new Android build therefore always use the same code and the same API.
 You need:
 
 - A server with Docker and Docker Compose (for the web stack).
-- Access to the DNS records of `yejsira.com` (Cloudflare or your registrar).
-- A Resend account (`https://resend.com`) with `yejsira.com` verified.
+- Access to the DNS records of `tikuret.com` (Cloudflare or your registrar).
+- A Resend account (`https://resend.com`) with `tikuret.com` verified.
 - Android Studio with the Android SDK (for the `.aab` file).
 - Node.js 22 and pnpm 12.29 for local builds.
 
-The current `https://tikuret.yejsira.com` must point to the new server (or to
-the new stack) before step 6. Both `yejsira.com` and `tikuret.yejsira.com`
-currently return the YEJSIRA site, so change only the `tikuret` record.
+The `tikuret.com` DNS record must point to the new server (or to the new
+stack) before step 6. Point the apex record `tikuret.com` and the `www`
+record at the same server.
 
 ---
 
@@ -42,14 +44,14 @@ The API sends verification codes, password reset codes, and guardian consent
 codes through Resend.
 
 1. Sign in to `https://resend.com`.
-2. Open **Domains** and add `yejsira.com`.
+2. Open **Domains** and add `tikuret.com`.
 3. Copy the DNS records that Resend gives you (SPF, DKIM, and DMARC) into your
    DNS provider. Wait until Resend shows the domain as **Verified**.
 4. Open **API Keys**, create a key with send access, and copy it. It starts
    with `re_`.
 5. Set `RESEND_API_KEY` and `EMAIL_FROM` in `.env.production` (next step).
    Use a sender on the verified domain, for example
-   `Tikuret <noreply@yejsira.com>`.
+   `Tikuret <noreply@tikuret.com>`.
 
 The API uses `https://api.resend.com/emails` directly. No extra package is
 needed. If `RESEND_API_KEY` is missing in production, the API logs an error and
@@ -74,7 +76,7 @@ POSTGRES_PASSWORD=<strong database password>
 JWT_SECRET=<first random value>
 JWT_REFRESH_SECRET=<second, different random value>
 RESEND_API_KEY=re_<your key>
-EMAIL_FROM=Tikuret <noreply@yejsira.com>
+EMAIL_FROM=Tikuret <noreply@tikuret.com>
 SEED_ADMIN_EMAIL=<your admin email>
 SEED_ADMIN_PASSWORD=<strong admin password>
 WEB_PORT=80
@@ -90,7 +92,7 @@ Do not reuse the local `admin@tikuret.com` / `admin123` values in production.
 ## 4. Point the subdomain to the server
 
 In Cloudflare (or your DNS provider), change the record for
-`tikuret.yejsira.com`:
+`tikuret.com`:
 
 - **A record** to the IPv4 address of the new server,
 - or **CNAME** to the host name of the new server.
@@ -99,16 +101,16 @@ If you use Cloudflare proxy, keep the record proxied. Then choose one TLS
 option:
 
 - **Recommended:** create a Cloudflare Origin Certificate for
-  `tikuret.yejsira.com` and add TLS to the Nginx config (port 443), then set
+  `tikuret.com` and add TLS to the Nginx config (port 443), then set
   Cloudflare SSL/TLS mode to **Full (strict)**.
 - **Quick test only:** set Cloudflare SSL/TLS mode to **Flexible**. This sends
   HTTP between Cloudflare and the server. Do not keep this for production.
 - **No open ports:** use a Cloudflare Tunnel that forwards
-  `tikuret.yejsira.com` to `http://web:80` on the Docker network.
+  `tikuret.com` to `http://web:80` on the Docker network.
 
-If the server already hosts `yejsira.com` on port 80, set `WEB_PORT=8080` and
-add a reverse proxy rule for `tikuret.yejsira.com` to `http://127.0.0.1:8080`.
-Keep the existing TLS termination for `yejsira.com`.
+If the server already uses port 80 for another site, set `WEB_PORT=8080` and
+add a reverse proxy rule for `tikuret.com` to `http://127.0.0.1:8080`.
+Keep the existing TLS termination for that site.
 
 The Nginx config in `deploy/nginx.conf` routes:
 
@@ -136,7 +138,7 @@ This command builds three images from the current commit:
 
 - `api` — Hono API; runs `prisma migrate deploy` before it starts.
 - `admin` — Next.js CMS, built with base path `/admin` and API origin
-  `https://tikuret.yejsira.com`.
+  `https://tikuret.com`.
 - `web` — Expo web export, served by Nginx together with the `/api` and
   `/admin` proxies.
 
@@ -176,20 +178,20 @@ Run these checks from any machine:
 
 ```bash
 # API and OpenAPI document
-curl -fsS https://tikuret.yejsira.com/api/v1/openapi.json | head
+curl -fsS https://tikuret.com/api/v1/openapi.json | head
 
 # Web app HTML
-curl -fsS https://tikuret.yejsira.com/ | grep -i "<title"
+curl -fsS https://tikuret.com/ | grep -i "<title"
 
 # CMS page
-curl -fsS -o /dev/null -w "%{http_code}\n" https://tikuret.yejsira.com/admin
+curl -fsS -o /dev/null -w "%{http_code}\n" https://tikuret.com/admin
 ```
 
 Then check in a browser:
 
-1. Open `https://tikuret.yejsira.com/` and create a learner account.
+1. Open `https://tikuret.com/` and create a learner account.
 2. Check the verification email arrives from Resend.
-3. Open `https://tikuret.yejsira.com/admin` and sign in with the admin email.
+3. Open `https://tikuret.com/admin` and sign in with the admin email.
 4. Sign out. Open `/`, sign in with the same admin email. The app must send
    you to `/admin`.
 5. Use **Forgot your password** on the learner app and confirm the email
@@ -209,7 +211,7 @@ new Play Store upload.
 Edit `apps/mobile/.env`:
 
 ```bash
-EXPO_PUBLIC_API_URL=https://tikuret.yejsira.com
+EXPO_PUBLIC_API_URL=https://tikuret.com
 ```
 
 The code appends `/api/v1`. Do not write `/api` in this value.
@@ -254,7 +256,7 @@ Upload that `.aab` to Google Play Console.
 ### 8.5 Alternative: EAS cloud build
 
 `eas.json` already has a production profile with
-`EXPO_PUBLIC_API_URL=https://tikuret.yejsira.com` and
+`EXPO_PUBLIC_API_URL=https://tikuret.com` and
 `android.buildType=app-bundle`.
 
 ```bash
@@ -293,11 +295,11 @@ learners see the same content on both.
 
 ## 10. Production checklist
 
-- Verify `yejsira.com` in Resend and send a test email.
+- Verify `tikuret.com` in Resend and send a test email.
 - Set strong, different `JWT_SECRET` and `JWT_REFRESH_SECRET` values.
 - Use a strong `POSTGRES_PASSWORD` and do not expose PostgreSQL to the internet.
 - Keep `NODE_ENV=production` so development email codes are never returned.
-- Set `CORS_ORIGIN=https://tikuret.yejsira.com` (already set in the compose
+- Set `CORS_ORIGIN=https://tikuret.com` (already set in the compose
   file).
 - Enable HTTPS at Cloudflare or at your reverse proxy.
 - Back up the `postgres_data` volume and test restore.

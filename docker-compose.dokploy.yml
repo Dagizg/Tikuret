@@ -1,0 +1,105 @@
+# Production stack for Dokploy (https://deploy.appsera.et).
+#
+# Use this file as the "Docker Compose Path" in the Dokploy service.
+# Routing and TLS come from Dokploy. In the Domains tab add:
+#   host tikuret.com     -> service web -> container port 80 -> HTTPS on
+#   host www.tikuret.com -> service web -> container port 80 -> HTTPS on
+# The web container sends www to https://tikuret.com.
+#
+# Set the variables from .env.production.example in the Dokploy
+# Environment tab. Do not publish host ports: Traefik owns 80 and 443.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tikuret}
+      POSTGRES_USER: ${POSTGRES_USER:-tikuret}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tikuret} -d ${POSTGRES_DB:-tikuret}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    expose:
+      - "4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tikuret}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tikuret}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET}
+      CORS_ORIGIN: ${APP_ORIGIN:-https://tikuret.com}
+      RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY}
+      EMAIL_FROM: ${EMAIL_FROM:-Tikuret <noreply@tikuret.com>}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["sh", "-c", "pnpm --filter @tikuret/api prisma:deploy && node apps/api/dist/index.js"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${APP_ORIGIN:-https://tikuret.com}
+        NEXT_PUBLIC_ADMIN_BASE_PATH: /admin
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+    depends_on:
+      - api
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/mobile/Dockerfile.web
+      args:
+        EXPO_PUBLIC_API_URL: ${APP_ORIGIN:-https://tikuret.com}
+    restart: unless-stopped
+    expose:
+      - "80"
+    depends_on:
+      - api
+      - admin
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres_data:

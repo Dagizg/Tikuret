@@ -80,8 +80,8 @@ Sign in to the CMS at `http://localhost:3000/admin`. The CMS calls the API at
 `http://localhost:4000` by default; set `NEXT_PUBLIC_API_URL` for a different
 API origin and include the CMS origin in the API's `CORS_ORIGIN`.
 
-For production deployment on `https://tikuret.yejsira.com`, see
-`docs/deployment.md`.
+For production deployment on `https://tikuret.com`, see
+`docs/deployment-dokploy.md` (Dokploy) or `docs/deployment.md` (own server).
 
 ### Mobile API connection
 
@@ -118,6 +118,7 @@ pnpm --filter @tikuret/api prisma:seed
 - `docs/database-schema.md` — Prisma models and migrations.
 - `docs/erd.md` — Mermaid entity relationship overview.
 - `docs/deployment.md` — environment, release steps, production checklist.
+- `docs/deployment-dokploy.md` — deploy the web stack on Dokploy at `tikuret.com`.
 
 ## Content note
 

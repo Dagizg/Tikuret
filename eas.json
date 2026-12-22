@@ -9,7 +9,7 @@
     },
     "production": {
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://tikuret.yejsira.com"
+        "EXPO_PUBLIC_API_URL": "https://tikuret.com"
       },
       "android": {
         "buildType": "app-bundle"

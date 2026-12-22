@@ -2,9 +2,14 @@ node_modules
 **/node_modules
 .git
 .expo
+**/.expo
 .turbo
+**/.turbo
 dist
+**/dist
 coverage
+**/coverage
 *.log
-.env
-.env.*
+# Never bake local secrets or local URLs into an image.
+**/.env
+**/.env.*

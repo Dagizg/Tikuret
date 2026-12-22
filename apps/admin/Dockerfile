@@ -7,7 +7,7 @@ COPY packages/design-tokens/package.json packages/design-tokens/package.json
 RUN pnpm install --filter @tikuret/admin... --frozen-lockfile
 
 FROM deps AS build
-ARG NEXT_PUBLIC_API_URL=https://tikuret.yejsira.com
+ARG NEXT_PUBLIC_API_URL=https://tikuret.com
 ARG NEXT_PUBLIC_ADMIN_BASE_PATH=/admin
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_ADMIN_BASE_PATH=$NEXT_PUBLIC_ADMIN_BASE_PATH
