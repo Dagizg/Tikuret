@@ -11,8 +11,8 @@ The stack has five services:
 | Service | Role | Port inside Docker |
 | --- | --- | --- |
 | `web` | Learner web app, plus proxy for `/api` and `/admin` | 80 |
-| `admin` | Next.js CMS at `/admin` | 3000 |
-| `api` | Hono API at `/api` | 4000 |
+| `tikuret-admin` | Next.js CMS at `/admin` | 3000 |
+| `tikuret-api` | Hono API at `/api` | 4000 |
 | `postgres` | Database | 5432 |
 | `redis` | Cache | 6379 |
 
@@ -112,7 +112,7 @@ Watch the **Deployments** log. Wait until all services are healthy.
 
 ## 7. Seed the database once
 
-Open the `api` service terminal in Dokploy (or use the Compose terminal) and
+Open the `tikuret-api` service terminal in Dokploy (or use the Compose terminal) and
 run:
 
 ```bash

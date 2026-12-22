@@ -34,7 +34,7 @@ services:
       timeout: 5s
       retries: 5
 
-  api:
+  tikuret-api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -67,7 +67,7 @@ services:
       retries: 10
       start_period: 30s
 
-  admin:
+  tikuret-admin:
     build:
       context: .
       dockerfile: apps/admin/Dockerfile
@@ -80,7 +80,7 @@ services:
     environment:
       NODE_ENV: production
     depends_on:
-      - api
+      - tikuret-api
 
   web:
     build:
@@ -92,8 +92,8 @@ services:
     expose:
       - "80"
     depends_on:
-      - api
-      - admin
+      - tikuret-api
+      - tikuret-admin
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 15s

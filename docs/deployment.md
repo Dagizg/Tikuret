@@ -156,7 +156,7 @@ docker compose --env-file .env.production -f docker-compose.prod.yml logs -f api
 Run the seed once on a new database:
 
 ```bash
-docker compose --env-file .env.production -f docker-compose.prod.yml exec api \
+docker compose --env-file .env.production -f docker-compose.prod.yml exec tikuret-api \
   pnpm --filter @tikuret/api prisma:seed
 ```
 
