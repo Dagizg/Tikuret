@@ -79,6 +79,8 @@ RESEND_API_KEY=re_<your key>
 EMAIL_FROM=Tikuret <noreply@tikuret.com>
 SEED_ADMIN_EMAIL=<your admin email>
 SEED_ADMIN_PASSWORD=<strong admin password>
+SEED_USER_EMAIL=user@tikuret.com
+SEED_USER_PASSWORD=user123
 WEB_PORT=80
 ```
 
@@ -162,7 +164,8 @@ docker compose --env-file .env.production -f docker-compose.prod.yml exec tikure
 
 The seed loads the curriculum from `lesons.md`, creates roles and permissions,
 and creates the admin account from `SEED_ADMIN_EMAIL` and
-`SEED_ADMIN_PASSWORD`.
+`SEED_ADMIN_PASSWORD`, plus the learner account from `SEED_USER_EMAIL` and
+`SEED_USER_PASSWORD`.
 
 Do not run the seed again unless you intend to reset the admin password and
 reload content.

@@ -40,6 +40,8 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:-Tikuret <noreply@tikuret.com>}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_USER_EMAIL: ${SEED_USER_EMAIL:-}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy

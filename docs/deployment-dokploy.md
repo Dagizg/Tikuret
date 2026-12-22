@@ -75,6 +75,8 @@ EMAIL_FROM=Tikuret <noreply@tikuret.com>
 
 SEED_ADMIN_EMAIL=<your admin email>
 SEED_ADMIN_PASSWORD=<strong admin password>
+SEED_USER_EMAIL=user@tikuret.com
+SEED_USER_PASSWORD=user123
 ```
 
 `APP_ORIGIN` is used for CORS and for the API URL in the CMS and the learner
@@ -120,8 +122,9 @@ pnpm --filter @tikuret/api prisma:seed
 ```
 
 This loads the curriculum from `lesons.md` and creates the admin account from
-`SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`. Do not run it again unless you
-want to reset the admin password and reload content.
+`SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, plus the learner account from
+`SEED_USER_EMAIL` and `SEED_USER_PASSWORD`. Do not run it again unless you
+want to reset those passwords and reload content.
 
 After the first sign-in, remove `SEED_ADMIN_PASSWORD` from the Dokploy
 environment and redeploy.
