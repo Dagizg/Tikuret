@@ -187,7 +187,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="sidebarFooter">
-          <button className="sidebarLink signOutButton" type="button" aria-label="Sign out" title={collapsed ? "Sign out" : undefined} onClick={() => { clearAdminSession(); setAuthenticated(false); }}>
+          <button className="sidebarLink signOutButton" type="button" aria-label="Sign out" title={collapsed ? "Sign out" : undefined} onClick={() => { clearAdminSession(); setAuthenticated(false); window.location.href = "https://www.tikuret.com"; }}>
             <LogOut size={18} strokeWidth={1.8} aria-hidden="true" />
             <span>Sign out</span>
           </button>

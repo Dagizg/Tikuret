@@ -149,6 +149,7 @@ export function adminWebUrl() {
   if (configured) return configured;
   if (Platform.OS !== "web" || typeof window === "undefined") return "/admin";
   const { protocol, hostname, port } = window.location;
+  if (hostname === "app.tikuret.com") return "https://tikuret.com/admin";
   if (!port || port === "80" || port === "443") return "/admin";
   return `${protocol}//${hostname}:3000/admin`;
 }
