@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import { TikuretLogo } from "../components/TikuretLogo";
 import LottieView from "lottie-react-native";
-import { apiRequest, handOffSessionToCms, hasSession } from "../services/api";
+import { hasSession } from "../services/api";
 
 export default function Entry() {
   const { t } = useTranslation();
@@ -59,17 +59,6 @@ export default function Entry() {
     hasSession()
       .then(async (authenticated) => {
         if (!active) return;
-        if (authenticated && Platform.OS === "web") {
-          try {
-            const me = await apiRequest<{ canAccessAdmin?: boolean }>("/api/v1/users/me");
-            if (me.canAccessAdmin) {
-              window.location.replace(handOffSessionToCms());
-              return;
-            }
-          } catch {
-            // If the profile cannot be loaded, keep the normal learner session.
-          }
-        }
         if (active) {
           if (authenticated) setDestination("/(tabs)");
           else setDestination(Platform.OS === "web" ? "/account" : "/welcome");

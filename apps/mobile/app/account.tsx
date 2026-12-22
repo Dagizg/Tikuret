@@ -9,7 +9,7 @@ import { colors } from "@tikuret/design-tokens";
 import { PageStickyHeader } from "../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { useScrollHeader } from "../hooks/useScrollHeader";
-import { ApiError, apiRequest, handOffSessionToCms, saveSession } from "../services/api";
+import { ApiError, apiRequest, saveSession } from "../services/api";
 
 type FormFields = { email: string; password: string; displayName: string };
 type SessionResponse = { accessToken: string; refreshToken: string; emailVerificationSent?: boolean; canAccessAdmin?: boolean };
@@ -49,10 +49,6 @@ export default function AccountScreen() {
         body: JSON.stringify(input.data),
       });
       await saveSession(session.accessToken, session.refreshToken);
-      if (Platform.OS === "web" && session.canAccessAdmin) {
-        window.location.replace(handOffSessionToCms());
-        return;
-      }
       if (session.emailVerificationSent) {
         router.replace(returnTo === "onboarding"
           ? { pathname: "/verify-email", params: { returnTo: "onboarding" } }
