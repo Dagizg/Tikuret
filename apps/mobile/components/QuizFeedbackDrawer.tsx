@@ -31,13 +31,13 @@ export function QuizFeedbackDrawer({
 }: Props) {
   const { t } = useTranslation();
   const useNativeDriver = Platform.OS !== "web";
-  const translateY = useRef(new Animated.Value(360)).current;
+  const translateY = useRef(new Animated.Value(540)).current;
   const backdrop = useRef(new Animated.Value(0)).current;
   const iconScale = useRef(new Animated.Value(0.6)).current;
 
   useEffect(() => {
     if (!visible) return;
-    translateY.setValue(360);
+    translateY.setValue(540);
     backdrop.setValue(0);
     iconScale.setValue(0.6);
     const animation = Animated.parallel([
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 26,
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 28,
+    paddingBottom: 98,
     borderTopWidth: 1,
     borderColor: colors.parchmentBorder,
     shadowColor: colors.ink,

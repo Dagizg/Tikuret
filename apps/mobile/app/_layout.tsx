@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState, Platform, View } from "react-native";
 import { Stack, usePathname, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { I18nextProvider } from "react-i18next";
@@ -8,6 +8,9 @@ import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import am from "../locales/am.json";
 import en from "../locales/en.json";
+import { colors } from "@tikuret/design-tokens";
+import { useResponsive } from "../hooks/useResponsive";
+import { WebSidebar } from "../components/WebSidebar";
 
 i18next.use(initReactI18next).init({
   compatibilityJSON: "v4",
@@ -46,6 +49,12 @@ function WebAuthGuard() {
 }
 
 export default function RootLayout() {
+  const { size, isWeb } = useResponsive();
+  const pathname = usePathname();
+  const isLoginPage = pathname.includes("account");
+  const showSidebar = isWeb && size !== "mobile" && !isLoginPage;
+  const expanded = size === "desktop";
+
   useEffect(() => {
     void syncOfflineChanges().catch(() => undefined);
     const subscription = AppState.addEventListener("change", (state) => {
@@ -54,11 +63,79 @@ export default function RootLayout() {
     return () => subscription.remove();
   }, []);
 
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    const styleId = "tikuret-web-scroll";
+    if (document.getElementById(styleId)) return;
+    const style = document.createElement("style");
+    style.id = styleId;
+    style.textContent = `
+      div[style*="overflow: auto"] > div,
+      div[style*="overflow: scroll"] > div,
+      div[style*="overflow:auto"] > div,
+      div[style*="overflow:scroll"] > div {
+        padding-left: 48px !important;
+        padding-right: 48px !important;
+        box-sizing: border-box !important;
+      }
+      @media (min-width: 768px) and (max-width: 1023px) {
+        div[style*="overflow: auto"] > div,
+        div[style*="overflow: scroll"] > div,
+        div[style*="overflow:auto"] > div,
+        div[style*="overflow:scroll"] > div {
+          max-width: 720px !important;
+          margin-left: auto !important;
+          margin-right: auto !important;
+          padding-left: 48px !important;
+          padding-right: 48px !important;
+          box-sizing: border-box !important;
+        }
+      }
+      @media (min-width: 1024px) {
+        div[style*="overflow: auto"] > div,
+        div[style*="overflow: scroll"] > div,
+        div[style*="overflow:auto"] > div,
+        div[style*="overflow:scroll"] > div {
+          max-width: 980px !important;
+          margin-left: auto !important;
+          margin-right: auto !important;
+          padding-left: 48px !important;
+          padding-right: 48px !important;
+          box-sizing: border-box !important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+    return () => {
+      const existing = document.getElementById(styleId);
+      if (existing) existing.remove();
+    };
+  }, []);
+
   return (
     <I18nextProvider i18n={i18next}>
       <StatusBar style="dark" />
       <WebAuthGuard />
-      <Stack screenOptions={{ headerShown: false }} />
+      <View
+        style={{
+          flex: 1,
+          flexDirection: isWeb && size !== "mobile" ? "row" : "column",
+          backgroundColor: colors.supportingNeutral,
+        }}
+      >
+        {showSidebar && <WebSidebar expanded={expanded} />}
+        <View style={{ flex: 1, alignItems: "center", backgroundColor: colors.supportingNeutral, overflow: "hidden" }}>
+          <View
+            style={{
+              flex: 1,
+              width: "100%",
+              overflow: "visible",
+            }}
+          >
+            <Stack screenOptions={{ headerShown: false }} />
+          </View>
+        </View>
+      </View>
     </I18nextProvider>
   );
 }

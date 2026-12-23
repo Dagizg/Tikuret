@@ -3,6 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@tikuret/design-tokens";
+import { useResponsive } from "../hooks/useResponsive";
 import { TikuretLogo } from "./TikuretLogo";
 import {
   STICKY_HEADER_BOTTOM_PADDING,
@@ -44,6 +45,10 @@ export function PageStickyHeader({
   rightAction,
 }: PageStickyHeaderProps) {
   const insets = useSafeAreaInsets();
+  const { isWeb, isTablet, isDesktop } = useResponsive();
+  const isWebLarge = isWeb && (isTablet || isDesktop);
+  const headerBackgroundColor = isWebLarge ? colors.parchmentCard : colors.forest;
+  const headerTextColor = isWebLarge ? colors.forest : colors.parchmentCard;
   const hasBrandMark = showBrandMark ?? !onBack;
   const translateY = scrollY.interpolate({
     inputRange: [0, STICKY_HEADER_SCROLL_DISTANCE],
@@ -93,10 +98,11 @@ export function PageStickyHeader({
           opacity,
           shadowOpacity,
           elevation,
+          backgroundColor: headerBackgroundColor,
         },
       ]}
     >
-      <StatusBar style="light" />
+      <StatusBar style={isWebLarge ? "dark" : "light"} />
       <View style={styles.row}>
         {onBack ? (
           <Pressable
@@ -104,9 +110,9 @@ export function PageStickyHeader({
             accessibilityLabel={backLabel}
             hitSlop={8}
             onPress={onBack}
-            style={styles.backButton}
+                        style={[styles.backButton, { backgroundColor: isWebLarge ? colors.forestMuted : colors.forestLight }]}
           >
-            <Text style={styles.backIcon}>‹</Text>
+            <Text style={[styles.backIcon, { color: headerTextColor }]}>‹</Text>
           </Pressable>
         ) : hasBrandMark ? (
           <View style={styles.brandMark}>
@@ -124,12 +130,12 @@ export function PageStickyHeader({
             numberOfLines={1}
             style={[
               styles.title,
-              { fontSize: titleFontSize, lineHeight: titleLineHeight },
+              { fontSize: titleFontSize, lineHeight: titleLineHeight, color: headerTextColor },
             ]}
           >
             {title}
           </Animated.Text>
-          <Text numberOfLines={1} style={styles.subtitle}>
+          <Text numberOfLines={1} style={[styles.subtitle, { color: headerTextColor }]}>
             {subtitle}
           </Text>
         </View>
@@ -137,7 +143,7 @@ export function PageStickyHeader({
       </View>
       <Animated.View
         pointerEvents="none"
-        style={[styles.border, { opacity: scrollProgress }]}
+        style={[styles.border, { opacity: scrollProgress, backgroundColor: isWebLarge ? colors.forestMuted : colors.forestLight }]}
       />
     </Animated.View>
   );

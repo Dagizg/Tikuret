@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+import { useWindowDimensions } from "react-native";
 import { Tabs } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
@@ -5,6 +7,8 @@ import { TabIcon } from "../../components/TabIcon";
 
 export default function TabsLayout() {
   const { t } = useTranslation();
+  const { width } = useWindowDimensions();
+  const isWebLarge = Platform.OS === "web" && width >= 768;
   return (
     <Tabs screenOptions={{
       headerShown: false,
@@ -16,7 +20,9 @@ export default function TabsLayout() {
       headerShadowVisible: false,
       tabBarActiveTintColor: colors.forest,
       tabBarInactiveTintColor: colors.inkMuted,
-      tabBarStyle: { height: 72, paddingBottom: 10, paddingTop: 8, backgroundColor: colors.parchmentCard, borderTopColor: colors.parchmentBorder },
+      tabBarStyle: isWebLarge
+        ? { display: "none" }
+        : { height: 72, paddingBottom: 10, paddingTop: 8, backgroundColor: colors.parchmentCard, borderTopColor: colors.parchmentBorder },
       tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
     }}>
       <Tabs.Screen name="index" options={{ title: t("home"), tabBarIcon: ({ color, size }) => <TabIcon name="home" color={color} size={size} /> }} />

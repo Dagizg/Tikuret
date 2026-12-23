@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: tikuret
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      - "5433:5432"
+      - "5434:5432"
       # - "5432:5432" # Uncomment this line if you want to access the database from your host machine
     volumes:
       - postgres_data:/var/lib/postgresql/data

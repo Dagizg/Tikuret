@@ -2,6 +2,7 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@tikuret/design-tokens";
+import { useResponsive } from "../hooks/useResponsive";
 import { TikuretLogo } from "./TikuretLogo";
 import {
   STICKY_HEADER_BOTTOM_PADDING,
@@ -29,6 +30,10 @@ export function HomeStickyHeader({
   subtitle,
 }: HomeStickyHeaderProps) {
   const insets = useSafeAreaInsets();
+  const { isWeb, isTablet, isDesktop } = useResponsive();
+  const isWebLarge = isWeb && (isTablet || isDesktop);
+  const headerBackgroundColor = isWebLarge ? colors.parchmentCard : colors.forest;
+  const headerTextColor = isWebLarge ? colors.forest : colors.parchmentCard;
   const translateY = scrollY.interpolate({
     inputRange: [0, HOME_HEADER_SCROLL_DISTANCE],
     outputRange: [0, -HOME_HEADER_SCROLL_DISTANCE],
@@ -69,10 +74,11 @@ export function HomeStickyHeader({
           transform: [{ translateY }],
           shadowOpacity,
           elevation,
+          backgroundColor: headerBackgroundColor,
         },
       ]}
     >
-      <StatusBar style="light" />
+      <StatusBar style={isWebLarge ? "dark" : "light"} />
       <View style={styles.brandRow}>
         <View style={styles.brandMark}>
           <TikuretLogo
@@ -83,17 +89,17 @@ export function HomeStickyHeader({
           />
         </View>
         <View style={styles.brandCopy}>
-          <Text accessibilityRole="header" style={styles.brand}>
+          <Text accessibilityRole="header" style={[styles.brand, { color: headerTextColor }]}>
             {title}
           </Text>
-          <Text numberOfLines={1} style={styles.brandSub}>
+          <Text numberOfLines={1} style={[styles.brandSub, { color: headerTextColor }]}>
             {subtitle}
           </Text>
         </View>
       </View>
       <Animated.View
         pointerEvents="none"
-        style={[styles.border, { opacity: borderOpacity }]}
+        style={[styles.border, { opacity: borderOpacity, backgroundColor: isWebLarge ? colors.forestMuted : colors.forestLight }]}
       />
     </Animated.View>
   );
