@@ -3,31 +3,39 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tikuret — Focus, learn, and grow with ADHD-friendly tools</title>
+  <title data-i18n="meta.title">Tikuret — Focus, learn, and grow with ADHD-friendly tools</title>
   <meta name="description" content="Tikuret helps you focus, learn, and build habits with ADHD-friendly tools." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="/"><img src="./tikuret-logo.svg" alt="Tikuret" width="34" height="34" /> Tikuret</a>
-    <nav class="site-nav">
-      <a href="#features">Features</a>
-      <a href="#how-it-works">How it works</a>
-      <a href="#contact">Contact</a>
-      <a class="btn btn-primary" href="https://app.tikuret.com">Log in</a>
-      <a class="btn btn-ghost" href="https://tikuret.com/admin">CMS</a>
-    </nav>
+    <a class="brand text-5xl" href="/"><img src="./tikuret-logo.svg" alt="Tikuret" width="96" height="96" /> <span data-i18n="brand">Tikuret</span></a>
+    <div class="header-right">
+      <button class="btn btn-ghost lang-toggle" type="button" data-i18n="lang.toggle">አማርኛ</button>
+      <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+      <nav id="site-nav" class="site-nav">
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#how-it-works" data-i18n="nav.how">How it works</a>
+        <a href="#contact" data-i18n="nav.contact">Contact</a>
+        <a class="btn btn-primary text-white" href="https://app.tikuret.com" data-i18n="nav.login">Log in</a>
+        <a class="btn btn-ghost" href="https://tikuret.com/admin" data-i18n="nav.cms">CMS</a>
+      </nav>
+    </div>
   </header>
 
   <main>
     <section class="hero">
       <div class="hero-text">
-        <p class="eyebrow">ADHD-friendly learning</p>
-        <h1>Focus on what matters, one small step at a time.</h1>
-        <p class="lead">Tikuret gives you short lessons, focus sessions, and habit tools designed for an ADHD brain. Learn at your pace, track progress, and celebrate small wins.</p>
+        <p class="eyebrow" data-i18n="hero.eyebrow">ADHD-friendly learning</p>
+        <h1 data-i18n="hero.title">Focus on what matters, one small step at a time.</h1>
+        <p class="lead" data-i18n="hero.lead">Tikuret gives you short lessons, focus sessions, and habit tools designed for an ADHD brain. Learn at your pace, track progress, and celebrate small wins.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://app.tikuret.com">Get started</a>
-          <a class="btn btn-ghost" href="#how-it-works">See how it works</a>
+          <a class="btn btn-primary" href="https://app.tikuret.com" data-i18n="hero.cta1">Get started</a>
+          <a class="btn btn-ghost" href="#how-it-works" data-i18n="hero.cta2">See how it works</a>
         </div>
       </div>
       <div class="hero-picture" aria-hidden="true">
@@ -38,47 +46,47 @@
     </section>
 
     <section id="features" class="features">
-      <h2>Featured</h2>
+      <h2 data-i18n="features.title">Featured</h2>
       <div class="feature-grid">
         <article class="feature-card">
-          <h3>Short lessons</h3>
-          <p>Bite-sized content you can finish in minutes, with quizzes to check understanding.</p>
+          <h3 data-i18n="features.short.title">Short lessons</h3>
+          <p data-i18n="features.short.text">Bite-sized content you can finish in minutes, with quizzes to check understanding.</p>
         </article>
         <article class="feature-card">
-          <h3>Focus sessions</h3>
-          <p>Plan a task, start a timer, and log distractions without breaking your flow.</p>
+          <h3 data-i18n="features.focus.title">Focus sessions</h3>
+          <p data-i18n="features.focus.text">Plan a task, start a timer, and log distractions without breaking your flow.</p>
         </article>
         <article class="feature-card">
-          <h3>Habit tracking</h3>
-          <p>Build routines with simple daily check-ins and streaks that motivate.</p>
+          <h3 data-i18n="features.habit.title">Habit tracking</h3>
+          <p data-i18n="features.habit.text">Build routines with simple daily check-ins and streaks that motivate.</p>
         </article>
         <article class="feature-card">
-          <h3>Progress you can see</h3>
-          <p>Track completed lessons and quiz scores to stay motivated.</p>
+          <h3 data-i18n="features.progress.title">Progress you can see</h3>
+          <p data-i18n="features.progress.text">Track completed lessons and quiz scores to stay motivated.</p>
         </article>
       </div>
     </section>
 
     <section id="how-it-works" class="how">
-      <h2>How it works</h2>
+      <h2 data-i18n="how.title">How it works</h2>
       <ol class="steps">
-        <li><strong>Create an account</strong> at app.tikuret.com and verify your email.</li>
-        <li><strong>Pick your goals</strong> so content matches what you need.</li>
-        <li><strong>Learn and practice</strong> with short lessons and knowledge checks.</li>
-        <li><strong>Reflect and repeat</strong> with daily reflections and habit tracking.</li>
+        <li><strong data-i18n="how.step1.title">Create an account</strong> <span data-i18n="how.step1.text">at app.tikuret.com and verify your email.</span></li>
+        <li><strong data-i18n="how.step2.title">Pick your goals</strong> <span data-i18n="how.step2.text">so content matches what you need.</span></li>
+        <li><strong data-i18n="how.step3.title">Learn and practice</strong> <span data-i18n="how.step3.text">with short lessons and knowledge checks.</span></li>
+        <li><strong data-i18n="how.step4.title">Reflect and repeat</strong> <span data-i18n="how.step4.text">with daily reflections and habit tracking.</span></li>
       </ol>
     </section>
 
     <section id="contact" class="contact">
-      <h2>Contact us</h2>
-      <p>Email: <a href="mailto:hello@tikuret.com">hello@tikuret.com</a></p>
-      <p>We usually reply within one business day.</p>
+      <h2 data-i18n="contact.title">Contact us</h2>
+      <p><span data-i18n="contact.email">Email:</span> <a href="mailto:info@tikuret.com">info@tikuret.com</a></p>
+      <p data-i18n="contact.reply">We usually reply within one business day.</p>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p>&copy; 2026 Tikuret. All rights reserved. <a href="/privacy">Privacy Policy</a></p>
+      <p><span data-i18n="footer.rights">&copy; 2026 Tikuret. All rights reserved.</span> <a href="/privacy" data-i18n="footer.privacy">Privacy Policy</a></p>
       <div class="social">
         <a href="https://facebook.com" aria-label="Facebook">Facebook</a>
         <a href="https://twitter.com" aria-label="X">X</a>
@@ -87,5 +95,7 @@
       </div>
     </div>
   </footer>
+  <script src="./i18n.js"></script>
+  <script src="./menu.js"></script>
 </body>
 </html>

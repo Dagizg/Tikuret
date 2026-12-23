@@ -9,14 +9,21 @@
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="/"><img src="/tikuret-logo.svg" alt="Tikuret" width="34" height="34" /> Tikuret</a>
-    <nav class="site-nav">
-      <a href="/#features">Features</a>
-      <a href="/#how-it-works">How it works</a>
-      <a href="/#contact">Contact</a>
-      <a class="btn btn-primary" href="https://app.tikuret.com">Log in</a>
-      <a class="btn btn-ghost" href="https://tikuret.com/admin">CMS</a>
-    </nav>
+    <a class="brand" href="/"><img src="/tikuret-logo.svg" alt="Tikuret" width="96" height="96" /> Tikuret</a>
+    <div class="header-right">
+      <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+      <nav id="site-nav" class="site-nav">
+        <a href="/#features">Features</a>
+        <a href="/#how-it-works">How it works</a>
+        <a href="/#contact">Contact</a>
+        <a class="btn btn-primary" href="https://app.tikuret.com">Log in</a>
+        <a class="btn btn-ghost" href="https://tikuret.com/admin">CMS</a>
+      </nav>
+    </div>
   </header>
 
   <main class="legal">
@@ -29,6 +36,13 @@
       attention self-reflection help you notice patterns and build practical skills. Tikuret does not diagnose ADHD or
       any other condition, and it does not replace care from a qualified professional.
     </p>
+
+    <h2>Data sharing</h2>
+    <ul>
+      <li>We do not sell your personal data.</li>
+      <li>We do not share your personal data with other companies or organizations.</li>
+      <li>We use service providers only to host Tikuret and send its emails. They process data only to run the service for us.</li>
+    </ul>
 
     <h2>What we collect</h2>
     <ul>
@@ -78,6 +92,7 @@
     </p>
   </main>
 
+  <script src="/menu.js"></script>
   <footer class="site-footer">
     <div class="footer-inner">
       <p>&copy; 2026 Tikuret. All rights reserved.</p>
