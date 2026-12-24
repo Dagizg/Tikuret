@@ -14,12 +14,17 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
-import type { LessonStage } from "@tikuret/contracts";
+import {
+  lessonUrlSlug,
+  moduleUrlSlug,
+  type LessonStage,
+} from "@tikuret/contracts";
 import {
   HomeStickyHeader,
   HOME_HEADER_SPACER_HEIGHT,
 } from "../../components/HomeStickyHeader";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
 import { useResponsive } from "../../hooks/useResponsive";
 import { ApiError, apiRequest } from "../../services/api";
 
@@ -34,7 +39,11 @@ type HomeData = {
   } | null;
   recommendations: Array<{
     reason: string;
-    module: { id: string; translation: { title: string } | null };
+    module: {
+      id: string;
+      slug: string;
+      translation: { title: string } | null;
+    };
   }>;
 };
 type Course = { modules: Array<{ lessons: Array<{ id: string }> }> };
@@ -42,6 +51,7 @@ type Course = { modules: Array<{ lessons: Array<{ id: string }> }> };
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
   const { isLargeScreen: isWebLarge } = useResponsive();
+  const pagePadding = usePageContentPadding();
   const scrollY = useRef(new Animated.Value(0)).current;
   const [data, setData] = useState<HomeData | null>(null);
   const [totalLessons, setTotalLessons] = useState(0);
@@ -92,6 +102,139 @@ export default function HomeScreen() {
     void load();
   }, [load]);
 
+  const mainCard = data && (
+    <View style={styles.card}>
+      <Text style={styles.eyebrow}>{t("todaysIntention")}</Text>
+      {!data.continueLesson && (
+        <Text style={styles.cardTitle}>{t("chooseSmallStep")}</Text>
+      )}
+      <Text style={styles.heroText}>
+        {t("lessonsCompletedProgress", {
+          count: data.completedLessons,
+        })}
+      </Text>
+      <View style={styles.progressSummary}>
+        <View style={styles.progressLabels}>
+          <Text style={styles.progressLabel}>{t("yourLearningJourney")}</Text>
+          <Text style={styles.progressLabel}>
+            {data.completedLessons}/{totalLessons}
+          </Text>
+        </View>
+        <View style={styles.progressTrack}>
+          <View
+            style={[
+              styles.progressFill,
+              {
+                width: `${totalLessons ? Math.min(100, (data.completedLessons / totalLessons) * 100) : 0}%`,
+              },
+            ]}
+          />
+        </View>
+      </View>
+      {data.continueLesson && (
+        <Pressable
+          style={styles.button}
+          onPress={() =>
+            data.continueLesson!.nextStage === "quiz"
+              ? router.push({
+                  pathname: "/quiz/[lessonId]",
+                  params: {
+                    lessonId: data.continueLesson!.id,
+                    lessonSlug: lessonUrlSlug(
+                      data.continueLesson!.translation?.title,
+                    ),
+                  },
+                })
+              : router.push({
+                  pathname: "/lesson/[slug]",
+                  params: {
+                    slug: lessonUrlSlug(
+                      data.continueLesson!.translation?.title,
+                    ),
+                    stage: data.continueLesson!.nextStage,
+                  },
+                })
+          }
+        >
+          <Text style={styles.buttonText}>
+            {data.continueLesson.translation?.title ?? t("continueLesson")}
+          </Text>
+        </Pressable>
+      )}
+      {!data.continueLesson && (
+        <Pressable
+          style={styles.button}
+          onPress={() => router.push("/(tabs)/learn")}
+        >
+          <Text style={styles.buttonText}>{t("learn")}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+
+  const reflectionCard = (
+    <View
+      style={[styles.reflectionCard, isWebLarge && styles.reflectionCardLarge]}
+    >
+      <Text style={styles.reflectionEyebrow}>
+        {t("optionalSelfReflection")}
+      </Text>
+      <Text style={styles.reflectionTitle}>{t("noticeAttentionPatterns")}</Text>
+      <Text style={styles.heroText}>{t("assessmentNotice")}</Text>
+      <Pressable
+        style={styles.secondaryButton}
+        onPress={() => router.push("/assessment")}
+      >
+        <Text style={styles.secondaryButtonText}>
+          {t("openSelfReflection")}
+        </Text>
+      </Pressable>
+    </View>
+  );
+
+  const forYou = data && (
+    <>
+      <View style={styles.sectionHead}>
+        <Text style={styles.sectionTitle}>{t("forYou")}</Text>
+        <Pressable onPress={() => router.push("/habits")}>
+          <Text style={styles.link}>{t("habits")}</Text>
+        </Pressable>
+      </View>
+      {data.recommendations.length > 0 ? (
+        data.recommendations.map((item) => (
+          <Pressable
+            key={item.module.id}
+            style={styles.recommendation}
+            onPress={() =>
+              router.push({
+                pathname: "/module/[slug]",
+                params: {
+                  slug: moduleUrlSlug(
+                    item.module.translation?.title,
+                    item.module.slug,
+                  ),
+                },
+              })
+            }
+          >
+            <Text style={styles.recommendationTitle}>
+              {item.module.translation?.title ?? t("recommendedModule")}
+            </Text>
+            <Text style={styles.recommendationText}>{item.reason}</Text>
+          </Pressable>
+        ))
+      ) : (
+        <View style={styles.empty}>
+          <Text style={styles.emptyTitle}>{t("noRecommendations")}</Text>
+          <Text style={styles.emptyText}>{t("noRecommendationsDetail")}</Text>
+          <Pressable onPress={() => router.push("/onboarding")}>
+            <Text style={styles.link}>{t("setLearningGoals")}</Text>
+          </Pressable>
+        </View>
+      )}
+    </>
+  );
+
   return (
     <SafeAreaView
       edges={["top", "left", "right", "bottom"]}
@@ -103,7 +246,7 @@ export default function HomeScreen() {
         scrollEventThrottle={16}
       >
         <View style={styles.headerSpacer} />
-        <View style={styles.body}>
+        <View style={[styles.body, { paddingHorizontal: pagePadding }]}>
           <Text style={styles.greeting}>
             {t("greeting")}
             {data?.greetingName ? `, ${data.greetingName}` : ""}
@@ -122,130 +265,23 @@ export default function HomeScreen() {
               </Pressable>
             </View>
           )}
-          {data && (
-            <View style={isWebLarge ? styles.columnsLarge : undefined}>
-              <View style={isWebLarge ? styles.columnMain : undefined}>
-              <View style={styles.card}>
-                <Text style={styles.eyebrow}>{t("todaysIntention")}</Text>
-                {!data.continueLesson && (
-                  <Text style={styles.cardTitle}>{t("chooseSmallStep")}</Text>
-                )}
-                <Text style={styles.heroText}>
-                  {t("lessonsCompletedProgress", {
-                    count: data.completedLessons,
-                  })}
-                </Text>
-                <View style={styles.progressSummary}>
-                  <View style={styles.progressLabels}>
-                    <Text style={styles.progressLabel}>
-                      {t("yourLearningJourney")}
-                    </Text>
-                    <Text style={styles.progressLabel}>
-                      {data.completedLessons}/{totalLessons}
-                    </Text>
-                  </View>
-                  <View style={styles.progressTrack}>
-                    <View
-                      style={[
-                        styles.progressFill,
-                        {
-                          width: `${totalLessons ? Math.min(100, (data.completedLessons / totalLessons) * 100) : 0}%`,
-                        },
-                      ]}
-                    />
-                  </View>
+          {data &&
+            (isWebLarge ? (
+              <>
+                <View style={styles.columnsLarge}>
+                  <View style={styles.columnMain}>{mainCard}</View>
+                  <View style={styles.columnSide}>{reflectionCard}</View>
                 </View>
-                {data.continueLesson && (
-                  <Pressable
-                    style={styles.button}
-                    onPress={() =>
-                      data.continueLesson!.nextStage === "quiz"
-                        ? router.push({
-                            pathname: "/quiz/[lessonId]",
-                            params: { lessonId: data.continueLesson!.id },
-                          })
-                        : router.push({
-                            pathname: "/lesson/[id]",
-                            params: {
-                              id: data.continueLesson!.id,
-                              stage: data.continueLesson!.nextStage,
-                            },
-                          })
-                    }
-                  >
-                    <Text style={styles.buttonText}>
-                      {data.continueLesson.translation?.title ??
-                        t("continueLesson")}
-                    </Text>
-                  </Pressable>
-                )}
-                {!data.continueLesson && (
-                  <Pressable
-                    style={styles.button}
-                    onPress={() => router.push("/(tabs)/learn")}
-                  >
-                    <Text style={styles.buttonText}>{t("learn")}</Text>
-                  </Pressable>
-                )}
-              </View>
-              </View>
-              <View style={isWebLarge ? styles.columnSide : undefined}>
-              {!isWebLarge && <SabaeanDivider />}
-              <View style={[styles.reflectionCard, isWebLarge && styles.reflectionCardLarge]}>
-                <Text style={styles.reflectionEyebrow}>
-                  {t("optionalSelfReflection")}
-                </Text>
-                <Text style={styles.reflectionTitle}>
-                  {t("noticeAttentionPatterns")}
-                </Text>
-                <Text style={styles.heroText}>{t("assessmentNotice")}</Text>
-                <Pressable
-                  style={styles.secondaryButton}
-                  onPress={() => router.push("/assessment")}
-                >
-                  <Text style={styles.secondaryButtonText}>
-                    {t("openSelfReflection")}
-                  </Text>
-                </Pressable>
-              </View>
-              <View style={styles.sectionHead}>
-                <Text style={styles.sectionTitle}>{t("forYou")}</Text>
-                <Pressable onPress={() => router.push("/habits")}>
-                  <Text style={styles.link}>{t("habits")}</Text>
-                </Pressable>
-              </View>
-              {data.recommendations.length > 0 ? (
-                data.recommendations.map((item) => (
-                  <Pressable
-                    key={item.module.id}
-                    style={styles.recommendation}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/module/[id]",
-                        params: { id: item.module.id },
-                      })
-                    }
-                  >
-                    <Text style={styles.recommendationTitle}>
-                      {item.module.translation?.title ?? t("recommendedModule")}
-                    </Text>
-                    <Text style={styles.recommendationText}>{item.reason}</Text>
-                  </Pressable>
-                ))
-              ) : (
-                <View style={styles.empty}>
-                  <Text style={styles.emptyTitle}>{t("noRecommendations")}</Text>
-                  <Text style={styles.emptyText}>
-                    {t("noRecommendationsDetail")}
-                  </Text>
-                  <Pressable onPress={() => router.push("/onboarding")}>
-                    <Text style={styles.link}>{t("setLearningGoals")}</Text>
-                  </Pressable>
-                </View>
-              )}
-              </View>
-            </View>
-          )}
+                {forYou}
+              </>
+            ) : (
+              <>
+                {mainCard}
+                <SabaeanDivider />
+                {reflectionCard}
+                {forYou}
+              </>
+            ))}
         </View>
       </ScrollView>
       <HomeStickyHeader
@@ -261,11 +297,11 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
   scrollContent: { paddingBottom: 36 },
   headerSpacer: { height: HOME_HEADER_SPACER_HEIGHT },
-  body: { paddingHorizontal: 20 },
+  body: {},
   columnsLarge: { flexDirection: "row", alignItems: "flex-start", gap: 24 },
   columnMain: { flex: 1.15, minWidth: 0 },
   columnSide: { flex: 1, minWidth: 0 },
-  reflectionCardLarge: { marginTop: 0 },
+  reflectionCardLarge: { marginTop: 20 },
   loading: { marginTop: 28 },
   greeting: { color: colors.terracotta, fontWeight: "700", marginTop: 16 },
   card: {

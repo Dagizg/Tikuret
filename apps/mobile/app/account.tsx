@@ -10,6 +10,7 @@ import { PageStickyHeader } from "../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { useResponsive } from "../hooks/useResponsive";
 import { useScrollHeader } from "../hooks/useScrollHeader";
+import { usePageContentPadding } from "../hooks/usePageContentPadding";
 import { ApiError, apiRequest, saveSession } from "../services/api";
 
 type FormFields = { email: string; password: string; displayName: string };
@@ -18,6 +19,7 @@ type SessionResponse = { accessToken: string; refreshToken: string; emailVerific
 export default function AccountScreen() {
   const { t, i18n } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { isWeb, isTablet, isDesktop } = useResponsive();
   const isWebLarge = isWeb && (isTablet || isDesktop);
@@ -72,7 +74,7 @@ export default function AccountScreen() {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
           keyboardShouldPersistTaps="handled"
           onScroll={onScroll}
           scrollEventThrottle={16}
@@ -156,7 +158,7 @@ function FormInput({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
   flex: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 24 },
+  content: { flexGrow: 1, paddingBottom: 24 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   form: { flex: 1, justifyContent: "center" },
   card: { width: "100%" },

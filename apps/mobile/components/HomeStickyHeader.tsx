@@ -4,12 +4,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@tikuret/design-tokens";
 import { useResponsive } from "../hooks/useResponsive";
 import { TikuretLogo } from "./TikuretLogo";
+import { LanguageToggle } from "./LanguageToggle";
 import { WEB_PAGE_MAX_WIDTH, WEB_PAGE_PADDING } from "./webLayoutMetrics";
 import {
   STICKY_HEADER_BOTTOM_PADDING,
   STICKY_HEADER_ROW_HEIGHT,
   STICKY_HEADER_SCROLL_DISTANCE,
   STICKY_HEADER_SPACER_HEIGHT,
+  STICKY_HEADER_TITLE_SCROLL_DISTANCE,
   STICKY_HEADER_TOP_PADDING,
 } from "./stickyHeaderMetrics";
 
@@ -72,6 +74,17 @@ export function HomeStickyHeader({
     inputRange: [0, 1],
     outputRange: [0, 4],
   });
+  // Same title size as PageStickyHeader, so all headers match.
+  const titleFontSize = scrollY.interpolate({
+    inputRange: [0, STICKY_HEADER_TITLE_SCROLL_DISTANCE],
+    outputRange: [22, 17],
+    extrapolate: "clamp",
+  });
+  const titleLineHeight = scrollY.interpolate({
+    inputRange: [0, STICKY_HEADER_TITLE_SCROLL_DISTANCE],
+    outputRange: [28, 22],
+    extrapolate: "clamp",
+  });
 
   return (
     <Animated.View
@@ -100,13 +113,27 @@ export function HomeStickyHeader({
           </View>
         )}
         <View style={styles.brandCopy}>
-          <Text accessibilityRole="header" style={[styles.brand, { color: headerTextColor }]}>
+          <Animated.Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={[
+              styles.brand,
+              {
+                color: headerTextColor,
+                fontSize: titleFontSize,
+                lineHeight: titleLineHeight,
+              },
+            ]}
+          >
             {title}
-          </Text>
+          </Animated.Text>
           <Text numberOfLines={1} style={[styles.brandSub, { color: headerTextColor }]}>
             {subtitle}
           </Text>
         </View>
+        {isWeb ? (
+          <LanguageToggle tone={isWebLarge ? "light" : "dark"} />
+        ) : null}
       </View>
       <Animated.View
         pointerEvents="none"
@@ -145,14 +172,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   brandCopy: { flex: 1, minWidth: 0 },
-  brand: { color: colors.parchmentCard, fontSize: 17, fontWeight: "800" },
+  brand: { color: colors.parchmentCard, fontWeight: "800" },
   brandSub: {
     color: colors.parchmentCard,
     opacity: 0.75,
     fontSize: 9,
     fontWeight: "700",
     letterSpacing: 1.4,
-    marginTop: 2,
+    marginTop: 1,
   },
   border: {
     position: "absolute",

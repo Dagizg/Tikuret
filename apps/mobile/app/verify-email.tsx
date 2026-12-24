@@ -7,11 +7,13 @@ import { colors } from "@tikuret/design-tokens";
 import { PageStickyHeader } from "../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { useScrollHeader } from "../hooks/useScrollHeader";
+import { usePageContentPadding } from "../hooks/usePageContentPadding";
 import { ApiError, apiRequest } from "../services/api";
 
 export default function VerifyEmailScreen() {
   const { t } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [code, setCode] = useState("");
   const [devToken, setDevToken] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export default function VerifyEmailScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -110,7 +112,7 @@ export default function VerifyEmailScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 24, paddingTop: 4, paddingBottom: 32 },
+  content: { paddingTop: 4, paddingBottom: 32 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   card: { backgroundColor: colors.parchmentCard, borderRadius: 20, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 18 },
   copy: { color: colors.inkMuted, lineHeight: 21 },

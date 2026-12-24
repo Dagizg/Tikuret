@@ -16,6 +16,7 @@ import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetric
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { useResponsive } from "../../hooks/useResponsive";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
 import { modulesForTopic, type TopicCategory } from "../../lib/topicGrouping";
 import { apiRequest, isOffline } from "../../services/api";
 
@@ -23,6 +24,7 @@ export default function LearnScreen() {
   const { t, i18n } = useTranslation();
   const { isDesktop } = useResponsive();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [topics, setTopics] = useState<TopicCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export default function LearnScreen() {
       style={styles.safe}
     >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
@@ -126,7 +128,7 @@ export default function LearnScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 36 },
+  content: { paddingBottom: 36 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   offline: {
     color: colors.terracotta,

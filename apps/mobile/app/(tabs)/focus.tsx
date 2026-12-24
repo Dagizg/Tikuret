@@ -4,6 +4,7 @@ import {
   Animated,
   Easing,
   Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +22,7 @@ import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetric
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { useResponsive } from "../../hooks/useResponsive";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
 import { ApiError, apiRequest } from "../../services/api";
 
 type Session = {
@@ -38,10 +40,24 @@ type Session = {
 const durations = [5, 15, 25];
 type FocusTool = "focus" | "breathing" | "step";
 
+// Box breathing: 4 s in, 4 s hold, 4 s out, 4 s hold.
+const BOX_SIDE = 200;
+const BOX_PHASE_SECONDS = 4;
+const BOX_CYCLE_MS = BOX_PHASE_SECONDS * 4 * 1000;
+
+// One colour per box side: green for breathing in, amber for both holds,
+// blue for breathing out. Fill colours are see-through tints.
+const BREATH_PHASE_COLORS = [
+  { fill: "rgba(27, 122, 75, 0.14)", line: "#1B7A4B" },
+  { fill: "rgba(255, 138, 0, 0.16)", line: "#FF8A00" },
+  { fill: "rgba(47, 128, 237, 0.14)", line: "#2F80ED" },
+  { fill: "rgba(255, 138, 0, 0.16)", line: "#FF8A00" },
+] as const;
+
 export default function FocusScreen() {
   const { t } = useTranslation();
-  const { isLargeScreen: isWebLarge } = useResponsive();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [activeTool, setActiveTool] = useState<FocusTool>("focus");
   const [selectedDuration, setSelectedDuration] = useState(25);
   const [task, setTask] = useState("");
@@ -55,8 +71,8 @@ export default function FocusScreen() {
   const completedSessionId = useRef<string | null>(null);
   const [breathing, setBreathing] = useState(false);
   const [breathSecondsLeft, setBreathSecondsLeft] = useState(60);
-  const breathScale = useRef(new Animated.Value(1)).current;
-  const breathHaloScale = useRef(new Animated.Value(1)).current;
+  // One value drives the whole box: 0 to 1 over one 16 s cycle.
+  const breathLoop = useRef(new Animated.Value(0)).current;
   const [microTaskInput, setMicroTaskInput] = useState("");
   const [microTasks, setMicroTasks] = useState<
     Array<{ id: number; text: string; done: boolean }>
@@ -76,82 +92,70 @@ export default function FocusScreen() {
 
   useEffect(() => {
     if (!breathing) return;
-    if (breathSecondsLeft <= 0) {
-      setBreathing(false);
-      setBreathSecondsLeft(60);
-      return;
-    }
-    const timer = setTimeout(
-      () => setBreathSecondsLeft((seconds) => seconds - 1),
-      1000,
-    );
-    return () => clearTimeout(timer);
-  }, [breathing, breathSecondsLeft]);
+    // Count from the start time, so the text and the colours stay in step
+    // with the animation for the whole exercise.
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+      if (elapsed >= 60) {
+        setBreathing(false);
+        setBreathSecondsLeft(60);
+        return;
+      }
+      setBreathSecondsLeft(60 - elapsed);
+    }, 250);
+    return () => clearInterval(timer);
+  }, [breathing]);
 
   useEffect(() => {
     if (!breathing) {
-      breathScale.stopAnimation();
-      breathScale.setValue(1);
-      breathHaloScale.stopAnimation();
-      breathHaloScale.setValue(1);
+      breathLoop.stopAnimation();
+      breathLoop.setValue(0);
       return;
     }
 
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.parallel([
-          Animated.timing(breathScale, {
-            toValue: 1.2,
-            duration: 4000,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(breathHaloScale, {
-            toValue: 1.08,
-            duration: 4000,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.parallel([
-          Animated.delay(4000),
-          Animated.loop(
-            Animated.sequence([
-              Animated.timing(breathHaloScale, {
-                toValue: 1.12,
-                duration: 2000,
-                easing: Easing.inOut(Easing.ease),
-                useNativeDriver: true,
-              }),
-              Animated.timing(breathHaloScale, {
-                toValue: 1.08,
-                duration: 2000,
-                easing: Easing.inOut(Easing.ease),
-                useNativeDriver: true,
-              }),
-            ]),
-            { iterations: 2 },
-          ),
-        ]),
-        Animated.parallel([
-          Animated.timing(breathScale, {
-            toValue: 1,
-            duration: 4000,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(breathHaloScale, {
-            toValue: 1,
-            duration: 4000,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-        ]),
-      ]),
-    );
-    pulse.start();
-    return () => pulse.stop();
-  }, [breathHaloScale, breathScale, breathing]);
+    // Run the 16 s cycle again and again until the exercise ends.
+    let stopped = false;
+    const runCycle = () => {
+      if (stopped) return;
+      breathLoop.setValue(0);
+      Animated.timing(breathLoop, {
+        toValue: 1,
+        duration: BOX_CYCLE_MS,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished && !stopped) runCycle();
+      });
+    };
+    runCycle();
+    return () => {
+      stopped = true;
+      breathLoop.stopAnimation();
+    };
+  }, [breathLoop, breathing]);
+
+  // The circle fills the square on the first side, waits on the second side,
+  // empties on the third side and waits again on the last side.
+  const breathScale = breathLoop.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [1, 1.25, 1.25, 1, 1],
+    extrapolate: "clamp",
+  });
+  const breathHaloScale = breathLoop.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [1, 1.12, 1.12, 1, 1],
+    extrapolate: "clamp",
+  });
+  // The dot runs along the four sides of the square, one side per phase.
+  const breathDotX = breathLoop.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [0, BOX_SIDE, BOX_SIDE, 0, 0],
+  });
+  const breathDotY = breathLoop.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [0, 0, BOX_SIDE, BOX_SIDE, 0],
+  });
 
   useEffect(() => {
     apiRequest<Session[]>("/api/v1/focus-sessions")
@@ -200,13 +204,24 @@ export default function FocusScreen() {
     .padStart(2, "0")}:${(remaining % 60).toString().padStart(2, "0")}`;
   const progress = session ? remaining / (session.plannedDuration * 60) : 1;
   const breathElapsed = 60 - breathSecondsLeft;
+  const breathPhaseIndex = Math.floor(
+    (breathElapsed % (BOX_PHASE_SECONDS * 4)) / BOX_PHASE_SECONDS,
+  );
   const breathPhase = !breathing
     ? t("breathReady")
-    : breathElapsed % 12 < 4
+    : breathPhaseIndex === 0
       ? t("breatheIn")
-      : breathElapsed % 12 < 8
+      : breathPhaseIndex === 1
         ? t("holdGently")
-        : t("breatheOut");
+        : breathPhaseIndex === 2
+          ? t("breatheOut")
+          : t("holdBreath");
+  const breathPhaseSecondsLeft = breathing
+    ? BOX_PHASE_SECONDS - (breathElapsed % BOX_PHASE_SECONDS)
+    : 0;
+  const breathColor = breathing
+    ? BREATH_PHASE_COLORS[breathPhaseIndex]
+    : { fill: `${colors.forest}12`, line: colors.forest };
 
   const start = async () => {
     setBusy(true);
@@ -315,13 +330,13 @@ export default function FocusScreen() {
       style={styles.safe}
     >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
         <View style={styles.headerSpacer} />
-        <View style={isWebLarge ? styles.wrapLarge : undefined}>
+        <>
         <SabaeanDivider />
         <View style={styles.toolTabs}>
           <Pressable
@@ -429,7 +444,15 @@ export default function FocusScreen() {
               </Text>
             )}
             <View style={styles.timerWrap}>
-              <Svg width={164} height={164} viewBox="0 0 128 128">
+              <Svg
+                width={164}
+                height={164}
+                viewBox="0 0 128 128"
+                // On web the ring is turned with a CSS transform. The
+                // rotation / origin props would add a "transform-origin"
+                // attribute, which React rejects for SVG on the web.
+                style={Platform.OS === "web" ? styles.timerSvgWeb : undefined}
+              >
                 <Circle
                   cx="64"
                   cy="64"
@@ -448,8 +471,9 @@ export default function FocusScreen() {
                   strokeLinecap="round"
                   strokeDasharray={2 * Math.PI * 54}
                   strokeDashoffset={2 * Math.PI * 54 * (1 - progress)}
-                  rotation={-90}
-                  origin="64, 64"
+                  {...(Platform.OS === "web"
+                    ? {}
+                    : { rotation: -90, origin: "64, 64" })}
                 />
               </Svg>
               <View style={styles.timerCenter}>
@@ -546,20 +570,49 @@ export default function FocusScreen() {
             <Text style={styles.cardTitle}>{t("breathTitle")}</Text>
             <Text style={styles.cardCopy}>{t("breathCopy")}</Text>
             <View style={styles.breathingArea}>
-              <Animated.View
-                style={[
-                  styles.breathHalo,
-                  { transform: [{ scale: breathHaloScale }] },
-                ]}
-              />
-              <Animated.View
-                style={[
-                  styles.breathCircle,
-                  { transform: [{ scale: breathScale }] },
-                ]}
-              >
-                <Text style={styles.breathPhase}>{breathPhase}</Text>
-              </Animated.View>
+              <View style={styles.breathBox}>
+                <View pointerEvents="none" style={styles.breathBoxGuide} />
+                <Animated.View
+                  style={[
+                    styles.breathHalo,
+                    { transform: [{ scale: breathHaloScale }] },
+                  ]}
+                />
+                <Animated.View
+                  style={[
+                    styles.breathCircle,
+                    {
+                      backgroundColor: breathColor.fill,
+                      borderColor: breathColor.line,
+                      transform: [{ scale: breathScale }],
+                    },
+                  ]}
+                >
+                  <Text style={[styles.breathPhase, { color: breathColor.line }]}>
+                    {breathPhase}
+                  </Text>
+                  {breathing && breathPhaseSecondsLeft > 0 && (
+                    <Text style={styles.breathPhaseSeconds}>
+                      {breathPhaseSecondsLeft}
+                    </Text>
+                  )}
+                </Animated.View>
+                {breathing && (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.breathDot,
+                      {
+                        backgroundColor: breathColor.line,
+                        transform: [
+                          { translateX: breathDotX },
+                          { translateY: breathDotY },
+                        ],
+                      },
+                    ]}
+                  />
+                )}
+              </View>
               <Text style={styles.breathCountdown}>
                 {breathing
                   ? t("secondsRemaining", { count: breathSecondsLeft })
@@ -640,7 +693,7 @@ export default function FocusScreen() {
             )}
           </View>
         )}
-        </View>
+        </>
       </ScrollView>
       <PageStickyHeader scrollY={scrollY} title={t("focus")} />
     </SafeAreaView>
@@ -649,9 +702,8 @@ export default function FocusScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 36 },
+  content: { paddingBottom: 36 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
-  wrapLarge: { width: "100%", maxWidth: 680, alignSelf: "center" },
   subtitle: {
     color: colors.inkMuted,
     lineHeight: 22,
@@ -743,6 +795,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginVertical: 18,
   },
+  timerSvgWeb: { transform: [{ rotate: "-90deg" }] },
   timerCenter: { position: "absolute", alignItems: "center" },
   time: {
     fontSize: 31,
@@ -802,13 +855,43 @@ const styles = StyleSheet.create({
   },
   distraction: { color: colors.ink, marginTop: 8 },
   breathingArea: { alignItems: "center", paddingVertical: 20 },
+  breathBox: {
+    width: BOX_SIDE,
+    height: BOX_SIDE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  breathBoxGuide: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderWidth: 2,
+    borderColor: `${colors.forest}25`,
+    borderRadius: 28,
+  },
+  breathDot: {
+    position: "absolute",
+    top: -8,
+    left: -8,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 3,
+    borderColor: colors.parchmentCard,
+  },
+  breathPhaseSeconds: {
+    color: colors.inkMuted,
+    fontSize: 12,
+    fontWeight: "700",
+    marginTop: 2,
+  },
   breathCircle: {
     width: 112,
     height: 112,
     borderRadius: 56,
-    backgroundColor: colors.forestMuted,
     borderWidth: 2,
-    borderColor: colors.forest,
     alignItems: "center",
     justifyContent: "center",
     padding: 14,

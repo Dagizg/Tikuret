@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@tikuret/design-tokens";
 import { useResponsive } from "../hooks/useResponsive";
 import { TikuretLogo } from "./TikuretLogo";
+import { LanguageToggle } from "./LanguageToggle";
 import { WEB_PAGE_MAX_WIDTH, WEB_PAGE_PADDING } from "./webLayoutMetrics";
 import {
   STICKY_HEADER_BOTTOM_PADDING,
@@ -149,6 +150,11 @@ export function PageStickyHeader({
             {subtitle}
           </Text>
         </View>
+        {isWeb ? (
+          <View style={styles.rightAction}>
+            <LanguageToggle tone={isWebLarge ? "light" : "dark"} />
+          </View>
+        ) : null}
         {rightAction ? <View style={styles.rightAction}>{rightAction}</View> : null}
       </View>
       <Animated.View

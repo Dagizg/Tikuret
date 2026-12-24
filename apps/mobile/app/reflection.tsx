@@ -8,6 +8,7 @@ import { PageStickyHeader } from "../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../components/SabaeanDivider";
 import { useScrollHeader } from "../hooks/useScrollHeader";
+import { usePageContentPadding } from "../hooks/usePageContentPadding";
 import { ApiError, apiRequest, queueReflection } from "../services/api";
 
 type Reflection = {
@@ -26,6 +27,7 @@ function todayDate() {
 export default function ReflectionScreen() {
   const { t } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [mood, setMood] = useState<number | null>(null);
   const [proudOf, setProudOf] = useState("");
   const [challenges, setChallenges] = useState("");
@@ -90,7 +92,7 @@ export default function ReflectionScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -139,7 +141,7 @@ function Field({ label, value, onChangeText }: { label: string; value: string; o
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 38 },
+  content: { paddingBottom: 38 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   note: { color: colors.inkMuted, lineHeight: 22, marginTop: 10, marginBottom: 22 },
   label: { color: colors.ink, fontWeight: "700", marginBottom: 8 },

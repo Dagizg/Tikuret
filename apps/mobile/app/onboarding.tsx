@@ -8,6 +8,7 @@ import { PageStickyHeader } from "../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../components/SabaeanDivider";
 import { useScrollHeader } from "../hooks/useScrollHeader";
+import { usePageContentPadding } from "../hooks/usePageContentPadding";
 import { apiRequest, hasSession } from "../services/api";
 
 type Goal = { id: string; key: string; name: string; description: string | null };
@@ -16,6 +17,7 @@ type UserGoal = { goalId: string; priority: number };
 export default function OnboardingScreen() {
   const { t } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [goals, setGoals] = useState<Goal[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,7 +76,7 @@ export default function OnboardingScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
@@ -137,7 +139,7 @@ export default function OnboardingScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 24 },
+  content: { flexGrow: 1, paddingBottom: 24 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   progress: { height: 6, borderRadius: 3, backgroundColor: colors.parchmentSubtle, marginTop: 4, marginBottom: 24 },
   progressFill: { height: 6, width: "68%", borderRadius: 3, backgroundColor: colors.turquoise },

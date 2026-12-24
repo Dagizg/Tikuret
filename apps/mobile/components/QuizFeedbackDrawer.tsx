@@ -19,6 +19,9 @@ type Props = {
   correctAnswer?: string | null;
   busy?: boolean;
   onContinue: () => void;
+  // "drawer" slides up from the bottom on phones.
+  // "floating" flies in from the top and sits above the question content.
+  variant?: "drawer" | "floating";
 };
 
 export function QuizFeedbackDrawer({
@@ -28,16 +31,19 @@ export function QuizFeedbackDrawer({
   correctAnswer,
   busy,
   onContinue,
+  variant = "drawer",
 }: Props) {
   const { t } = useTranslation();
+  const isFloating = variant === "floating";
   const useNativeDriver = Platform.OS !== "web";
-  const translateY = useRef(new Animated.Value(540)).current;
+  const startOffset = isFloating ? -40 : 540;
+  const translateY = useRef(new Animated.Value(startOffset)).current;
   const backdrop = useRef(new Animated.Value(0)).current;
   const iconScale = useRef(new Animated.Value(0.6)).current;
 
   useEffect(() => {
     if (!visible) return;
-    translateY.setValue(540);
+    translateY.setValue(startOffset);
     backdrop.setValue(0);
     iconScale.setValue(0.6);
     const animation = Animated.parallel([
@@ -62,7 +68,7 @@ export function QuizFeedbackDrawer({
     ]);
     animation.start();
     return () => animation.stop();
-  }, [visible, translateY, backdrop, iconScale, useNativeDriver]);
+  }, [visible, translateY, backdrop, iconScale, useNativeDriver, startOffset]);
 
   if (!visible) return null;
 
@@ -70,23 +76,32 @@ export function QuizFeedbackDrawer({
   const body = isCorrect
     ? t("quizFeedbackAwesomeBody")
     : t("quizFeedbackCorrectionBody");
-  const accent = isCorrect ? colors.forest : colors.terracotta;
+  const accent = isCorrect ? colors.success : colors.danger;
+  const tint = isCorrect ? colors.successMuted : colors.dangerMuted;
+  const tintBorder = isCorrect ? colors.successBorder : colors.dangerBorder;
 
   return (
-    <View style={styles.root} pointerEvents="box-none">
-      <Animated.View style={[styles.backdrop, { opacity: backdrop }]} />
+    <View
+      style={isFloating ? styles.rootFloating : styles.root}
+      pointerEvents="box-none"
+    >
+      {!isFloating && (
+        <Animated.View style={[styles.backdrop, { opacity: backdrop }]} />
+      )}
       <Animated.View
         style={[
           styles.drawer,
+          { backgroundColor: tint, borderColor: tintBorder },
+          isFloating && styles.floating,
           { transform: [{ translateY }] },
         ]}
       >
-        <View style={styles.handle} />
+        {!isFloating && <View style={styles.handle} />}
         <View style={styles.headRow}>
           <View
             style={[
               styles.iconWrap,
-              { backgroundColor: isCorrect ? colors.forestMuted : colors.terracottaMuted },
+              { backgroundColor: tint },
             ]}
           >
             <Animated.View style={{ transform: [{ scale: iconScale }] }}>
@@ -121,9 +136,14 @@ export function QuizFeedbackDrawer({
         </View>
         <Text style={styles.body}>{body}</Text>
         {!isCorrect && correctAnswer ? (
-          <View style={styles.correctBox}>
-            <Text style={styles.correctLabel}>{t("correctAnswer")}</Text>
-            <Text style={styles.correctText}>{correctAnswer}</Text>
+          <View
+            style={[
+              styles.correctBox,
+              { backgroundColor: colors.successMuted },
+            ]}
+          >
+            <Text style={[styles.correctLabel, { color: colors.success }]}>{t("correctAnswer")}</Text>
+            <Text style={[styles.correctText, { color: colors.success }]}>{correctAnswer}</Text>
           </View>
         ) : null}
         {explanation ? (
@@ -162,6 +182,25 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: "rgba(22, 22, 20, 0.4)",
+  },
+  // In-flow card used on medium and large web views. It sits above the
+  // question in the scroll content, so the question stays visible.
+  rootFloating: {
+    width: "100%",
+    maxWidth: 640,
+    alignSelf: "center",
+    marginTop: 14,
+    zIndex: 4,
+  },
+  floating: {
+    borderRadius: 22,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 20,
+    shadowOpacity: 0.14,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
   },
   drawer: {
     backgroundColor: colors.parchmentCard,

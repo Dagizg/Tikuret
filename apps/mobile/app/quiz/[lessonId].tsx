@@ -12,6 +12,8 @@ import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetric
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { OfflineBanner } from "../../components/OfflineBanner";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
+import { useResponsive } from "../../hooks/useResponsive";
 import {
   ApiError,
   apiRequest,
@@ -83,9 +85,15 @@ function isNetworkFailure(error: unknown) {
 }
 
 export default function QuizScreen() {
-  const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
+  const { lessonId, lessonSlug } = useLocalSearchParams<{
+    lessonId: string;
+    lessonSlug?: string;
+  }>();
   const { t, i18n } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
+  const { isWeb, isTablet, isDesktop } = useResponsive();
+  const isWebLarge = isWeb && (isTablet || isDesktop);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [attempt, setAttempt] = useState<{ id: string; offline: boolean } | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
@@ -318,6 +326,27 @@ export default function QuizScreen() {
     await advance();
   };
 
+  const feedbackDrawer = (variant: "drawer" | "floating") =>
+    current && currentFeedback ? (
+      <QuizFeedbackDrawer
+        visible={feedbackOpen}
+        variant={variant}
+        isCorrect={currentFeedback.isCorrect}
+        explanation={quiz?.configuration.showExplanations ? currentFeedback.explanation : null}
+        correctAnswer={
+          currentFeedback.isCorrect
+            ? null
+            : current.options
+                .filter((option) => currentFeedback.correctOptionIds?.includes(option.id))
+                .map((option) => option.translation?.label ?? "")
+                .filter(Boolean)
+                .join(", ")
+        }
+        busy={busy}
+        onContinue={() => void continueFromFeedback()}
+      />
+    ) : null;
+
   const restart = () => {
     setAttempt(null);
     setResult(null);
@@ -332,7 +361,7 @@ export default function QuizScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
@@ -361,6 +390,8 @@ export default function QuizScreen() {
             </View>
             <View style={styles.track}><View style={[styles.fill, { width: `${progress}%` }]} /></View>
             {attempt.offline && <Text style={styles.note}>{t("quizOfflineNote")}</Text>}
+
+            {isWebLarge && feedbackOpen && feedbackDrawer("floating")}
 
             <View style={styles.questionCard}>
               <View style={styles.questionHead}>
@@ -462,8 +493,8 @@ export default function QuizScreen() {
               style={styles.primary}
               onPress={() =>
                 router.replace({
-                  pathname: "/lesson/[id]",
-                  params: { id: lessonId, stage: "reflection" },
+                  pathname: "/lesson/[slug]",
+                  params: { slug: lessonSlug || lessonId, stage: "reflection" },
                 })
               }
             >
@@ -478,24 +509,7 @@ export default function QuizScreen() {
           );
         })()}
       </ScrollView>
-      {quiz && attempt && current && currentFeedback && feedbackOpen && (
-        <QuizFeedbackDrawer
-          visible={feedbackOpen}
-          isCorrect={currentFeedback.isCorrect}
-          explanation={quiz.configuration.showExplanations ? currentFeedback.explanation : null}
-          correctAnswer={
-            currentFeedback.isCorrect
-              ? null
-              : current.options
-                  .filter((option) => currentFeedback.correctOptionIds?.includes(option.id))
-                  .map((option) => option.translation?.label ?? "")
-                  .filter(Boolean)
-                  .join(", ")
-          }
-          busy={busy}
-          onContinue={() => void continueFromFeedback()}
-        />
-      )}
+      {!isWebLarge && quiz && attempt && feedbackOpen && feedbackDrawer("drawer")}
       <PageStickyHeader
         scrollY={scrollY}
         title={quiz?.title ?? t("quiz")}
@@ -521,7 +535,7 @@ function questionTypeLabel(type: Question["questionType"], t: (key: string) => s
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 44 },
+  content: { paddingBottom: 44 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   loading: { marginTop: 40 },
   error: { color: colors.terracotta, marginTop: 12, marginBottom: 12, lineHeight: 20 },

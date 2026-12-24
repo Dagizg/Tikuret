@@ -40,6 +40,13 @@ export const colors = {
   terracottaBorder: "#A9C8E6",
   ink: palette.neutral100,
   inkMuted: "#5E5A70",
+  // Answer feedback: green for a right answer, red for a wrong answer.
+  success: "#1B7A4B",
+  successMuted: "#E6F4EC",
+  successBorder: "#A6D8BB",
+  danger: "#B23A2E",
+  dangerMuted: "#FBEBE8",
+  dangerBorder: "#E9B8B0",
   white: palette.neutral10,
   supportingNeutral: palette.neutral20,
   logoPurple: palette.primary100,

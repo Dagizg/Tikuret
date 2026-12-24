@@ -11,10 +11,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { lessonUrlSlug } from "@tikuret/contracts";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
 import { ApiError, apiRequest } from "../../services/api";
 
 type LibraryItem = {
@@ -47,6 +49,7 @@ export default function LibraryCategoryScreen() {
   const { type } = useLocalSearchParams<{ type: string }>();
   const { t, i18n } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [attempts, setAttempts] = useState<ReflectionAttempt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,7 +114,7 @@ export default function LibraryCategoryScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
@@ -171,8 +174,11 @@ export default function LibraryCategoryScreen() {
                 style={styles.card}
                 onPress={() =>
                   router.push({
-                    pathname: "/lesson/[id]",
-                    params: { id: item.lessonId, stage: item.stage },
+                    pathname: "/lesson/[slug]",
+                    params: {
+                      slug: lessonUrlSlug(item.lessonTitle, item.lessonSlug),
+                      stage: item.stage,
+                    },
                   })
                 }
               >
@@ -206,7 +212,7 @@ export default function LibraryCategoryScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 36 },
+  content: { paddingBottom: 36 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   error: { color: colors.terracotta, marginBottom: 12 },
   empty: { color: colors.inkMuted, lineHeight: 23, marginTop: 12 },

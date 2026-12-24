@@ -11,10 +11,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { moduleUrlSlug } from "@tikuret/contracts";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
 import { ApiError, apiRequest } from "../../services/api";
 
 type Dimension = {
@@ -40,7 +42,7 @@ type Results = {
   goals: Array<{ key: string; name: string }>;
   recommendations: Array<{
     reason: string;
-    module: { id: string; title: string };
+    module: { id: string; slug: string; title: string };
   }>;
   guidance: {
     title: string;
@@ -55,6 +57,7 @@ export default function ReflectionResultScreen() {
   const { attemptId } = useLocalSearchParams<{ attemptId: string }>();
   const { t, i18n } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [results, setResults] = useState<Results | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +92,7 @@ export default function ReflectionResultScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
@@ -173,8 +176,13 @@ export default function ReflectionResultScreen() {
                   style={styles.recommendation}
                   onPress={() =>
                     router.push({
-                      pathname: "/module/[id]",
-                      params: { id: recommendation.module.id },
+                      pathname: "/module/[slug]",
+                      params: {
+                        slug: moduleUrlSlug(
+                          recommendation.module.title,
+                          recommendation.module.slug,
+                        ),
+                      },
                     })
                   }
                 >
@@ -224,7 +232,7 @@ function Bullet({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 44 },
+  content: { paddingBottom: 44 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   loader: { marginTop: 40 },
   error: {

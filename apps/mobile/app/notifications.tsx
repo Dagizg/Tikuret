@@ -18,6 +18,7 @@ import { PageStickyHeader } from "../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../components/SabaeanDivider";
 import { useScrollHeader } from "../hooks/useScrollHeader";
+import { usePageContentPadding } from "../hooks/usePageContentPadding";
 import { ApiError, apiRequest } from "../services/api";
 import {
   insideQuietHours,
@@ -86,6 +87,7 @@ async function scheduleLocalReminders(preferences: Preference[]) {
 export default function NotificationSettingsScreen() {
   const { t, i18n } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [preferences, setPreferences] = useState<Preference[]>([]);
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -180,7 +182,7 @@ export default function NotificationSettingsScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >

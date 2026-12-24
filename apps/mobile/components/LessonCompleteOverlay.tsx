@@ -29,14 +29,25 @@ type StarSpec = {
 const STAR_PATH =
   "M12 1.8l3.1 6.3 6.9 1-5 4.9 1.2 6.9L12 17.7l-6.2 3.2 1.2-6.9-5-4.9 6.9-1z";
 
+// Bright star colours, chosen to stand out against the light overlay.
+const STAR_COLORS = {
+  orange: "#FF8A00",
+  red: "#E5383B",
+  turquoise: "#08BBB3",
+  blue: "#2F80ED",
+  purple: "#7B2FF2",
+  pink: "#FF3D9A",
+  amber: "#FFC400",
+};
+
 const STARS: StarSpec[] = [
-  { x: 16, y: 24, size: 34, delay: 300, color: colors.antiqueGold, rotation: -18 },
-  { x: 192, y: 18, size: 42, delay: 420, color: colors.terracottaLight, rotation: 16 },
-  { x: 22, y: 130, size: 24, delay: 540, color: colors.terracotta, rotation: 10 },
-  { x: 206, y: 124, size: 30, delay: 660, color: colors.antiqueGold, rotation: -12 },
-  { x: 54, y: 196, size: 28, delay: 780, color: colors.antiqueGold, rotation: 22 },
-  { x: 178, y: 194, size: 22, delay: 900, color: colors.forestLight, rotation: -8 },
-  { x: 108, y: 4, size: 20, delay: 1020, color: colors.terracottaLight, rotation: 8 },
+  { x: 16, y: 24, size: 34, delay: 300, color: STAR_COLORS.amber, rotation: -18 },
+  { x: 192, y: 18, size: 42, delay: 420, color: STAR_COLORS.turquoise, rotation: 16 },
+  { x: 22, y: 130, size: 24, delay: 540, color: STAR_COLORS.blue, rotation: 10 },
+  { x: 206, y: 124, size: 30, delay: 660, color: STAR_COLORS.orange, rotation: -12 },
+  { x: 54, y: 196, size: 28, delay: 780, color: STAR_COLORS.pink, rotation: 22 },
+  { x: 178, y: 194, size: 22, delay: 900, color: STAR_COLORS.purple, rotation: -8 },
+  { x: 108, y: 4, size: 20, delay: 1020, color: STAR_COLORS.red, rotation: 8 },
 ];
 
 export function LessonCompleteOverlay({ visible, onDone }: Props) {

@@ -8,12 +8,14 @@ import { PageStickyHeader } from "../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { useResponsive } from "../hooks/useResponsive";
 import { useScrollHeader } from "../hooks/useScrollHeader";
+import { usePageContentPadding } from "../hooks/usePageContentPadding";
 import { ApiError, apiRequest } from "../services/api";
 
 export default function ForgotPasswordScreen() {
   const { t } = useTranslation();
   const { isLargeScreen: isWebLarge } = useResponsive();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [step, setStep] = useState<"request" | "reset" | "done">("request");
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
@@ -71,7 +73,7 @@ export default function ForgotPasswordScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -156,7 +158,7 @@ export default function ForgotPasswordScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 24, paddingTop: 4, paddingBottom: 32 },
+  content: { paddingTop: 4, paddingBottom: 32 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   card: { backgroundColor: colors.parchmentCard, borderRadius: 20, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 18 },
   cardLarge: { width: "100%", maxWidth: 520, alignSelf: "center", padding: 28 },

@@ -18,6 +18,7 @@ import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../components/SabaeanDivider";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { useScrollHeader } from "../hooks/useScrollHeader";
+import { usePageContentPadding } from "../hooks/usePageContentPadding";
 import { ApiError, apiRequest, queueHabitEntry } from "../services/api";
 
 type HabitEntry = { id: string; entryDate: string; completedAt: string; notes: string | null };
@@ -51,6 +52,7 @@ function isNetworkFailure(error: unknown) {
 export default function HabitsScreen() {
   const { t, i18n } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -157,7 +159,7 @@ export default function HabitsScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -273,7 +275,7 @@ export default function HabitsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 44 },
+  content: { paddingBottom: 44 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   lead: { color: colors.inkMuted, lineHeight: 21, marginTop: 12 },
   loading: { marginTop: 30 },

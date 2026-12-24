@@ -55,6 +55,28 @@ export function nextLessonStage(
   return getLessonStages(hasQuiz).find((stage) => !completedStages.includes(stage)) ?? null;
 }
 
+function readableUrlSlug(value: string | null | undefined): string {
+  return (value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+export function moduleUrlSlug(
+  title: string | null | undefined,
+  fallback?: string | null,
+): string {
+  return readableUrlSlug(title) || readableUrlSlug(fallback);
+}
+
+export function lessonUrlSlug(
+  title: string | null | undefined,
+  fallback?: string | null,
+): string {
+  return readableUrlSlug(title) || readableUrlSlug(fallback);
+}
+
 export const contentLocales = ["am", "en"] as const;
 export type ContentLocale = (typeof contentLocales)[number];
 

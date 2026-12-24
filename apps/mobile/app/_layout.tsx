@@ -12,11 +12,12 @@ import { colors } from "@tikuret/design-tokens";
 import { useResponsive } from "../hooks/useResponsive";
 import { WebSidebar } from "../components/WebSidebar";
 import { WEB_PAGE_MAX_WIDTH, WEB_PAGE_PADDING } from "../components/webLayoutMetrics";
+import { loadSavedLanguage, savedLanguage } from "../services/language";
 
 i18next.use(initReactI18next).init({
   compatibilityJSON: "v4",
   resources: { am: { translation: am }, en: { translation: en } },
-  lng: "am",
+  lng: savedLanguage() ?? "am",
   fallbackLng: "en",
   interpolation: { escapeValue: false },
 });
@@ -57,6 +58,16 @@ export default function RootLayout() {
   const expanded = size === "desktop";
 
   useEffect(() => {
+    void loadSavedLanguage()
+      .then((language) => {
+        if (language && language !== i18next.language) {
+          void i18next.changeLanguage(language);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     void syncOfflineChanges().catch(() => undefined);
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") void syncOfflineChanges().catch(() => undefined);
@@ -70,20 +81,14 @@ export default function RootLayout() {
     if (document.getElementById(styleId)) return;
     const style = document.createElement("style");
     style.id = styleId;
+    // react-native-web renders every ScrollView as a div with the
+    // "WebkitOverflowScrolling" class. The content wrapper is its first child.
+    // Only the content wrapper changes here, so the page frame and the
+    // scrollbar stay the same.
     style.textContent = `
-      div[style*="overflow: auto"] > div,
-      div[style*="overflow: scroll"] > div,
-      div[style*="overflow:auto"] > div,
-      div[style*="overflow:scroll"] > div {
-        padding-left: 48px !important;
-        padding-right: 48px !important;
-        box-sizing: border-box !important;
-      }
       @media (min-width: 768px) and (max-width: 1023px) {
-        div[style*="overflow: auto"] > div,
-        div[style*="overflow: scroll"] > div,
-        div[style*="overflow:auto"] > div,
-        div[style*="overflow:scroll"] > div {
+        div[class*="r-WebkitOverflowScrolling"] > div {
+          width: 100% !important;
           max-width: ${WEB_PAGE_MAX_WIDTH.tablet}px !important;
           margin-left: auto !important;
           margin-right: auto !important;
@@ -93,10 +98,8 @@ export default function RootLayout() {
         }
       }
       @media (min-width: 1024px) {
-        div[style*="overflow: auto"] > div,
-        div[style*="overflow: scroll"] > div,
-        div[style*="overflow:auto"] > div,
-        div[style*="overflow:scroll"] > div {
+        div[class*="r-WebkitOverflowScrolling"] > div {
+          width: 100% !important;
           max-width: ${WEB_PAGE_MAX_WIDTH.desktop}px !important;
           margin-left: auto !important;
           margin-right: auto !important;

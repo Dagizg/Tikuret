@@ -8,6 +8,7 @@ import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetric
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { useResponsive } from "../../hooks/useResponsive";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
 import { apiRequest } from "../../services/api";
 
 type Progress = {
@@ -24,6 +25,7 @@ export default function ProgressScreen() {
   const { t, i18n } = useTranslation();
   const { isDesktop } = useResponsive();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,7 +54,7 @@ export default function ProgressScreen() {
       edges={["top", "left", "right", "bottom"]}
       style={styles.safe}
     >
-      <ScrollView contentContainerStyle={styles.content} onScroll={onScroll} scrollEventThrottle={16}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]} onScroll={onScroll} scrollEventThrottle={16}>
         <View style={styles.headerSpacer} />
         <SabaeanDivider />
         {loading && <ActivityIndicator color={colors.forest} />}
@@ -90,7 +92,7 @@ export default function ProgressScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 36 },
+  content: { paddingBottom: 36 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   error: { color: colors.terracotta },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 12 },

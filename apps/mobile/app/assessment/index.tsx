@@ -12,11 +12,13 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { moduleUrlSlug } from "@tikuret/contracts";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { OfflineBanner } from "../../components/OfflineBanner";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
 import { ApiError, apiRequest } from "../../services/api";
 
 type Translation = { locale: string; title?: string; questionText?: string; label?: string; description?: string | null };
@@ -64,7 +66,10 @@ type Results = {
   context: Record<string, { optionKey: string | null; label: string | null; skipped: boolean }>;
   strengths: string[];
   goals: Array<{ key: string; name: string }>;
-  recommendations: Array<{ reason: string; module: { id: string; title: string } }>;
+  recommendations: Array<{
+    reason: string;
+    module: { id: string; slug: string; title: string };
+  }>;
   guidance: { title: string; body: string; professional: string; urgent: string };
   disclaimer: string;
 };
@@ -81,6 +86,7 @@ function flattenQuestions(assessment: Assessment) {
 export default function AssessmentScreen() {
   const { t, i18n } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const locale = i18n.language === "en" ? "en" : "am";
   const [phase, setPhase] = useState<"loading" | "intro" | "questions" | "results" | "guardian" | "unavailable">("loading");
   const [assessment, setAssessment] = useState<Assessment | null>(null);
@@ -283,7 +289,7 @@ export default function AssessmentScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -473,7 +479,17 @@ export default function AssessmentScreen() {
               <Pressable
                 key={recommendation.module.id}
                 style={styles.recommendation}
-                onPress={() => router.push({ pathname: "/module/[id]", params: { id: recommendation.module.id } })}
+                onPress={() =>
+                  router.push({
+                    pathname: "/module/[slug]",
+                    params: {
+                      slug: moduleUrlSlug(
+                        recommendation.module.title,
+                        recommendation.module.slug,
+                      ),
+                    },
+                  })
+                }
               >
                 <Text style={styles.recommendationTitle}>{recommendation.module.title}</Text>
                 <Text style={styles.copy}>{recommendation.reason}</Text>
@@ -513,7 +529,7 @@ function Bullet({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 44 },
+  content: { paddingBottom: 44 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   loader: { marginTop: 40 },
   error: { color: colors.terracotta, marginTop: 12, marginBottom: 12, lineHeight: 20 },

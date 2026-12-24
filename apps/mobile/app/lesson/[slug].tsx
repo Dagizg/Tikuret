@@ -17,14 +17,21 @@ import {
   getLessonStages,
   isLessonStageUnlocked,
   lessonStageNames,
+  lessonUrlSlug,
   type LessonStage,
 } from "@tikuret/contracts";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
+import {
+  WEB_PAGE_MAX_WIDTH,
+  WEB_PAGE_PADDING,
+} from "../../components/webLayoutMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { BookmarkButton } from "../../components/BookmarkButton";
 import { LessonCompleteOverlay } from "../../components/LessonCompleteOverlay";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
+import { useResponsive } from "../../hooks/useResponsive";
 import {
   ApiError,
   apiRequest,
@@ -82,13 +89,16 @@ type ModuleLesson = {
 type ModuleLessons = { lessons: ModuleLesson[] };
 
 export default function LessonScreen() {
-  const { id, stage: rawStage } = useLocalSearchParams<{
-    id: string;
+  const { slug: id, stage: rawStage } = useLocalSearchParams<{
+    slug: string;
     stage?: string;
   }>();
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
+  const { isWeb, isTablet, isDesktop } = useResponsive();
+  const isWebLarge = isWeb && (isTablet || isDesktop);
   const stageParam = Array.isArray(rawStage) ? rawStage[0] : rawStage;
   const stage = lessonStageNames.find((item) => item === stageParam) ?? "reading";
   const stageTitle =
@@ -176,14 +186,15 @@ export default function LessonScreen() {
   }, [lesson?.module.id, i18n.language, sequenceRetry, t]);
 
   const completeStage = async (completedStage: LessonStage) => {
-    if (!id) return;
+    if (!lesson) return;
+    const lessonId = lesson.id;
     setBusy(true);
     setError(null);
     const reflectionValue = completedStage === "reflection"
       ? reflectionText.trim()
       : undefined;
     try {
-      await apiRequest(`/api/v1/progress/lessons/${id}/stages/${completedStage}/complete`, {
+      await apiRequest(`/api/v1/progress/lessons/${lessonId}/stages/${completedStage}/complete`, {
         method: "POST",
         ...(reflectionValue !== undefined
           ? { body: JSON.stringify({ reflection: reflectionValue }) }
@@ -213,7 +224,7 @@ export default function LessonScreen() {
       return true;
     } catch (requestError) {
       if (requestError instanceof TypeError) {
-        await queueLessonStage(id, completedStage, reflectionValue);
+        await queueLessonStage(lessonId, completedStage, reflectionValue);
         setOffline(true);
         setStageQueued(true);
         setLesson((current) =>
@@ -257,11 +268,11 @@ export default function LessonScreen() {
   };
 
   const toggleBookmark = async () => {
-    if (!id || !lesson) return;
+    if (!lesson) return;
     setBusy(true);
     setError(null);
     try {
-      await apiRequest(`/api/v1/lessons/${id}/bookmark`, {
+      await apiRequest(`/api/v1/lessons/${lesson.id}/bookmark`, {
         method: lesson.bookmarked ? "DELETE" : "PUT",
       });
       setLesson({ ...lesson, bookmarked: !lesson.bookmarked });
@@ -279,7 +290,7 @@ export default function LessonScreen() {
   const toggleContentBookmark = async (
     type: "TAKEAWAY" | "BRAIN_HACK" | "REFLECTION",
   ) => {
-    if (!id || !lesson) return;
+    if (!lesson) return;
     setBusy(true);
     setError(null);
     const current = {
@@ -288,7 +299,7 @@ export default function LessonScreen() {
       REFLECTION: lesson.contentBookmarks?.REFLECTION ?? false,
     };
     try {
-      await apiRequest(`/api/v1/lessons/${id}/content-bookmarks/${type}`, {
+      await apiRequest(`/api/v1/lessons/${lesson.id}/content-bookmarks/${type}`, {
         method: current[type] ? "DELETE" : "PUT",
       });
       setLesson((existing) =>
@@ -351,8 +362,11 @@ export default function LessonScreen() {
     if (!saved) return;
     if (stage === "reading") {
       router.replace({
-        pathname: "/lesson/[id]",
-        params: { id: lesson.id, stage: "takeaway" },
+        pathname: "/lesson/[slug]",
+        params: {
+          slug: lessonUrlSlug(lesson.translation?.title, lesson.slug),
+          stage: "takeaway",
+        },
       });
     } else if (stage === "takeaway") {
       setAfterComplete(hasQuiz ? "quiz" : "reflection");
@@ -370,17 +384,39 @@ export default function LessonScreen() {
     if (next === "quiz") {
       router.replace({
         pathname: "/quiz/[lessonId]",
-        params: { lessonId: lesson.id },
+        params: {
+          lessonId: lesson.id,
+          lessonSlug: lessonUrlSlug(lesson.translation?.title, lesson.slug),
+        },
       });
     } else if (next === "reflection") {
       router.replace({
-        pathname: "/lesson/[id]",
-        params: { id: lesson.id, stage: "reflection" },
+        pathname: "/lesson/[slug]",
+        params: {
+          slug: lessonUrlSlug(lesson.translation?.title, lesson.slug),
+          stage: "reflection",
+        },
       });
-    } else if (router.canGoBack()) {
-      router.back();
     } else {
-      router.replace("/(tabs)/learn");
+      // Go on with the next lesson of the same module instead of leaving.
+      const ordered = [...(moduleLessons ?? [])].sort(
+        (a, b) => a.order - b.order,
+      );
+      const currentIndex = ordered.findIndex((item) => item.id === lesson.id);
+      const nextLesson = currentIndex >= 0 ? ordered[currentIndex + 1] : undefined;
+      if (nextLesson) {
+        router.replace({
+          pathname: "/lesson/[slug]",
+          params: {
+            slug: lessonUrlSlug(nextLesson.translation?.title, nextLesson.slug),
+            stage: "reading",
+          },
+        });
+      } else if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace("/(tabs)/learn");
+      }
     }
   };
   const goBack = () => {
@@ -434,7 +470,7 @@ export default function LessonScreen() {
         </View>
       )}
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         keyboardShouldPersistTaps="handled"
         onScroll={onScroll}
         scrollEventThrottle={16}
@@ -565,7 +601,22 @@ export default function LessonScreen() {
         )}
       </ScrollView>
       {lesson && (
-        <View style={styles.footer}>
+        <View
+          style={[
+            styles.footer,
+            { paddingHorizontal: pagePadding },
+            isWebLarge && {
+              width: "100%" as const,
+              maxWidth: isDesktop
+                ? WEB_PAGE_MAX_WIDTH.desktop
+                : WEB_PAGE_MAX_WIDTH.tablet,
+              alignSelf: "center" as const,
+              paddingHorizontal: isDesktop
+                ? WEB_PAGE_PADDING.desktop
+                : WEB_PAGE_PADDING.tablet,
+            },
+          ]}
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityState={{
@@ -711,7 +762,7 @@ function ContentBlock({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 32 },
+  content: { paddingBottom: 32 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   topBar: {
     position: "absolute",
@@ -893,7 +944,6 @@ const styles = StyleSheet.create({
   },
   secondaryText: { color: colors.forest, fontWeight: "800" },
   footer: {
-    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 12,
     backgroundColor: colors.supportingNeutral,

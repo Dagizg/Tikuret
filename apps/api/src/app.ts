@@ -12,6 +12,8 @@ import {
   lessonStageNames,
   moduleCardFlowInputSchema,
   moduleFlowCardSchema,
+  lessonUrlSlug,
+  moduleUrlSlug,
   normalizeModuleCard,
   nextLessonStage,
   registerSchema,
@@ -1235,12 +1237,59 @@ app.get("/api/v1/modules", async (c) => {
 
 app.get("/api/v1/modules/:id", async (c) => {
   const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
-  const module = await prisma.learningModule.findFirst({
-    where: {
-      id: c.req.param("id"),
-      status: "PUBLISHED",
-      course: { status: "PUBLISHED" },
-    },
+  const requested = c.req.param("id").trim();
+  const publishedModuleWhere = {
+    status: "PUBLISHED" as const,
+    course: { status: "PUBLISHED" as const },
+  };
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      requested,
+    );
+  let moduleId = isUuid
+    ? (
+        await prisma.learningModule.findFirst({
+          where: { id: requested, ...publishedModuleWhere },
+          select: { id: true },
+        })
+      )?.id
+    : undefined;
+  if (!moduleId) {
+    moduleId = (
+      await prisma.learningModule.findFirst({
+        where: { slug: requested, ...publishedModuleWhere },
+        select: { id: true },
+      })
+    )?.id;
+  }
+  if (!moduleId) {
+    const requestedSlug = moduleUrlSlug(requested);
+    if (requestedSlug) {
+      const candidates = await prisma.learningModule.findMany({
+        where: publishedModuleWhere,
+        orderBy: { order: "asc" },
+        select: {
+          id: true,
+          slug: true,
+          translations: { select: { locale: true, title: true } },
+        },
+      });
+      moduleId = candidates.find((candidate) => {
+        const englishTitle = candidate.translations.find(
+          (translation) => translation.locale === "en",
+        )?.title;
+        const readableSlugs = [
+          englishTitle,
+          ...candidate.translations.map((translation) => translation.title),
+          candidate.slug,
+        ].map((value) => moduleUrlSlug(value));
+        return readableSlugs.includes(requestedSlug);
+      })?.id;
+    }
+  }
+  const module = moduleId
+    ? await prisma.learningModule.findFirst({
+    where: { id: moduleId },
     include: {
       translations: true,
       topics: {
@@ -1259,7 +1308,8 @@ app.get("/api/v1/modules/:id", async (c) => {
         },
       },
     },
-  });
+  })
+    : null;
   if (!module)
     return c.json({ error: "NOT_FOUND", message: "Module not found." }, 404);
   const userId = await authenticate(c);
@@ -1349,19 +1399,71 @@ app.get("/api/v1/modules/:id", async (c) => {
   });
 });
 
-app.get("/api/v1/lessons/:id", async (c) => {
-  const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
-  const lesson = await prisma.lesson.findFirst({
-    where: {
-      OR: [{ id: c.req.param("id") }, { slug: c.req.param("id") }],
-      status: "PUBLISHED",
-      module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
-    },
-    include: {
-      translations: true,
-      module: { select: { id: true, slug: true, translations: true } },
+const publishedLessonWhere = {
+  status: "PUBLISHED" as const,
+  module: { status: "PUBLISHED" as const, course: { status: "PUBLISHED" as const } },
+};
+
+// Lessons can be addressed by UUID, database slug, or a readable name built
+// from the lesson title, for example "improve_time_awareness".
+async function resolveLessonId(requestedPath: string): Promise<string | null> {
+  const requested = requestedPath.trim();
+  if (!requested) return null;
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      requested,
+    );
+  if (isUuid) {
+    const byId = await prisma.lesson.findFirst({
+      where: { id: requested, ...publishedLessonWhere },
+      select: { id: true },
+    });
+    if (byId) return byId.id;
+  }
+  const bySlug = await prisma.lesson.findFirst({
+    where: { slug: requested, ...publishedLessonWhere },
+    select: { id: true },
+  });
+  if (bySlug) return bySlug.id;
+  const readable = lessonUrlSlug(requested);
+  if (!readable) return null;
+  const candidates = await prisma.lesson.findMany({
+    where: publishedLessonWhere,
+    orderBy: { order: "asc" },
+    select: {
+      id: true,
+      slug: true,
+      translations: { select: { locale: true, title: true } },
     },
   });
+  return (
+    candidates.find((candidate) => {
+      const englishTitle = candidate.translations.find(
+        (translation) => translation.locale === "en",
+      )?.title;
+      return [
+        englishTitle,
+        ...candidate.translations.map((translation) => translation.title),
+        candidate.slug,
+      ]
+        .map((value) => lessonUrlSlug(value))
+        .includes(readable);
+    })?.id ?? null
+  );
+}
+
+app.get("/api/v1/lessons/:id", async (c) => {
+  const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
+  const lessonId = await resolveLessonId(c.req.param("id"));
+  const lesson = lessonId
+    ? await prisma.lesson.findFirst({
+        where: { id: lessonId },
+        include: {
+          translations: true,
+          module: { select: { id: true, slug: true, translations: true } },
+        },
+      })
+    : null;
   if (!lesson)
     return c.json({ error: "NOT_FOUND", message: "Lesson not found." }, 404);
   const userId = await authenticate(c);
@@ -1406,14 +1508,13 @@ app.get("/api/v1/lessons/:id", async (c) => {
 
 app.get("/api/v1/lessons/:id/content", async (c) => {
   const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
-  const lesson = await prisma.lesson.findFirst({
-    where: {
-      OR: [{ id: c.req.param("id") }, { slug: c.req.param("id") }],
-      status: "PUBLISHED",
-      module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
-    },
-    include: { translations: true },
-  });
+  const lessonId = await resolveLessonId(c.req.param("id"));
+  const lesson = lessonId
+    ? await prisma.lesson.findFirst({
+        where: { id: lessonId },
+        include: { translations: true },
+      })
+    : null;
   if (!lesson)
     return c.json({ error: "NOT_FOUND", message: "Lesson not found." }, 404);
   return c.json({
@@ -1425,14 +1526,12 @@ app.get("/api/v1/lessons/:id/content", async (c) => {
 
 app.get("/api/v1/lessons/:id/quiz", async (c) => {
   const { locale } = localeQuery.parse({ locale: c.req.query("locale") });
-  const quiz = await prisma.quiz.findFirst({
+  const lessonId = await resolveLessonId(c.req.param("id"));
+  const quiz = lessonId
+    ? await prisma.quiz.findFirst({
     where: {
       status: "PUBLISHED",
-      lesson: {
-        OR: [{ id: c.req.param("id") }, { slug: c.req.param("id") }],
-        status: "PUBLISHED",
-        module: { status: "PUBLISHED", course: { status: "PUBLISHED" } },
-      },
+      lessonId,
     },
     orderBy: { version: "desc" },
     include: {
@@ -1447,7 +1546,8 @@ app.get("/api/v1/lessons/:id/quiz", async (c) => {
         },
       },
     },
-  });
+  })
+    : null;
   if (!quiz)
     return c.json(
       {

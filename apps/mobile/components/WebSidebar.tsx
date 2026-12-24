@@ -49,9 +49,7 @@ export function WebSidebar({ expanded }: Props) {
   return (
     <View style={[styles.container, expanded ? styles.expanded : styles.rail]}>
       <View style={styles.brand}>
-        <View style={styles.brandMark}>
-          <TikuretLogo width={32} height={32} color={colors.parchmentCard} symbolOnly />
-        </View>
+        <TikuretLogo width={40} height={40} color={colors.forest} symbolOnly />
         {expanded && (
           <Text numberOfLines={1} style={styles.brandName}>
             Tikuret
@@ -110,14 +108,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: colors.parchmentBorder,
-  },
-  brandMark: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    backgroundColor: colors.forest,
-    alignItems: "center",
-    justifyContent: "center",
   },
   brandLetter: { color: colors.parchmentCard, fontWeight: "800", fontSize: 24 },
   brandName: { color: colors.ink, fontWeight: "800", fontSize: 22 },

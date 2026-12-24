@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   Stack,
   useFocusEffect,
@@ -23,16 +23,25 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
+import Svg, { Path } from "react-native-svg";
 import { colors } from "@tikuret/design-tokens";
 import {
   getLessonStages,
   isLessonStageUnlocked,
+  lessonUrlSlug,
   nextLessonStage,
   type LessonStage,
   type ModuleCardType,
 } from "@tikuret/contracts";
 import { ModuleThumbnail } from "../../components/ModuleThumbnail";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
+import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
+import {
+  WEB_PAGE_MAX_WIDTH,
+  WEB_PAGE_PADDING,
+} from "../../components/webLayoutMetrics";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
+import { useResponsive } from "../../hooks/useResponsive";
 import { apiRequest } from "../../services/api";
 
 const HERO_HEIGHT = 300;
@@ -43,6 +52,14 @@ const MODULE_BODY_OVERLAP = 28;
 const MODULE_BODY_PADDING_TOP = 24;
 const FLOATING_BACK_BUTTON_SIZE = 42;
 const FLOATING_BACK_BUTTON_TOP = 5;
+const ZIG_GAP = 36;
+const ZIG_CARD_RATIO = 0.62;
+const ZIG_CARD_MAX_WIDTH = 640;
+const ZIG_EDGE_INSET_RATIO = 0.06;
+const ZIG_EDGE_INSET_MIN = 16;
+const ZIG_EDGE_INSET_MAX = 56;
+const ZIG_CORNER_RADIUS = 18;
+const ZIG_STROKE = 2;
 
 function completedStagesFor(lesson: Lesson) {
   return lesson.progress?.status === "COMPLETED"
@@ -119,13 +136,18 @@ function cardTypeLabel(type: ModuleCardType, t: (key: string) => string) {
 }
 
 export default function ModuleScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { slug } = useLocalSearchParams<{ slug: string }>();
   const { t, i18n } = useTranslation();
+  const { isWeb, isTablet, isDesktop, isLargeScreen } = useResponsive();
+  const isWebLarge = isWeb && (isTablet || isDesktop);
+  const pagePadding = usePageContentPadding();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [module, setModule] = useState<Module | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stickyHeaderVisible, setStickyHeaderVisible] = useState(false);
+  const [flowWidth, setFlowWidth] = useState(0);
+  const [cardHeights, setCardHeights] = useState<Record<string, number>>({});
   const scrollY = useRef(new Animated.Value(0)).current;
   const floatingBackOpacity = scrollY.interpolate({
     inputRange: [FLOATING_BACK_FADE_START, STICKY_REVEAL_START],
@@ -157,6 +179,71 @@ export default function ModuleScreen() {
     (card) => card.type !== "REFLECTION",
   );
   const hasFlow = flowCards.length > 0;
+  const zigZag = isLargeScreen && flowWidth > 0;
+  const zigCardWidth = Math.min(
+    flowWidth * ZIG_CARD_RATIO,
+    ZIG_CARD_MAX_WIDTH,
+  );
+  const zigEdgeInset = Math.min(
+    Math.max(flowWidth * ZIG_EDGE_INSET_RATIO, ZIG_EDGE_INSET_MIN),
+    ZIG_EDGE_INSET_MAX,
+  );
+  const recordCardHeight = (cardId: string, height: number) => {
+    setCardHeights((previous) =>
+      previous[cardId] === height
+        ? previous
+        : { ...previous, [cardId]: height },
+    );
+  };
+  const renderConnector = (
+    prevIndex: number,
+    currentId: string,
+  ): ReactNode => {
+    const prevId = flowCards[prevIndex]?.id;
+    const prevHeight = prevId ? cardHeights[prevId] : undefined;
+    const currentHeight = cardHeights[currentId];
+    if (!zigZag || !prevHeight || !currentHeight) return null;
+    const prevIsLeft = prevIndex % 2 === 0;
+    const topY = prevHeight / 2;
+    const bottomY = ZIG_GAP + prevHeight + currentHeight / 2;
+    const radius = Math.min(ZIG_CORNER_RADIUS, (bottomY - topY) / 2);
+    const leftCardLeft = zigEdgeInset;
+    const leftCardRight = zigEdgeInset + zigCardWidth;
+    const rightCardLeft = flowWidth - zigEdgeInset - zigCardWidth;
+    const rightCardRight = flowWidth - zigEdgeInset;
+    const railX = prevIsLeft ? flowWidth - ZIG_STROKE / 2 : ZIG_STROKE / 2;
+    const exitX = prevIsLeft ? leftCardRight : rightCardLeft;
+    const entryX = prevIsLeft ? rightCardRight : leftCardLeft;
+    const dir = prevIsLeft ? -1 : 1;
+    const path = [
+      `M ${exitX} ${topY}`,
+      `L ${railX + dir * radius} ${topY}`,
+      `Q ${railX} ${topY} ${railX} ${topY + radius}`,
+      `L ${railX} ${bottomY - radius}`,
+      `Q ${railX} ${bottomY} ${railX + dir * radius} ${bottomY}`,
+      `L ${entryX} ${bottomY}`,
+    ].join(" ");
+    return (
+      <Svg
+        pointerEvents="none"
+        width={flowWidth}
+        height={bottomY + currentHeight / 2}
+        style={[
+          styles.zigConnector,
+          { top: -(ZIG_GAP + prevHeight) },
+        ]}
+      >
+        <Path
+          d={path}
+          fill="none"
+          stroke={colors.forest}
+          strokeWidth={ZIG_STROKE}
+          strokeLinecap="round"
+          strokeDasharray="0.5 5.5"
+        />
+      </Svg>
+    );
+  };
   const lessonById = new Map(
     (module?.lessons ?? []).map((lesson) => [lesson.id, lesson]),
   );
@@ -182,13 +269,19 @@ export default function ModuleScreen() {
     if (nextStage === "quiz") {
       router.push({
         pathname: "/quiz/[lessonId]",
-        params: { lessonId: lesson.id },
+        params: {
+          lessonId: lesson.id,
+          lessonSlug: lessonUrlSlug(lesson.translation?.title, lesson.slug),
+        },
       });
       return;
     }
     router.push({
-      pathname: "/lesson/[id]",
-      params: { id: lesson.id, stage: nextStage },
+      pathname: "/lesson/[slug]",
+      params: {
+        slug: lessonUrlSlug(lesson.translation?.title, lesson.slug),
+        stage: nextStage,
+      },
     });
   };
   const onScroll = useCallback(
@@ -209,10 +302,10 @@ export default function ModuleScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (!id) return;
+      if (!slug) return;
       let active = true;
       apiRequest<Module>(
-        `/api/v1/modules/${id}?locale=${i18n.language}`,
+        `/api/v1/modules/${slug}?locale=${i18n.language}`,
       )
         .then((result) => {
           if (active) {
@@ -232,7 +325,7 @@ export default function ModuleScreen() {
       return () => {
         active = false;
       };
-    }, [id, i18n.language, t]),
+    }, [slug, i18n.language, t]),
   );
 
   return (
@@ -256,26 +349,37 @@ export default function ModuleScreen() {
             {error}
           </Text>
         )}
+        {module && isWebLarge && (
+          <View style={{ height: STICKY_HEADER_SPACER_HEIGHT }} />
+        )}
         {module && (
           <>
-            <View style={[styles.hero, { width, height: HERO_HEIGHT }]}>
-              <ModuleThumbnail
-                order={module.order}
-                width={width}
-                height={HERO_HEIGHT}
-                borderRadius={0}
-              />
-              <View pointerEvents="none" style={styles.heroScrim} />
-              <View pointerEvents="none" style={styles.heroTitle}>
-                <Text style={styles.heroEyebrow}>
-                  {t("moduleNumber", { order: module.order })}
-                </Text>
-                <Text numberOfLines={2} style={styles.heroTitleText}>
-                  {title}
-                </Text>
+            {!isWebLarge && (
+              <View style={[styles.hero, { width, height: HERO_HEIGHT }]}>
+                <ModuleThumbnail
+                  order={module.order}
+                  width={width}
+                  height={HERO_HEIGHT}
+                  borderRadius={0}
+                />
+                <View pointerEvents="none" style={styles.heroScrim} />
+                <View pointerEvents="none" style={styles.heroTitle}>
+                  <Text style={styles.heroEyebrow}>
+                    {t("moduleNumber", { order: module.order })}
+                  </Text>
+                  <Text numberOfLines={2} style={styles.heroTitleText}>
+                    {title}
+                  </Text>
+                </View>
               </View>
-            </View>
-            <View style={styles.moduleBody}>
+            )}
+            <View
+              style={[
+                styles.moduleBody,
+                { paddingHorizontal: pagePadding },
+                isWebLarge && styles.moduleBodyWeb,
+              ]}
+            >
               {module.translationFallback && (
                 <Text style={styles.fallback}>{t("contentFallback")}</Text>
               )}
@@ -305,9 +409,40 @@ export default function ModuleScreen() {
                   {flowCards.some((card) => card.translationFallback) && (
                     <Text style={styles.fallback}>{t("contentFallback")}</Text>
                   )}
+                  <View
+                    style={styles.flowList}
+                    onLayout={(event) =>
+                      setFlowWidth(event.nativeEvent.layout.width)
+                    }
+                  >
                   {flowCards.map((card, cardIndex) => {
                     const typeLabel = cardTypeLabel(card.type, t);
                     const description = card.description?.trim();
+                    const cardIsLeft = cardIndex % 2 === 0;
+                    const zigCardStyle = zigZag
+                      ? {
+                          width: zigCardWidth,
+                          alignSelf: cardIsLeft
+                            ? ("flex-start" as const)
+                            : ("flex-end" as const),
+                          marginLeft: cardIsLeft ? zigEdgeInset : 0,
+                          marginRight: cardIsLeft ? 0 : zigEdgeInset,
+                          marginBottom: 0,
+                        }
+                      : null;
+                    const wrapCard = (node: ReactNode) => (
+                      <View
+                        key={card.id}
+                        style={[styles.flowItem, zigZag && styles.flowItemZig]}
+                      >
+                        {zigZag && cardIndex > 0
+                          ? renderConnector(cardIndex - 1, card.id)
+                          : null}
+                        {node}
+                      </View>
+                    );
+                    const onCardLayout = (height: number) =>
+                      recordCardHeight(card.id, height);
                     if (card.type === "LESSON") {
                       const lesson = card.lessonId
                         ? lessonById.get(card.lessonId)
@@ -320,16 +455,19 @@ export default function ModuleScreen() {
                         lesson?.progress?.status === "COMPLETED";
                       const lessonTitle =
                         lesson?.translation?.title ?? lesson?.slug ?? "";
-                      return (
+                      return wrapCard(
                         <Pressable
-                          key={card.id}
                           accessibilityRole="button"
                           accessibilityState={{ disabled: !lesson || !unlocked }}
                           disabled={!lesson || !unlocked}
+                          onLayout={(event) =>
+                            onCardLayout(event.nativeEvent.layout.height)
+                          }
                           style={[
                             styles.flowCard,
                             styles.flowCardLesson,
                             (!lesson || !unlocked) && styles.stageCardLocked,
+                            zigCardStyle,
                           ]}
                           onPress={() => {
                             if (lesson) openFlowLesson(lesson);
@@ -354,7 +492,7 @@ export default function ModuleScreen() {
                               {description || lessonTitle}
                             </Text>
                           ) : null}
-                        </Pressable>
+                        </Pressable>,
                       );
                     }
                     if (card.type === "QUIZ") {
@@ -375,22 +513,31 @@ export default function ModuleScreen() {
                       const unlocked =
                         Boolean(lesson && card.quizId && quizUnlocked) &&
                         priorLessonCardsCompleted(cardIndex, lesson?.id);
-                      return (
+                      return wrapCard(
                         <Pressable
-                          key={card.id}
                           accessibilityRole="button"
                           accessibilityState={{ disabled: !unlocked }}
                           disabled={!unlocked}
+                          onLayout={(event) =>
+                            onCardLayout(event.nativeEvent.layout.height)
+                          }
                           style={[
                             styles.flowCard,
                             styles.flowCardQuiz,
                             !unlocked && styles.stageCardLocked,
+                            zigCardStyle,
                           ]}
                           onPress={() => {
                             if (lesson && unlocked) {
                               router.push({
                                 pathname: "/quiz/[lessonId]",
-                                params: { lessonId: lesson.id },
+                                params: {
+                                  lessonId: lesson.id,
+                                  lessonSlug: lessonUrlSlug(
+                                    lesson.translation?.title,
+                                    lesson.slug,
+                                  ),
+                                },
                               });
                             }
                           }}
@@ -411,7 +558,7 @@ export default function ModuleScreen() {
                               {description}
                             </Text>
                           ) : null}
-                        </Pressable>
+                        </Pressable>,
                       );
                     }
                     if (card.type === "REFLECTION") {
@@ -431,26 +578,32 @@ export default function ModuleScreen() {
                             )) &&
                           priorLessonCardsCompleted(cardIndex, lesson.id),
                       );
-                      return (
+                      return wrapCard(
                         <Pressable
-                          key={card.id}
                           accessibilityRole="button"
                           accessibilityState={{
                             disabled: !lesson || !reflectionUnlocked,
                           }}
                           disabled={!lesson || !reflectionUnlocked}
+                          onLayout={(event) =>
+                            onCardLayout(event.nativeEvent.layout.height)
+                          }
                           style={[
                             styles.flowCard,
                             styles.flowCardReflection,
                             (!lesson || !reflectionUnlocked) &&
                               styles.stageCardLocked,
+                            zigCardStyle,
                           ]}
                           onPress={() => {
                             if (lesson && reflectionUnlocked) {
                               router.push({
-                                pathname: "/lesson/[id]",
+                                pathname: "/lesson/[slug]",
                                 params: {
-                                  id: lesson.id,
+                                  slug: lessonUrlSlug(
+                                    lesson.translation?.title,
+                                    lesson.slug,
+                                  ),
                                   stage: "reflection",
                                 },
                               });
@@ -473,7 +626,7 @@ export default function ModuleScreen() {
                               {description}
                             </Text>
                           ) : null}
-                        </Pressable>
+                        </Pressable>,
                       );
                     }
                     const lesson = card.lessonId
@@ -482,22 +635,31 @@ export default function ModuleScreen() {
                     const completed = lesson
                       ? completedStagesFor(lesson).includes("reading")
                       : false;
-                    return (
+                    return wrapCard(
                       <Pressable
-                        key={card.id}
                         accessibilityRole="button"
                         accessibilityState={{ disabled: !lesson }}
                         disabled={!lesson}
+                        onLayout={(event) =>
+                          onCardLayout(event.nativeEvent.layout.height)
+                        }
                         style={[
                           styles.flowCard,
                           styles.flowCardBrainHack,
                           !lesson && styles.stageCardLocked,
+                          zigCardStyle,
                         ]}
                         onPress={() => {
                           if (lesson) {
                             router.push({
-                              pathname: "/lesson/[id]",
-                              params: { id: lesson.id, stage: "reading" },
+                              pathname: "/lesson/[slug]",
+                              params: {
+                                slug: lessonUrlSlug(
+                                  lesson.translation?.title,
+                                  lesson.slug,
+                                ),
+                                stage: "reading",
+                              },
                             });
                           }
                         }}
@@ -516,9 +678,10 @@ export default function ModuleScreen() {
                             {description}
                           </Text>
                         ) : null}
-                      </Pressable>
+                      </Pressable>,
                     );
                   })}
+                  </View>
                 </>
               ) : (
                 <>
@@ -564,13 +727,25 @@ export default function ModuleScreen() {
                             if (stage === "quiz") {
                               router.push({
                                 pathname: "/quiz/[lessonId]",
-                                params: { lessonId: lesson.id },
+                                params: {
+                                  lessonId: lesson.id,
+                                  lessonSlug: lessonUrlSlug(
+                                    lesson.translation?.title,
+                                    lesson.slug,
+                                  ),
+                                },
                               });
                               return;
                             }
                             router.push({
-                              pathname: "/lesson/[id]",
-                              params: { id: lesson.id, stage },
+                              pathname: "/lesson/[slug]",
+                              params: {
+                                slug: lessonUrlSlug(
+                                  lesson.translation?.title,
+                                  lesson.slug,
+                                ),
+                                stage,
+                              },
                             });
                           }}
                         >
@@ -619,7 +794,7 @@ export default function ModuleScreen() {
           </>
         )}
       </ScrollView>
-      {module && (
+      {module && !isWebLarge && (
         <Animated.View
           pointerEvents={stickyHeaderVisible ? "none" : "auto"}
           style={[
@@ -650,12 +825,27 @@ export default function ModuleScreen() {
           titleStartSize={20}
           titleCompactSize={16}
           titleScrollRange={[STICKY_THRESHOLD, STICKY_THRESHOLD + 64]}
-          opacity={stickyHeaderOpacity}
-          visible={stickyHeaderVisible}
+          opacity={isWebLarge ? 1 : stickyHeaderOpacity}
+          visible={isWebLarge || stickyHeaderVisible}
         />
       )}
       {actionLesson && (
-        <View style={styles.footer}>
+        <View
+          style={[
+            styles.footer,
+            { paddingHorizontal: pagePadding },
+            isWebLarge && {
+              width: "100%" as const,
+              maxWidth: isDesktop
+                ? WEB_PAGE_MAX_WIDTH.desktop
+                : WEB_PAGE_MAX_WIDTH.tablet,
+              alignSelf: "center" as const,
+              paddingHorizontal: isDesktop
+                ? WEB_PAGE_PADDING.desktop
+                : WEB_PAGE_PADDING.tablet,
+            },
+          ]}
+        >
           <Pressable
             accessibilityRole="button"
             style={styles.primaryButton}
@@ -663,12 +853,24 @@ export default function ModuleScreen() {
               if (actionStage === "quiz") {
                 router.push({
                   pathname: "/quiz/[lessonId]",
-                  params: { lessonId: actionLesson.id },
+                  params: {
+                    lessonId: actionLesson.id,
+                    lessonSlug: lessonUrlSlug(
+                      actionLesson.translation?.title,
+                      actionLesson.slug,
+                    ),
+                  },
                 });
               } else {
                 router.push({
-                  pathname: "/lesson/[id]",
-                  params: { id: actionLesson.id, stage: actionStage },
+                  pathname: "/lesson/[slug]",
+                  params: {
+                    slug: lessonUrlSlug(
+                      actionLesson.translation?.title,
+                      actionLesson.slug,
+                    ),
+                    stage: actionStage,
+                  },
                 });
               }
             }}
@@ -738,12 +940,17 @@ const styles = StyleSheet.create({
   },
   moduleBody: {
     marginTop: -MODULE_BODY_OVERLAP,
-    paddingHorizontal: 20,
     paddingTop: MODULE_BODY_PADDING_TOP,
     paddingBottom: 20,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     backgroundColor: colors.supportingNeutral,
+  },
+  moduleBodyWeb: {
+    marginTop: 0,
+    paddingTop: 20,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
   },
   description: { color: colors.inkMuted, lineHeight: 23, marginBottom: 8 },
   objectives: {
@@ -785,6 +992,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     flexShrink: 1,
   },
+  flowList: { width: "100%" },
+  flowItem: { position: "relative" },
+  flowItemZig: { marginBottom: ZIG_GAP },
+  zigConnector: { position: "absolute", left: 0 },
   flowCard: {
     backgroundColor: colors.parchmentCard,
     borderWidth: 1,
@@ -850,7 +1061,6 @@ const styles = StyleSheet.create({
   stageNumberLocked: { backgroundColor: colors.parchmentSubtle },
   stageNumberText: { color: colors.forest, fontWeight: "800" },
   footer: {
-    paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 12,
     backgroundColor: colors.supportingNeutral,

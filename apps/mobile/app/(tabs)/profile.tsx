@@ -17,7 +17,9 @@ import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetric
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { useResponsive } from "../../hooks/useResponsive";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
 import { ApiError, apiRequest, clearSession } from "../../services/api";
+import { changeAppLanguage } from "../../services/language";
 
 type User = {
   email: string;
@@ -30,8 +32,8 @@ type User = {
 
 export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
-  const { isLargeScreen: isWebLarge } = useResponsive();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,7 +55,7 @@ export default function ProfileScreen() {
 
   const changeLanguage = async (language: "am" | "en") => {
     setError(null);
-    await i18n.changeLanguage(language);
+    await changeAppLanguage(language);
     try {
       await apiRequest("/api/v1/users/me", {
         method: "PATCH",
@@ -130,12 +132,12 @@ export default function ProfileScreen() {
       style={styles.safe}
     >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
         <View style={styles.headerSpacer} />
-        <View style={isWebLarge ? styles.wrapLarge : undefined}>
+        <>
         <SabaeanDivider />
         {error && (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -254,7 +256,7 @@ export default function ProfileScreen() {
             <Text style={styles.deleteText}>{t("deleteAccount")}</Text>
           </Pressable>
         )}
-        </View>
+        </>
       </ScrollView>
       <PageStickyHeader scrollY={scrollY} title={t("profile")} />
     </SafeAreaView>
@@ -283,9 +285,8 @@ function SettingRow({
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 36 },
+  content: { paddingBottom: 36 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
-  wrapLarge: { width: "100%", maxWidth: 680, alignSelf: "center" },
   error: { color: colors.terracotta, marginBottom: 10 },
   profileCard: {
     backgroundColor: colors.parchmentCard,

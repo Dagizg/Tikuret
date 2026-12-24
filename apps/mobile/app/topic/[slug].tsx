@@ -11,11 +11,13 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
+import { moduleUrlSlug } from "@tikuret/contracts";
 import { ModuleThumbnail } from "../../components/ModuleThumbnail";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
+import { usePageContentPadding } from "../../hooks/usePageContentPadding";
 import { modulesForTopic, type TopicCategory } from "../../lib/topicGrouping";
 import { apiRequest, isOffline } from "../../services/api";
 
@@ -23,6 +25,7 @@ export default function TopicScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const { t, i18n } = useTranslation();
   const { scrollY, onScroll } = useScrollHeader();
+  const pagePadding = usePageContentPadding();
   const [topics, setTopics] = useState<TopicCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +69,7 @@ export default function TopicScreen() {
       style={styles.safe}
     >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingHorizontal: pagePadding }]}
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
@@ -106,8 +109,13 @@ export default function TopicScreen() {
                 style={styles.module}
                 onPress={() =>
                   router.push({
-                    pathname: "/module/[id]",
-                    params: { id: module.id },
+                    pathname: "/module/[slug]",
+                    params: {
+                      slug: moduleUrlSlug(
+                        module.translation?.title,
+                        module.slug,
+                      ),
+                    },
                   })
                 }
               >
@@ -160,7 +168,7 @@ export default function TopicScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
-  content: { paddingHorizontal: 20, paddingBottom: 36 },
+  content: { paddingBottom: 36 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   offline: {
     color: colors.terracotta,
