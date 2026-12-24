@@ -14,12 +14,14 @@ import { colors } from "@tikuret/design-tokens";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { useResponsive } from "../../hooks/useResponsive";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { modulesForTopic, type TopicCategory } from "../../lib/topicGrouping";
 import { apiRequest, isOffline } from "../../services/api";
 
 export default function LearnScreen() {
   const { t, i18n } = useTranslation();
+  const { isDesktop } = useResponsive();
   const { scrollY, onScroll } = useScrollHeader();
   const [topics, setTopics] = useState<TopicCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -91,7 +93,7 @@ export default function LearnScreen() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => openTopic(null)}
-                style={styles.topicCard}
+                style={[styles.topicCard, isDesktop && styles.topicCardDesktop]}
               >
                 <Text style={styles.topicName}>{t("allTopics")}</Text>
                 <Text style={styles.topicCount}>
@@ -103,7 +105,7 @@ export default function LearnScreen() {
                   accessibilityRole="button"
                   key={topic.id}
                   onPress={() => openTopic(topic.slug)}
-                  style={styles.topicCard}
+                  style={[styles.topicCard, isDesktop && styles.topicCardDesktop]}
                 >
                   <Text style={styles.topicName}>
                     {topic.translation?.title ?? topic.slug}
@@ -128,7 +130,7 @@ const styles = StyleSheet.create({
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   offline: {
     color: colors.terracotta,
-    backgroundColor: "#F8E8E2",
+    backgroundColor: colors.terracottaMuted,
     padding: 10,
     borderRadius: 12,
     marginBottom: 12,
@@ -166,6 +168,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.parchmentBorder,
   },
+  topicCardDesktop: { width: "31.5%", minHeight: 104 },
   topicName: {
     color: colors.ink,
     fontSize: 14,

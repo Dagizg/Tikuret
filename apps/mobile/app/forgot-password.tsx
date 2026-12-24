@@ -6,11 +6,13 @@ import { useTranslation } from "react-i18next";
 import { colors } from "@tikuret/design-tokens";
 import { PageStickyHeader } from "../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../components/stickyHeaderMetrics";
+import { useResponsive } from "../hooks/useResponsive";
 import { useScrollHeader } from "../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../services/api";
 
 export default function ForgotPasswordScreen() {
   const { t } = useTranslation();
+  const { isLargeScreen: isWebLarge } = useResponsive();
   const { scrollY, onScroll } = useScrollHeader();
   const [step, setStep] = useState<"request" | "reset" | "done">("request");
   const [email, setEmail] = useState("");
@@ -77,7 +79,7 @@ export default function ForgotPasswordScreen() {
         <View style={styles.headerSpacer} />
 
         {step === "request" && (
-          <View style={styles.card}>
+          <View style={[styles.card, isWebLarge && styles.cardLarge]}>
             <Text style={styles.copy}>Enter the email address for your account. We will send a reset code if the account exists.</Text>
             <Text style={styles.label}>{t("email")}</Text>
             <TextInput
@@ -96,7 +98,7 @@ export default function ForgotPasswordScreen() {
         )}
 
         {step === "reset" && (
-          <View style={styles.card}>
+          <View style={[styles.card, isWebLarge && styles.cardLarge]}>
             {message && <Text style={styles.success}>{message}</Text>}
             {devToken && (
               <View style={styles.devBox}>
@@ -134,7 +136,7 @@ export default function ForgotPasswordScreen() {
         )}
 
         {step === "done" && (
-          <View style={styles.card}>
+          <View style={[styles.card, isWebLarge && styles.cardLarge]}>
             <Text style={styles.success}>Your password has been updated. Sign in with your new password.</Text>
             <Pressable style={styles.primary} onPress={() => router.replace("/account")}>
               <Text style={styles.primaryText}>{t("signIn")}</Text>
@@ -157,6 +159,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: 4, paddingBottom: 32 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   card: { backgroundColor: colors.parchmentCard, borderRadius: 20, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 18 },
+  cardLarge: { width: "100%", maxWidth: 520, alignSelf: "center", padding: 28 },
   copy: { color: colors.inkMuted, lineHeight: 21 },
   label: { color: colors.ink, fontWeight: "700", marginTop: 16, marginBottom: 6 },
   input: { height: 52, borderRadius: 13, borderWidth: 1, borderColor: colors.parchmentBorder, backgroundColor: colors.parchment, paddingHorizontal: 13, color: colors.ink },

@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
   offline: {
     color: colors.terracotta,
-    backgroundColor: "#F8E8E2",
+    backgroundColor: colors.terracottaMuted,
     padding: 10,
     borderRadius: 12,
     marginBottom: 12,

@@ -11,6 +11,7 @@ import en from "../locales/en.json";
 import { colors } from "@tikuret/design-tokens";
 import { useResponsive } from "../hooks/useResponsive";
 import { WebSidebar } from "../components/WebSidebar";
+import { WEB_PAGE_MAX_WIDTH, WEB_PAGE_PADDING } from "../components/webLayoutMetrics";
 
 i18next.use(initReactI18next).init({
   compatibilityJSON: "v4",
@@ -83,11 +84,11 @@ export default function RootLayout() {
         div[style*="overflow: scroll"] > div,
         div[style*="overflow:auto"] > div,
         div[style*="overflow:scroll"] > div {
-          max-width: 720px !important;
+          max-width: ${WEB_PAGE_MAX_WIDTH.tablet}px !important;
           margin-left: auto !important;
           margin-right: auto !important;
-          padding-left: 48px !important;
-          padding-right: 48px !important;
+          padding-left: ${WEB_PAGE_PADDING.tablet}px !important;
+          padding-right: ${WEB_PAGE_PADDING.tablet}px !important;
           box-sizing: border-box !important;
         }
       }
@@ -96,11 +97,11 @@ export default function RootLayout() {
         div[style*="overflow: scroll"] > div,
         div[style*="overflow:auto"] > div,
         div[style*="overflow:scroll"] > div {
-          max-width: 980px !important;
+          max-width: ${WEB_PAGE_MAX_WIDTH.desktop}px !important;
           margin-left: auto !important;
           margin-right: auto !important;
-          padding-left: 48px !important;
-          padding-right: 48px !important;
+          padding-left: ${WEB_PAGE_PADDING.desktop}px !important;
+          padding-right: ${WEB_PAGE_PADDING.desktop}px !important;
           box-sizing: border-box !important;
         }
       }

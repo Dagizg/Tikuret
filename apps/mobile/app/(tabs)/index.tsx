@@ -20,6 +20,7 @@ import {
   HOME_HEADER_SPACER_HEIGHT,
 } from "../../components/HomeStickyHeader";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { useResponsive } from "../../hooks/useResponsive";
 import { ApiError, apiRequest } from "../../services/api";
 
 type HomeData = {
@@ -40,6 +41,7 @@ type Course = { modules: Array<{ lessons: Array<{ id: string }> }> };
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
+  const { isLargeScreen: isWebLarge } = useResponsive();
   const scrollY = useRef(new Animated.Value(0)).current;
   const [data, setData] = useState<HomeData | null>(null);
   const [totalLessons, setTotalLessons] = useState(0);
@@ -114,15 +116,16 @@ export default function HomeScreen() {
             <View style={styles.card}>
               <Text style={styles.heroText}>{error}</Text>
               <Pressable onPress={() => router.push("/account")}>
-                <Text style={styles.link}>{t("signInOrCreate")}</Text>
+                <Text style={styles.cardLink}>{t("signInOrCreate")}</Text>
               </Pressable>
               <Pressable onPress={() => void load()}>
-                <Text style={styles.link}>{t("tryAgain")}</Text>
+                <Text style={styles.cardLink}>{t("tryAgain")}</Text>
               </Pressable>
             </View>
           )}
           {data && (
-            <>
+            <View style={isWebLarge ? styles.columnsLarge : undefined}>
+              <View style={isWebLarge ? styles.columnMain : undefined}>
               <View style={styles.card}>
                 <Text style={styles.eyebrow}>{t("todaysIntention")}</Text>
                 <Text style={styles.cardTitle}>
@@ -189,8 +192,10 @@ export default function HomeScreen() {
                   </Pressable>
                 )}
               </View>
-              <SabaeanDivider />
-              <View style={styles.reflectionCard}>
+              </View>
+              <View style={isWebLarge ? styles.columnSide : undefined}>
+              {!isWebLarge && <SabaeanDivider />}
+              <View style={[styles.reflectionCard, isWebLarge && styles.reflectionCardLarge]}>
                 <Text style={styles.reflectionEyebrow}>
                   {t("optionalSelfReflection")}
                 </Text>
@@ -242,7 +247,8 @@ export default function HomeScreen() {
                   </Pressable>
                 </View>
               )}
-            </>
+              </View>
+            </View>
           )}
         </View>
       </ScrollView>
@@ -260,6 +266,10 @@ const styles = StyleSheet.create({
   scrollContent: { paddingBottom: 36 },
   headerSpacer: { height: HOME_HEADER_SPACER_HEIGHT },
   body: { paddingHorizontal: 20 },
+  columnsLarge: { flexDirection: "row", alignItems: "flex-start", gap: 24 },
+  columnMain: { flex: 1.15, minWidth: 0 },
+  columnSide: { flex: 1, minWidth: 0 },
+  reflectionCardLarge: { marginTop: 0 },
   loading: { marginTop: 28 },
   greeting: { color: colors.terracotta, fontWeight: "700", marginTop: 16 },
   title: {
@@ -350,7 +360,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitle: { color: colors.ink, fontSize: 20, fontWeight: "800" },
-  link: { color: colors.antiqueGold, fontWeight: "800", marginTop: 10 },
+  link: { color: colors.cornflowerBlue, fontWeight: "800", marginTop: 10 },
+  cardLink: { color: colors.antiqueGold, fontWeight: "800", marginTop: 10 },
   recommendation: {
     backgroundColor: colors.parchmentCard,
     borderRadius: 20,

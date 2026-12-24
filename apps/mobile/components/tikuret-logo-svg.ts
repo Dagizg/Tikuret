@@ -14,7 +14,7 @@ export const tikuretLogoXml = String.raw`<svg version="1.0" xmlns="http://www.w3
 </mask>
 </defs>
 <g transform="translate(0.000000,1024.000000) scale(0.100000,-0.100000)"
-fill="#173d32" stroke="none">
+fill="#004250" stroke="none">
 <rect x="0" y="0" width="10240" height="10240" mask="url(#tkrHairMask)"/>
 <path d="M5130 9510 c-773 -57 -1494 -478 -1925 -1125 -201 -301 -326 -624
 -396 -1020 -21 -115 -23 -161 -23 -390 1 -234 4 -275 27 -407 27 -151 75 -336

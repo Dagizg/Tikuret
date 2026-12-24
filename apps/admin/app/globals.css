@@ -29,21 +29,21 @@
 }
 
 :root {
-  --forest: #173d32;
-  --gold: #d9a441;
-  --parchment: #f2e7d1;
+  --forest: #004250;
+  --gold: #edff6f;
+  --parchment: #b5d0d6;
   --ink: #252525;
-  --neutral: #f6f5f0;
+  --neutral: #f2f2f7;
   --background: #ffffff;
   --foreground: #252525;
-  --primary: #173d32;
+  --primary: #004250;
   --primary-foreground: #ffffff;
-  --accent: #eef4f1;
-  --accent-foreground: #173d32;
+  --accent: #e4f0fa;
+  --accent-foreground: #004250;
   --input: #c6d0c9;
-  --ring: #173d32;
+  --ring: #004250;
   --border: #c6d0c9;
-  --muted: #eef4f1;
+  --muted: #e4f0fa;
   --muted-foreground: #777777;
 }
 
@@ -279,7 +279,7 @@ select {
 }
 .cmsEyebrow {
   margin: 0 0 7px;
-  color: #9d4638;
+  color: #287bba;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -298,7 +298,7 @@ select {
   min-width: 0;
   padding: 20px;
   background: #fff;
-  border: 1px solid #e8e4d8;
+  border: 1px solid #d9d9e2;
   border-radius: 18px;
   box-shadow: 0 4px 18px #25252508;
 }
@@ -365,7 +365,7 @@ select {
 .cmsField select:focus,
 .cmsSelect:focus {
   border-color: var(--forest);
-  box-shadow: 0 0 0 3px #173d321a;
+  box-shadow: 0 0 0 3px #0042501a;
 }
 .cmsActions {
   display: flex;
@@ -565,7 +565,7 @@ select {
   gap: 18px;
   padding: 22px;
   background: white;
-  border-bottom: 1px solid #e8e4d8;
+  border-bottom: 1px solid #d9d9e2;
 }
 .cmsDrawerHeader h2 {
   margin: 0;
@@ -589,7 +589,7 @@ select {
   gap: 5px;
   min-width: 0;
   padding: 12px;
-  background: #f6f5f0;
+  background: #f2f2f7;
   border-radius: 11px;
 }
 .cmsDrawerMeta span {
@@ -605,7 +605,7 @@ select {
 .cmsDrawerSection {
   min-width: 0;
   padding: 16px;
-  border: 1px solid #e8e4d8;
+  border: 1px solid #d9d9e2;
   border-radius: 13px;
 }
 .cmsDrawerSection h3 {
@@ -625,7 +625,7 @@ select {
   overflow: auto;
   padding: 12px;
   color: #4a4b46;
-  background: #f6f5f0;
+  background: #f2f2f7;
   border-radius: 9px;
   font-size: 12px;
   white-space: pre-wrap;
@@ -649,7 +649,7 @@ select {
   margin-top: 14px;
   padding: 12px;
   color: #4a4b46;
-  background: #f6f5f0;
+  background: #f2f2f7;
   border-left: 3px solid var(--gold);
   border-radius: 7px;
   font-size: 13px;
@@ -701,7 +701,7 @@ select {
   display: grid;
   gap: 10px;
   padding: 14px;
-  border: 1px solid #e8e4d8;
+  border: 1px solid #d9d9e2;
   border-radius: 14px;
 }
 .cmsQuestion.full {
@@ -844,7 +844,7 @@ select {
 .cmsBarFill {
   width: 100%;
   min-height: 2px;
-  background: linear-gradient(180deg, var(--forest), #3f6e52);
+  background: linear-gradient(180deg, var(--forest), #086375);
   border-radius: 7px;
 }
 .cmsBarColumn small {
@@ -1265,7 +1265,7 @@ select {
 .cmsField.isInvalid input,
 .cmsField.isInvalid textarea,
 .cmsField.isInvalid select {
-  border-color: #9d4638;
+  border-color: #287bba;
 }
 .cmsFlowPrompt {
   margin: 14px 0 0;

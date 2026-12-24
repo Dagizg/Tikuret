@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
   optionTextSelected: { color: colors.forest, fontWeight: "800" },
   feedback: { borderRadius: 14, padding: 13, marginTop: 13, borderWidth: 1 },
   feedbackCorrect: { backgroundColor: colors.forestMuted, borderColor: `${colors.forest}35` },
-  feedbackIncorrect: { backgroundColor: "#F8E8E2", borderColor: "#E9C9BD" },
+  feedbackIncorrect: { backgroundColor: colors.terracottaMuted, borderColor: colors.terracottaBorder },
   feedbackTitle: { color: colors.ink, fontWeight: "800" },
   navRow: { flexDirection: "row", gap: 10, marginTop: 14 },
   answered: { color: colors.inkMuted, textAlign: "center", marginTop: 12, fontSize: 12 },

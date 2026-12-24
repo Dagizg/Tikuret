@@ -99,8 +99,8 @@ const styles = StyleSheet.create({
     paddingVertical: 28,
     gap: 12,
   },
-  expanded: { width: 300, paddingHorizontal: 16 },
-  rail: { width: 104, paddingHorizontal: 12, alignItems: "center" },
+  expanded: { width: 280, paddingHorizontal: 16 },
+  rail: { width: 96, paddingHorizontal: 12, alignItems: "center" },
   brand: {
     flexDirection: "row",
     alignItems: "center",

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@tikuret/design-tokens";
 import { useResponsive } from "../hooks/useResponsive";
 import { TikuretLogo } from "./TikuretLogo";
+import { WEB_PAGE_MAX_WIDTH, WEB_PAGE_PADDING } from "./webLayoutMetrics";
 import {
   STICKY_HEADER_BOTTOM_PADDING,
   STICKY_HEADER_ROW_HEIGHT,
@@ -45,11 +46,20 @@ export function PageStickyHeader({
   rightAction,
 }: PageStickyHeaderProps) {
   const insets = useSafeAreaInsets();
-  const { isWeb, isTablet, isDesktop } = useResponsive();
+  const { isWeb, isTablet, isDesktop, isLargeScreen } = useResponsive();
   const isWebLarge = isWeb && (isTablet || isDesktop);
   const headerBackgroundColor = isWebLarge ? colors.parchmentCard : colors.forest;
   const headerTextColor = isWebLarge ? colors.forest : colors.parchmentCard;
-  const hasBrandMark = showBrandMark ?? !onBack;
+  const hasBrandMark = showBrandMark ?? (!onBack && !isLargeScreen);
+  const largeRowStyle = isWebLarge
+    ? {
+        width: "100%" as const,
+        maxWidth: isDesktop ? WEB_PAGE_MAX_WIDTH.desktop : WEB_PAGE_MAX_WIDTH.tablet,
+        alignSelf: "center" as const,
+        // Align the header title with the centered content column.
+        paddingHorizontal: isDesktop ? WEB_PAGE_PADDING.desktop : WEB_PAGE_PADDING.tablet,
+      }
+    : null;
   const translateY = scrollY.interpolate({
     inputRange: [0, STICKY_HEADER_SCROLL_DISTANCE],
     outputRange: [0, -STICKY_HEADER_SCROLL_DISTANCE],
@@ -103,7 +113,7 @@ export function PageStickyHeader({
       ]}
     >
       <StatusBar style={isWebLarge ? "dark" : "light"} />
-      <View style={styles.row}>
+      <View style={[styles.row, largeRowStyle]}>
         {onBack ? (
           <Pressable
             accessibilityRole="button"

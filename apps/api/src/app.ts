@@ -74,12 +74,39 @@ const corsOrigins =
         ]),
       ];
 
+function isPrivateDevOrigin(origin: string) {
+  try {
+    const { hostname } = new URL(origin);
+    return (
+      hostname === "localhost"
+      || hostname === "127.0.0.1"
+      || hostname === "::1"
+      || /^10\./.test(hostname)
+      || /^192\.168\./.test(hostname)
+      || /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+// In development, allow the web dev server on any local or LAN address.
+// Production keeps the strict configured origin list.
+const corsOrigin: string[] | ((origin: string) => string | null) =
+  process.env.NODE_ENV === "production"
+    ? corsOrigins
+    : (origin) => {
+        if (!origin) return null;
+        if (corsOrigins.includes(origin)) return origin;
+        return isPrivateDevOrigin(origin) ? origin : null;
+      };
+
 app.use("*", requestContext());
 app.use("*", secureHeaders());
 app.use(
   "*",
   cors({
-    origin: corsOrigins,
+    origin: corsOrigin,
     allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allowHeaders: ["Authorization", "Content-Type", "X-Request-Id"],
     exposeHeaders: ["X-Request-Id"],

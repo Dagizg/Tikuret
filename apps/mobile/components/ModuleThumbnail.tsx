@@ -6,8 +6,8 @@ import { colors } from "@tikuret/design-tokens";
 const palettes = [
   { background: colors.forestMuted, primary: colors.forest, secondary: colors.antiqueGold },
   { background: colors.terracottaMuted, primary: colors.terracotta, secondary: colors.forest },
-  { background: colors.parchmentSubtle, primary: colors.antiqueGold, secondary: colors.terracotta },
-  { background: "#E5EBE1", primary: colors.forestLight, secondary: colors.terracottaLight },
+  { background: colors.parchmentSubtle, primary: colors.cornflowerBlue, secondary: colors.turquoise },
+  { background: colors.primarySubtle, primary: colors.forestLight, secondary: colors.terracottaLight },
 ];
 
 const photos = [

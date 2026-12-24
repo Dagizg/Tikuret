@@ -138,7 +138,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
           <button className="primary" type="submit" disabled={submitting}>{submitting ? "Signing in…" : "Sign in"}</button>
         </form>
         <style>{`
-          .authShell{min-height:100vh;display:grid;place-items:center;padding:24px}.authCard{width:min(420px,100%);display:grid;gap:14px;background:white;border:1px solid #e8e4d8;border-radius:20px;padding:28px}.authCard h1{margin:0}.authCard label{display:grid;gap:6px;font-weight:700}.authCard input{height:44px;border:1px solid #dedccf;border-radius:10px;padding:0 12px}.authError{color:#9d4638;margin:0}.eyebrow{color:#9d4638;font-weight:700;margin:0}.primary{border:0;border-radius:12px;background:#173d32;color:white;padding:12px 16px;font-weight:700;cursor:pointer}.primary:disabled{opacity:.6}
+          .authShell{min-height:100vh;display:grid;place-items:center;padding:24px}.authCard{width:min(420px,100%);display:grid;gap:14px;background:white;border:1px solid #d9d9e2;border-radius:20px;padding:28px}.authCard h1{margin:0}.authCard label{display:grid;gap:6px;font-weight:700}.authCard input{height:44px;border:1px solid #dedccf;border-radius:10px;padding:0 12px}.authError{color:#287bba;margin:0}.eyebrow{color:#287bba;font-weight:700;margin:0}.primary{border:0;border-radius:12px;background:#004250;color:white;padding:12px 16px;font-weight:700;cursor:pointer}.primary:disabled{opacity:.6}
         `}</style>
       </main>
     );

@@ -19,6 +19,7 @@ import { colors } from "@tikuret/design-tokens";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { useResponsive } from "../../hooks/useResponsive";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { ApiError, apiRequest } from "../../services/api";
 
@@ -39,6 +40,7 @@ type FocusTool = "focus" | "breathing" | "step";
 
 export default function FocusScreen() {
   const { t } = useTranslation();
+  const { isLargeScreen: isWebLarge } = useResponsive();
   const { scrollY, onScroll } = useScrollHeader();
   const [activeTool, setActiveTool] = useState<FocusTool>("focus");
   const [selectedDuration, setSelectedDuration] = useState(25);
@@ -319,6 +321,7 @@ export default function FocusScreen() {
         scrollEventThrottle={16}
       >
         <View style={styles.headerSpacer} />
+        <View style={isWebLarge ? styles.wrapLarge : undefined}>
         <SabaeanDivider />
         <View style={styles.toolTabs}>
           <Pressable
@@ -637,6 +640,7 @@ export default function FocusScreen() {
             )}
           </View>
         )}
+        </View>
       </ScrollView>
       <PageStickyHeader scrollY={scrollY} title={t("focus")} />
     </SafeAreaView>
@@ -647,6 +651,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
   content: { paddingHorizontal: 20, paddingBottom: 36 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
+  wrapLarge: { width: "100%", maxWidth: 680, alignSelf: "center" },
   subtitle: {
     color: colors.inkMuted,
     lineHeight: 22,

@@ -16,8 +16,8 @@ export function OfflineBanner() {
 
 const styles = StyleSheet.create({
   banner: {
-    backgroundColor: "#F8E8E2",
-    borderColor: "#E9C9BD",
+    backgroundColor: colors.terracottaMuted,
+    borderColor: colors.terracottaBorder,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 12,

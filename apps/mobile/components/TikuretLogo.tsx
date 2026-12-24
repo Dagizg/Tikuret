@@ -14,12 +14,12 @@ const symbolViewBox = 'viewBox="278.600000 72.400000 507.100000 700.000000"';
 export function TikuretLogo({
   width = 240,
   height = 240,
-  color = "#173d32",
+  color = "#004250",
   symbolOnly = false,
 }: Props) {
   const targetViewBox = symbolOnly ? symbolViewBox : fullViewBox;
   const xml = tikuretLogoXml
-    .replace('fill="#173d32"', `fill="${color}"`)
+    .replace('fill="#004250"', `fill="${color}"`)
     .replace(fullViewBox, targetViewBox);
 
   return (

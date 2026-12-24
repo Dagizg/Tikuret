@@ -741,7 +741,7 @@ const styles = StyleSheet.create({
   retry: { color: colors.forest, fontWeight: "800", marginBottom: 12 },
   offline: {
     color: colors.terracotta,
-    backgroundColor: "#F8E8E2",
+    backgroundColor: colors.terracottaMuted,
     padding: 10,
     borderRadius: 12,
     marginBottom: 12,
@@ -757,7 +757,7 @@ const styles = StyleSheet.create({
   },
   duration: { color: colors.inkMuted, marginTop: 12 },
   intro: {
-    color: "#5B5F59",
+    color: colors.inkMuted,
     fontSize: 17,
     lineHeight: 27,
     marginTop: 20,
@@ -856,7 +856,7 @@ const styles = StyleSheet.create({
   checkQuestion: {
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: "#DED7E8",
+    borderTopColor: colors.parchmentBorder,
   },
   reveal: {
     color: colors.forest,

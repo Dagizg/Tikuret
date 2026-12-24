@@ -6,6 +6,7 @@ import { colors } from "@tikuret/design-tokens";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { useResponsive } from "../../hooks/useResponsive";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { apiRequest } from "../../services/api";
 
@@ -21,6 +22,7 @@ type Progress = {
 
 export default function ProgressScreen() {
   const { t, i18n } = useTranslation();
+  const { isDesktop } = useResponsive();
   const { scrollY, onScroll } = useScrollHeader();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,17 +66,19 @@ export default function ProgressScreen() {
                 [progress.focusSessions, t("progressFocusSessions")],
                 [progress.quizAttempts, t("progressQuizzes")],
               ].map(([value, label]) => (
-                <View key={String(label)} style={styles.stat}><Text style={styles.number}>{value}</Text><Text style={styles.label}>{label}</Text></View>
+                <View key={String(label)} style={[styles.stat, isDesktop && styles.statDesktop]}><Text style={styles.number}>{value}</Text><Text style={styles.label}>{label}</Text></View>
               ))}
             </View>
             {progress.averageQuizScore !== null && <Text style={styles.note}>{t("progressAverage", { score: progress.averageQuizScore })}</Text>}
             <Text style={styles.sectionTitle}>{t("progressModuleProgress")}</Text>
-            {progress.modules.map((module, index) => (
-              <View key={`${index}-${module.translation?.title}`} style={styles.module}>
-                <View style={styles.moduleHead}><Text style={styles.moduleTitle}>{module.translation?.title ?? `Module ${index + 1}`}</Text><Text style={styles.percent}>{module.completionPercentage}%</Text></View>
-                <View style={styles.track}><View style={[styles.fill, { width: `${Math.min(100, Math.max(0, module.completionPercentage))}%` }]} /></View>
-              </View>
-            ))}
+            <View style={isDesktop ? styles.moduleGridDesktop : undefined}>
+              {progress.modules.map((module, index) => (
+                <View key={`${index}-${module.translation?.title}`} style={[styles.module, isDesktop && styles.moduleDesktop]}>
+                  <View style={styles.moduleHead}><Text style={styles.moduleTitle}>{module.translation?.title ?? `Module ${index + 1}`}</Text><Text style={styles.percent}>{module.completionPercentage}%</Text></View>
+                  <View style={styles.track}><View style={[styles.fill, { width: `${Math.min(100, Math.max(0, module.completionPercentage))}%` }]} /></View>
+                </View>
+              ))}
+            </View>
             {progress.modules.length === 0 && <Text style={styles.label}>{t("progressEmpty")}</Text>}
           </>
         )}
@@ -91,11 +95,14 @@ const styles = StyleSheet.create({
   error: { color: colors.terracotta },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 12 },
   stat: { width: "48%", backgroundColor: colors.parchmentCard, borderRadius: 20, borderWidth: 1, borderColor: colors.parchmentBorder, padding: 18 },
+  statDesktop: { width: "23.5%" },
   number: { fontSize: 30, fontWeight: "800", color: colors.forest },
   label: { color: colors.inkMuted, marginTop: 4 },
   note: { color: colors.inkMuted, lineHeight: 21, marginTop: 14 },
   sectionTitle: { color: colors.forest, fontSize: 19, fontWeight: "800", marginTop: 26, marginBottom: 10 },
   module: { backgroundColor: colors.parchmentCard, borderRadius: 18, padding: 15, marginBottom: 9, borderWidth: 1, borderColor: colors.parchmentBorder },
+  moduleGridDesktop: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
+  moduleDesktop: { width: "48.5%" },
   moduleHead: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   moduleTitle: { flex: 1, color: colors.ink, fontWeight: "700" },
   percent: { color: colors.forest, fontWeight: "800" },

@@ -15,6 +15,7 @@ import { colors } from "@tikuret/design-tokens";
 import { PageStickyHeader } from "../../components/PageStickyHeader";
 import { STICKY_HEADER_SPACER_HEIGHT } from "../../components/stickyHeaderMetrics";
 import { SabaeanDivider } from "../../components/SabaeanDivider";
+import { useResponsive } from "../../hooks/useResponsive";
 import { useScrollHeader } from "../../hooks/useScrollHeader";
 import { ApiError, apiRequest, clearSession } from "../../services/api";
 
@@ -29,6 +30,7 @@ type User = {
 
 export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
+  const { isLargeScreen: isWebLarge } = useResponsive();
   const { scrollY, onScroll } = useScrollHeader();
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -133,6 +135,7 @@ export default function ProfileScreen() {
         scrollEventThrottle={16}
       >
         <View style={styles.headerSpacer} />
+        <View style={isWebLarge ? styles.wrapLarge : undefined}>
         <SabaeanDivider />
         {error && (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -251,6 +254,7 @@ export default function ProfileScreen() {
             <Text style={styles.deleteText}>{t("deleteAccount")}</Text>
           </Pressable>
         )}
+        </View>
       </ScrollView>
       <PageStickyHeader scrollY={scrollY} title={t("profile")} />
     </SafeAreaView>
@@ -281,6 +285,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.supportingNeutral },
   content: { paddingHorizontal: 20, paddingBottom: 36 },
   headerSpacer: { height: STICKY_HEADER_SPACER_HEIGHT },
+  wrapLarge: { width: "100%", maxWidth: 680, alignSelf: "center" },
   error: { color: colors.terracotta, marginBottom: 10 },
   profileCard: {
     backgroundColor: colors.parchmentCard,
