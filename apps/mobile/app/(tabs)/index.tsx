@@ -108,7 +108,6 @@ export default function HomeScreen() {
             {t("greeting")}
             {data?.greetingName ? `, ${data.greetingName}` : ""}
           </Text>
-          <Text style={styles.title}>{t("oneThing")}</Text>
           {loading && (
             <ActivityIndicator color={colors.forest} style={styles.loading} />
           )}
@@ -128,11 +127,9 @@ export default function HomeScreen() {
               <View style={isWebLarge ? styles.columnMain : undefined}>
               <View style={styles.card}>
                 <Text style={styles.eyebrow}>{t("todaysIntention")}</Text>
-                <Text style={styles.cardTitle}>
-                  {data.continueLesson
-                    ? t("continueSmallLesson")
-                    : t("chooseSmallStep")}
-                </Text>
+                {!data.continueLesson && (
+                  <Text style={styles.cardTitle}>{t("chooseSmallStep")}</Text>
+                )}
                 <Text style={styles.heroText}>
                   {t("lessonsCompletedProgress", {
                     count: data.completedLessons,
@@ -178,8 +175,7 @@ export default function HomeScreen() {
                   >
                     <Text style={styles.buttonText}>
                       {data.continueLesson.translation?.title ??
-                        t("continueLesson")}{" "}
-                      · {data.continueLesson.module.translation?.title ?? ""}
+                        t("continueLesson")}
                     </Text>
                   </Pressable>
                 )}
@@ -272,14 +268,12 @@ const styles = StyleSheet.create({
   reflectionCardLarge: { marginTop: 0 },
   loading: { marginTop: 28 },
   greeting: { color: colors.terracotta, fontWeight: "700", marginTop: 16 },
-  title: {
-    color: colors.ink,
-    fontSize: 28,
-    fontWeight: "800",
-    marginTop: 8,
-    marginBottom: 20,
+  card: {
+    backgroundColor: colors.forest,
+    borderRadius: 24,
+    padding: 22,
+    marginTop: 20,
   },
-  card: { backgroundColor: colors.forest, borderRadius: 24, padding: 22 },
   reflectionCard: {
     backgroundColor: colors.parchmentCard,
     borderRadius: 22,
