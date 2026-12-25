@@ -22,6 +22,29 @@ i18next.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 
+// Class added to the content wrapper of every vertical ScrollView on web, so
+// the global styles above can center the page column. See the effect below.
+const PAGE_COLUMN_CLASS = "tikuret-page-column";
+
+function isVerticalScroller(element: HTMLElement) {
+  const { overflowY } = window.getComputedStyle(element);
+  return overflowY === "auto" || overflowY === "scroll";
+}
+
+function markPageColumns(root: Element) {
+  const elements: HTMLElement[] =
+    root.tagName === "DIV"
+      ? [root as HTMLElement, ...root.querySelectorAll<HTMLElement>("div")]
+      : [...root.querySelectorAll<HTMLElement>("div")];
+  for (const element of elements) {
+    const parent = element.parentElement;
+    // The ScrollView content wrapper is the first child of the scroller.
+    if (!parent || parent.firstElementChild !== element) continue;
+    if (!isVerticalScroller(parent)) continue;
+    element.classList.add(PAGE_COLUMN_CLASS);
+  }
+}
+
 const PUBLIC_WEB_PATHS = new Set(["/account", "/forgot-password", "/verify-email", "/privacy", "/admin"]);
 
 function WebAuthGuard() {
@@ -78,42 +101,52 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
     const styleId = "tikuret-web-scroll";
-    if (document.getElementById(styleId)) return;
-    const style = document.createElement("style");
-    style.id = styleId;
-    // react-native-web renders every ScrollView as a div with the
-    // "WebkitOverflowScrolling" class. The content wrapper is its first child.
-    // Only the content wrapper changes here, so the page frame and the
-    // scrollbar stay the same.
-    style.textContent = `
-      @media (min-width: 768px) and (max-width: 1023px) {
-        div[class*="r-WebkitOverflowScrolling"] > div {
-          width: 100% !important;
-          max-width: ${WEB_PAGE_MAX_WIDTH.tablet}px !important;
-          margin-left: auto !important;
-          margin-right: auto !important;
-          padding-left: ${WEB_PAGE_PADDING.tablet}px !important;
-          padding-right: ${WEB_PAGE_PADDING.tablet}px !important;
-          box-sizing: border-box !important;
+    if (!document.getElementById(styleId)) {
+      const style = document.createElement("style");
+      style.id = styleId;
+      // Only the content wrapper of a vertical ScrollView changes here, so the
+      // page frame and the scrollbar stay the same.
+      style.textContent = `
+        @media (min-width: 768px) and (max-width: 1023px) {
+          .${PAGE_COLUMN_CLASS} {
+            width: 100% !important;
+            max-width: ${WEB_PAGE_MAX_WIDTH.tablet}px !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            padding-left: ${WEB_PAGE_PADDING.tablet}px !important;
+            padding-right: ${WEB_PAGE_PADDING.tablet}px !important;
+            box-sizing: border-box !important;
+          }
         }
-      }
-      @media (min-width: 1024px) {
-        div[class*="r-WebkitOverflowScrolling"] > div {
-          width: 100% !important;
-          max-width: ${WEB_PAGE_MAX_WIDTH.desktop}px !important;
-          margin-left: auto !important;
-          margin-right: auto !important;
-          padding-left: ${WEB_PAGE_PADDING.desktop}px !important;
-          padding-right: ${WEB_PAGE_PADDING.desktop}px !important;
-          box-sizing: border-box !important;
+        @media (min-width: 1024px) {
+          .${PAGE_COLUMN_CLASS} {
+            width: 100% !important;
+            max-width: ${WEB_PAGE_MAX_WIDTH.desktop}px !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            padding-left: ${WEB_PAGE_PADDING.desktop}px !important;
+            padding-right: ${WEB_PAGE_PADDING.desktop}px !important;
+            box-sizing: border-box !important;
+          }
         }
+      `;
+      document.head.appendChild(style);
+    }
+    // react-native-web shortens its class names in production builds (a class
+    // becomes "r-1x2y3z" instead of "r-WebkitOverflowScrolling-..."), so a class
+    // selector cannot find the scroll content. Mark the content wrappers first.
+    markPageColumns(document.body);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        record.addedNodes.forEach((node) => {
+          if (node.nodeType === Node.ELEMENT_NODE) {
+            markPageColumns(node as Element);
+          }
+        });
       }
-    `;
-    document.head.appendChild(style);
-    return () => {
-      const existing = document.getElementById(styleId);
-      if (existing) existing.remove();
-    };
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }, []);
 
   return (
