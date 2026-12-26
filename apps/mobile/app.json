@@ -10,14 +10,20 @@
     "ios": {
       "bundleIdentifier": "com.tikuret.app",
       "supportsTablet": true,
-      "icon": "./assets/icon.png"
+      "icon": {
+        "light": "./assets/icon.png",
+        "dark": "./assets/icon-dark.png",
+        "tinted": "./assets/icon-tinted.png"
+      }
     },
     "android": {
       "package": "com.tikuret.app",
       "versionCode": 2,
       "backgroundColor": "#004250",
+      "icon": "./assets/icon.png",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/adaptive-icon-monochrome.png",
         "backgroundColor": "#004250"
       }
     },
@@ -35,7 +41,11 @@
         {
           "image": "./assets/splash.png",
           "resizeMode": "contain",
-          "backgroundColor": "#004250"
+          "backgroundColor": "#004250",
+          "dark": {
+            "image": "./assets/splash.png",
+            "backgroundColor": "#0B2B33"
+          }
         }
       ]
     ],
