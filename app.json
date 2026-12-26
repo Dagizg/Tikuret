@@ -4,6 +4,9 @@
       "eas": {
         "projectId": "86c8023c-269d-47fb-bf02-ad1f331fee2e"
       }
+    },
+    "android": {
+      "package": "com.tikuret.app"
     }
   }
 }
