@@ -1,5 +1,5 @@
 import { config } from "dotenv";
-config({ override: true });
+config();
 import { defineConfig, env } from "prisma/config";
 
 export default defineConfig({

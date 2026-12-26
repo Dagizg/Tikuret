@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.tikuret.app",
-      "versionCode": 2,
+      "versionCode": 5,
       "backgroundColor": "#004250",
       "icon": "./assets/icon.png",
       "adaptiveIcon": {

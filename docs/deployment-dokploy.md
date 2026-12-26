@@ -125,10 +125,13 @@ run:
 pnpm --filter @tikuret/api prisma:seed
 ```
 
-This loads the curriculum from `lesons.md` and creates the admin account from
-`SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`, plus the learner account from
-`SEED_USER_EMAIL` and `SEED_USER_PASSWORD`. Do not run it again unless you
-want to reset those passwords and reload content.
+This loads the modules and lessons from the OCR output in
+`services/ocr/output` and `services/ocr/output_am` (`.txt` files, with `.json`
+as a fallback) and creates the admin account from `SEED_ADMIN_EMAIL` and
+`SEED_ADMIN_PASSWORD`, plus the learner account from `SEED_USER_EMAIL` and
+`SEED_USER_PASSWORD`. The OCR folders are not in the Docker image; run it from a
+machine that has them, with `DATABASE_URL` set to the production database. Do
+not run it again unless you want to reset those passwords and reload content.
 
 After the first sign-in, remove `SEED_ADMIN_PASSWORD` from the Dokploy
 environment and redeploy.

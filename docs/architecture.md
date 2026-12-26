@@ -49,7 +49,8 @@ and three shared packages.
 
 ## Content and localization
 
-Curriculum structure comes from `lesons.md` through the seed parser. Module
+Curriculum structure comes from the OCR lesson files in `services/ocr/output`
+and `services/ocr/output_am` through the seed. Module
 titles are never hardcoded in the mobile app. Each translatable entity has a
 `*Translation` table keyed by `locale`. `translationFor` returns the best match,
 the resolved content locale, and a `translationFallback` flag so clients can

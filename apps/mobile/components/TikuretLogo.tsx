@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { SvgXml } from "react-native-svg";
 import { tikuretLogoXml } from "./tikuret-logo-svg";
 
@@ -18,7 +19,12 @@ export function TikuretLogo({
   symbolOnly = false,
 }: Props) {
   const targetViewBox = symbolOnly ? symbolViewBox : fullViewBox;
+  // Give each logo instance its own mask/clip ids. Shared ids collide when more
+  // than one logo is mounted (for example, during navigation between screens).
+  const instanceId = `t${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const xml = tikuretLogoXml
+    .replaceAll("tkrHairClip", `tkrHairClip${instanceId}`)
+    .replaceAll("tkrHairMask", `tkrHairMask${instanceId}`)
     .replace('fill="#004250"', `fill="${color}"`)
     .replace(fullViewBox, targetViewBox);
 

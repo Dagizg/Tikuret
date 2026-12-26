@@ -59,7 +59,7 @@ export default function AccountScreen() {
           ? { pathname: "/verify-email", params: { returnTo: "onboarding" } }
           : "/verify-email");
       } else if (returnTo === "onboarding") {
-        router.replace("/(tabs)");
+        router.replace("/onboarding");
       } else {
         router.replace("/(tabs)");
       }

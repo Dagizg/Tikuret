@@ -96,13 +96,56 @@ export const inflowLessonSeeds: InflowLessonSeed[] = [
   { file: "Check_in_before_a_purchase", module: 8, topic: "lifestyle" },
 ];
 
-export const moduleEnglishTitles: Record<number, { title: string; description: string }> = {
-  1: { title: "Understanding Attention", description: "Learn what ADHD is and how it affects attention, behaviour, and daily life." },
-  2: { title: "Building Gentle Routines", description: "Practical tools to improve attention, organization, and daily routines." },
-  3: { title: "Planning and Priorities", description: "Manage time, tasks, and priorities in an ADHD-friendly way." },
-  4: { title: "Managing Distraction", description: "Understand emotions and build skills to manage stress and distraction." },
-  5: { title: "Habits and Daily Life", description: "Build habits and routines for sleep, food, exercise, and daily wellbeing." },
-  6: { title: "Emotional Awareness", description: "Improve relationships, communication, and social life." },
-  7: { title: "Relationships and Communication", description: "Build self-acceptance, resilience, and confidence." },
-  8: { title: "Sustainable Progress", description: "Create a personal ADHD life plan and make lasting progress." },
+export const moduleEnglishTitles: Record<
+  number,
+  { title: string; description: string; amTitle: string; amDescription: string }
+> = {
+  1: {
+    title: "Understanding Attention",
+    description: "Learn what ADHD is and how it affects attention, behaviour, and daily life.",
+    amTitle: "ADHDን መረዳት",
+    amDescription: "ADHD ምን እንደሆነ፣ በአእምሮና በዕለታዊ ሕይወት ላይ እንዴት ሊታይ እንደሚችል፣ እና ሰዎች በተለያየ መንገድ ሊያጋጥሙት እንደሚችሉ መረዳት።",
+  },
+  2: {
+    title: "Building Gentle Routines",
+    description: "Practical tools to improve attention, organization, and daily routines.",
+    amTitle: "ትኩረትንና የአእምሮ አደረጃጀትን ማሻሻል",
+    amDescription: "ትኩረትን በተግባር ማስቀጠል፣ ትኩረት ሲበተን መመለስ፣ ማስታወሻና የአካባቢ አደረጃጀት መጠቀም።",
+  },
+  3: {
+    title: "Planning and Priorities",
+    description: "Manage time, tasks, and priorities in an ADHD-friendly way.",
+    amTitle: "ጊዜንና ተግባራትን ማስተዳደር",
+    amDescription: "ጊዜን በተጨባጭ መገመት፣ ቅድሚያ መስጠት፣ ተግባራትን ወደ ትንንሽ እርምጃዎች መክፈልና ማዘግየትን መቀነስ።",
+  },
+  4: {
+    title: "Managing Distraction",
+    description: "Understand emotions and build skills to manage stress and distraction.",
+    amTitle: "ስሜትንና ውጥረትን ማስተናገድ",
+    amDescription: "ስሜትን መለየት፣ ከስሜት ጋር በደህና መቆየት፣ ጭንቀትን መቀነስና ለራስ ደጋፊ መሆን።",
+  },
+  5: {
+    title: "Habits and Daily Life",
+    description: "Build habits and routines for sleep, food, exercise, and daily wellbeing.",
+    amTitle: "ልማዶችንና ዕለታዊ ሕይወትን መገንባት",
+    amDescription: "ቀላል የጠዋትና የማታ ሥርዓቶችን መገንባት፣ ልማዶችን ከትንሽ እርምጃ መጀመርና የሕይወት መሠረታዊ ፍላጎቶችን መንከባከብ።",
+  },
+  6: {
+    title: "Emotional Awareness",
+    description: "Improve relationships, communication, and social life.",
+    amTitle: "ግንኙነቶችንና ማህበራዊ ሕይወትን ማሻሻል",
+    amDescription: "በግንኙነት ውስጥ ግልጽ መግባባት፣ ማዳመጥ፣ ድንበር ማስቀመጥና ድጋፍ መጠየቅ ማዳበር።",
+  },
+  7: {
+    title: "Relationships and Communication",
+    description: "Build self-acceptance, resilience, and confidence.",
+    amTitle: "ራስን መቀበልና ጥንካሬን ማዳበር",
+    amDescription: "ራስን ያለ ማሸማቀቅ መቀበል፣ ጥንካሬዎችን መለየት፣ የግል እሴቶችን ማወቅና በተግባር የሚቻል እድገት መገንባት።",
+  },
+  8: {
+    title: "Sustainable Progress",
+    description: "Create a personal ADHD life plan and make lasting progress.",
+    amTitle: "የግል የADHD ሕይወት እቅድ",
+    amDescription: "ከተማሩት ስልቶች የግል ዕቅድ ማዘጋጀት፣ የድጋፍ ምንጮችን ማካተትና ዕቅዱን በየጊዜው ማሻሻል።",
+  },
 };

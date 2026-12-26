@@ -27,27 +27,33 @@ export default function OnboardingScreen() {
 
   useEffect(() => {
     let active = true;
-    hasSession().then((isAuthenticated) => {
+    hasSession().then(async (isAuthenticated) => {
       if (!active) return;
       setAuthenticated(isAuthenticated);
-      if (isAuthenticated) {
-        router.replace("/(tabs)");
-        return;
-      }
-      Promise.all([
-        apiRequest<Goal[]>("/api/v1/goals"),
-        Promise.resolve([] as UserGoal[]),
-      ]).then(([available]) => {
+      try {
+        const available = await apiRequest<Goal[]>("/api/v1/goals");
+        const current = isAuthenticated
+          ? await apiRequest<UserGoal[]>("/api/v1/users/me/goals")
+          : [];
         if (!active) return;
         setGoals(available);
-      }).catch((requestError) => {
+        setSelected(
+          [...current]
+            .sort((a, b) => a.priority - b.priority)
+            .map((item) => item.goalId),
+        );
+      } catch (requestError) {
         if (!active) return;
         setError(requestError instanceof Error ? requestError.message : t("errorGeneric"));
-      }).finally(() => {
+      } finally {
         if (active) {
           setLoading(false);
         }
-      });
+      }
+    }).catch((requestError: unknown) => {
+      if (!active) return;
+      setError(requestError instanceof Error ? requestError.message : t("errorGeneric"));
+      setLoading(false);
     });
     return () => {
       active = false;
@@ -65,13 +71,26 @@ export default function OnboardingScreen() {
       setError("Select at least one goal to continue.");
       return;
     }
+    setError(null);
+    setSaving(true);
+    try {
+      if (authenticated) {
+        await apiRequest("/api/v1/users/me/goals", {
+          method: "PUT",
+          body: JSON.stringify({
+            goals: selected.map((goalId, index) => ({ goalId, priority: index + 1 })),
+          }),
+        });
+        router.replace("/(tabs)/profile");
+        return;
+      }
+      router.push({ pathname: "/account", params: { returnTo: "onboarding" } });
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : t("errorGeneric"));
+    } finally {
+      setSaving(false);
+    }
   };
-
-  const signIn = () => {
-    router.push({ pathname: "/account", params: { returnTo: "onboarding" } });
-  };
-
-  if (authenticated) return null;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -107,31 +126,26 @@ export default function OnboardingScreen() {
         )}
       </ScrollView>
       <View style={styles.footer}>
-        {!authenticated && (
-          <Pressable
-            accessibilityRole="button"
-            style={styles.button}
-            onPress={signIn}
-          >
-            <Text style={styles.buttonText}>Sign in</Text>
-          </Pressable>
-        )}
-        {authenticated && (
-          <Pressable
-            disabled={loading || saving || goals.length === 0 || selected.length === 0}
-            style={[styles.button, (loading || saving || goals.length === 0 || selected.length === 0) && styles.buttonDisabled]}
-            onPress={() => void save()}
-          >
-            <Text style={styles.buttonText}>{saving ? t("loading") : t("continue")}</Text>
-          </Pressable>
-        )}
+        <Pressable
+          accessibilityRole="button"
+          disabled={loading || saving || goals.length === 0 || selected.length === 0}
+          style={[styles.button, (loading || saving || goals.length === 0 || selected.length === 0) && styles.buttonDisabled]}
+          onPress={() => void save()}
+        >
+          <Text style={styles.buttonText}>
+            {saving ? t("loading") : authenticated ? t("save") : t("signIn")}
+          </Text>
+        </Pressable>
       </View>
       <PageStickyHeader
         scrollY={scrollY}
-        title="What would you like to grow?"
+        title={authenticated ? t("learningGoals") : "What would you like to grow?"}
         subtitle="PERSONAL GOALS · ግቦች"
         titleStartSize={18}
         titleCompactSize={15}
+        onBack={authenticated ? () => router.back() : undefined}
+        backLabel={t("back")}
+        showBrandMark={!authenticated}
       />
     </SafeAreaView>
   );
@@ -157,5 +171,4 @@ const styles = StyleSheet.create({
   button: { height: 56, borderRadius: 16, backgroundColor: colors.forest, alignItems: "center", justifyContent: "center" },
   buttonDisabled: { opacity: 0.45 },
   buttonText: { color: "white", fontWeight: "800", fontSize: 17 },
-  signIn: { color: colors.forest, textAlign: "center", padding: 12, fontWeight: "700" },
 });

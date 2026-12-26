@@ -166,8 +166,9 @@ docker compose --env-file .env.production -f docker-compose.prod.yml exec tikure
   pnpm --filter @tikuret/api prisma:seed
 ```
 
-The seed loads the curriculum from `lesons.md`, creates roles and permissions,
-and creates the admin account from `SEED_ADMIN_EMAIL` and
+The seed loads the modules and lessons from the OCR output in
+`services/ocr/output` and `services/ocr/output_am` (`.txt` files, with `.json`
+as a fallback), creates roles and permissions, and creates the admin account from `SEED_ADMIN_EMAIL` and
 `SEED_ADMIN_PASSWORD`, plus the learner account from `SEED_USER_EMAIL` and
 `SEED_USER_PASSWORD`.
 
