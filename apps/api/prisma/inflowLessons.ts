@@ -70,6 +70,9 @@ export const inflowLessonSeeds: InflowLessonSeed[] = [
   { file: "Easy_prep_food_list", module: 5, topic: "lifestyle" },
   { file: "The_Thirds_Method", module: 5, topic: "lifestyle" },
   { file: "Shopping_list_of_healthy_snacks", module: 5, topic: "lifestyle" },
+  { file: "Avoid_Overeating", module: 5, topic: "lifestyle" },
+  { file: "Avoid_caffeine_after_2pm", module: 5, topic: "lifestyle" },
+  { file: "Launchpad", module: 5, topic: "daily-routines" },
 
   // Module 6: Relationships and social life
   { file: "Relationships", module: 6, topic: "relationships" },
@@ -94,6 +97,7 @@ export const inflowLessonSeeds: InflowLessonSeed[] = [
   { file: "Build_a_50_30_20_budget", module: 8, topic: "lifestyle" },
   { file: "Start_an_Emergency_Fund", module: 8, topic: "lifestyle" },
   { file: "Check_in_before_a_purchase", module: 8, topic: "lifestyle" },
+  { file: "Snowball_method", module: 8, topic: "lifestyle" },
 ];
 
 export const moduleEnglishTitles: Record<

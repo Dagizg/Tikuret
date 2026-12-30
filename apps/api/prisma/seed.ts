@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { inflowLessonSeeds, moduleEnglishTitles } from "./inflowLessons.js";
 import { inflowQuizSeeds } from "./inflowQuizzes.js";
+import { inflowExtraKeyIdeas, inflowExtraReflections } from "./inflowExtras.js";
 import { courseEnglish } from "./curriculumEnglish.js";
 
 // Keep DATABASE_URL passed on the command line (for example, for production).
@@ -212,6 +213,20 @@ function inflowSlug(file: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function dedupeSeedTexts(texts: string[]): string[] {
+  const seen = new Set<string>();
+  const output: string[] = [];
+  for (const raw of texts) {
+    const text = raw.trim();
+    if (!text) continue;
+    const key = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    output.push(text);
+  }
+  return output;
 }
 
 function pickSentenceIndex(
@@ -567,6 +582,8 @@ async function main() {
       en: `How can you use what you learned in “${english.title}” in your daily life this week?`,
       am: `በዚህ ሳምንት «${amharic.title}» ከተማሩት ሐሳብ በዕለታዊ ሕይወትዎ ላይ እንዴት መጠቀም ይችላሉ?`,
     };
+    const extraKeyIdeas = inflowExtraKeyIdeas[seedItem.file] ?? [];
+    const extraReflections = inflowExtraReflections[seedItem.file] ?? [];
     const words = english.sentences.join(" ").split(/\s+/).filter(Boolean).length;
     const estimatedDuration = Math.max(3, Math.ceil(words / 150));
     const lesson = await prisma.lesson.upsert({
@@ -592,10 +609,18 @@ async function main() {
     };
     for (const locale of ["en", "am"] as const) {
       const lessonContent = lessonContentByLocale[locale];
+      const takeawayText = dedupeSeedTexts([
+        lessonContent.takeaway,
+        ...extraKeyIdeas.map((item) => item[locale]),
+      ]).join("\n\n");
+      const reflectionTexts = dedupeSeedTexts([
+        lessonContent.reflection,
+        ...extraReflections.map((item) => item[locale]),
+      ]);
       const contentBlocks = [
         ...lessonContent.sentences.map((text) => ({ type: "text", text })),
-        { type: "takeaway", text: lessonContent.takeaway },
-        { type: "reflection", text: lessonContent.reflection },
+        { type: "takeaway", text: takeawayText },
+        ...reflectionTexts.map((text) => ({ type: "reflection", text })),
       ];
       await prisma.lessonTranslation.upsert({
         where: { lessonId_locale: { lessonId: lesson.id, locale } },
@@ -603,7 +628,7 @@ async function main() {
           title: lessonContent.title,
           introduction: null,
           contentBlocks,
-          keyTakeaway: lessonContent.takeaway,
+          keyTakeaway: takeawayText,
         },
         create: {
           lessonId: lesson.id,
@@ -611,7 +636,7 @@ async function main() {
           title: lessonContent.title,
           introduction: null,
           contentBlocks,
-          keyTakeaway: lessonContent.takeaway,
+          keyTakeaway: takeawayText,
         },
       });
     }
