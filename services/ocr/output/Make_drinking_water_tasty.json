@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Make_drinking_water_tasty.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            93,
+            507
+          ],
+          [
+            777,
+            507
+          ],
+          [
+            777,
+            590
+          ],
+          [
+            93,
+            590
+          ]
+        ],
+        [
+          [
+            90,
+            598
+          ],
+          [
+            922,
+            598
+          ],
+          [
+            922,
+            857
+          ],
+          [
+            90,
+            857
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            891,
+            1096
+          ],
+          [
+            891,
+            2313
+          ],
+          [
+            97,
+            2313
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Make drinking water",
+        "tasty, fun rewarding with hydration capsules or a similar flavored product.",
+        "Key idea "
+      ],
+      "rec_scores": [
+        0.9999936819076538,
+        0.9999836484591166,
+        0.996666944026947
+      ],
+      "rec_polys": [
+        [
+          [
+            93,
+            507
+          ],
+          [
+            777,
+            507
+          ],
+          [
+            777,
+            590
+          ],
+          [
+            93,
+            590
+          ]
+        ],
+        [
+          [
+            90,
+            598
+          ],
+          [
+            922,
+            598
+          ],
+          [
+            922,
+            857
+          ],
+          [
+            90,
+            857
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            891,
+            1096
+          ],
+          [
+            891,
+            2313
+          ],
+          [
+            97,
+            2313
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          93,
+          507,
+          777,
+          590
+        ],
+        [
+          90,
+          598,
+          922,
+          857
+        ],
+        [
+          97,
+          1096,
+          891,
+          2313
+        ]
+      ]
+    }
+  }
+]

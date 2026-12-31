@@ -1,0 +1,125 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Productivity.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            38,
+            232
+          ],
+          [
+            452,
+            232
+          ],
+          [
+            452,
+            311
+          ],
+          [
+            38,
+            311
+          ]
+        ],
+        [
+          [
+            57,
+            417
+          ],
+          [
+            1002,
+            417
+          ],
+          [
+            1002,
+            2335
+          ],
+          [
+            57,
+            2335
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "ምርታማነት",
+        "ተግባርን ማስወገድ አቁም ያልተጠናቀቁ ስራዎችን ቀንዎን እንዲጎትቱ ማድረግ አቁም 5 ትምህርቶች የጊዜ አያያዝ የ ADHD አእምሮዎ ጊዜን በብቃት እንዲያይ ያስተምሩ 6 ትምህርቶች ድርጅት የቀን መቁጠሪያዎን የሚለጠፉ እና የሚቆጣጠሩ ልማዶችን ያዘጋጁ 6 ትምህርቶች ዛሬ ይማሩ ማህበረሰብዎን ይማሩ"
+      ],
+      "rec_scores": [
+        0.9999985694885254,
+        0.9985642358660698
+      ],
+      "rec_polys": [
+        [
+          [
+            38,
+            232
+          ],
+          [
+            452,
+            232
+          ],
+          [
+            452,
+            311
+          ],
+          [
+            38,
+            311
+          ]
+        ],
+        [
+          [
+            57,
+            417
+          ],
+          [
+            1002,
+            417
+          ],
+          [
+            1002,
+            2335
+          ],
+          [
+            57,
+            2335
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          38,
+          232,
+          452,
+          311
+        ],
+        [
+          57,
+          417,
+          1002,
+          2335
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Which_of_the_following_is_the_best_example_of_toxic_shame.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            43,
+            233
+          ],
+          [
+            296,
+            233
+          ],
+          [
+            296,
+            276
+          ],
+          [
+            43,
+            276
+          ]
+        ],
+        [
+          [
+            37,
+            317
+          ],
+          [
+            1023,
+            317
+          ],
+          [
+            1023,
+            485
+          ],
+          [
+            37,
+            485
+          ]
+        ],
+        [
+          [
+            209,
+            635
+          ],
+          [
+            884,
+            635
+          ],
+          [
+            884,
+            1492
+          ],
+          [
+            209,
+            1492
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 1 of 2",
+        "Which of the following is the best example of toxic shame?",
+        "Feeling sick to your stomach after eating fast food Making fun of your friend after they get catfished on a dating app Feeling like a worthless human being for a week when you didn't get invited to a co-workers wedding"
+      ],
+      "rec_scores": [
+        0.9998894929885864,
+        0.9972507357597351,
+        0.9983256061871847
+      ],
+      "rec_polys": [
+        [
+          [
+            43,
+            233
+          ],
+          [
+            296,
+            233
+          ],
+          [
+            296,
+            276
+          ],
+          [
+            43,
+            276
+          ]
+        ],
+        [
+          [
+            37,
+            317
+          ],
+          [
+            1023,
+            317
+          ],
+          [
+            1023,
+            485
+          ],
+          [
+            37,
+            485
+          ]
+        ],
+        [
+          [
+            209,
+            635
+          ],
+          [
+            884,
+            635
+          ],
+          [
+            884,
+            1492
+          ],
+          [
+            209,
+            1492
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          43,
+          233,
+          296,
+          276
+        ],
+        [
+          37,
+          317,
+          1023,
+          485
+        ],
+        [
+          209,
+          635,
+          884,
+          1492
+        ]
+      ]
+    }
+  }
+]

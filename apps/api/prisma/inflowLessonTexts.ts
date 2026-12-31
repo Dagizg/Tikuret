@@ -1,5 +1,5 @@
 /**
- * Tracked lesson text for the Inflow lessons.
+ * Tracked lesson text for the Tikuret lessons.
  *
  * This file replaces the previous dependency on the gitignored
  * `services/ocr/output/*.txt` and `services/ocr/output_am/*.txt` files.

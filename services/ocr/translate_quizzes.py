@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Translate the curated Inflow OCR quiz questions to Amharic and emit inflowQuizzes.ts."""
+"""Translate the curated Tikuret OCR quiz questions to Amharic and emit inflowQuizzes.ts."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from pathlib import Path
 from translate_output import Translator
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "services" / "ocr" / ".cache" / "inflow-quiz-en.json"
-CACHE = ROOT / "services" / "ocr" / ".cache" / "inflow-quiz-am.json"
+SOURCE = ROOT / "services" / "ocr" / ".cache" / "Tikuret-quiz-en.json"
+CACHE = ROOT / "services" / "ocr" / ".cache" / "Tikuret-quiz-am.json"
 TARGET = ROOT / "apps" / "api" / "prisma" / "inflowQuizzes.ts"
 
 
@@ -86,7 +86,7 @@ def main() -> int:
         })
 
     lines = [
-        "/** Bilingual quiz questions from the Inflow OCR quiz files in services/ocr/output. */",
+        "/** Bilingual quiz questions from the Tikuret OCR quiz files in services/ocr/output. */",
         "export type InflowQuizQuestionSeed = {",
         "  en: { questionText: string; options: string[]; correctIndex: number; explanation: string };",
         "  am: { questionText: string; options: string[]; correctIndex: number; explanation: string };",

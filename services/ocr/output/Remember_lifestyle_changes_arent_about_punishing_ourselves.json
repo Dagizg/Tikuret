@@ -1,0 +1,215 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Remember_lifestyle_changes_arent_about_punishing_ourselves.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            93,
+            506
+          ],
+          [
+            759,
+            506
+          ],
+          [
+            759,
+            589
+          ],
+          [
+            93,
+            589
+          ]
+        ],
+        [
+          [
+            91,
+            598
+          ],
+          [
+            803,
+            598
+          ],
+          [
+            803,
+            774
+          ],
+          [
+            91,
+            774
+          ]
+        ],
+        [
+          [
+            92,
+            776
+          ],
+          [
+            943,
+            776
+          ],
+          [
+            943,
+            948
+          ],
+          [
+            92,
+            948
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            891,
+            1096
+          ],
+          [
+            891,
+            2313
+          ],
+          [
+            97,
+            2313
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Remember, lifestyle",
+        "changes aren't about punishing ourselves.",
+        "They're about living more intentionally.",
+        "Key idea "
+      ],
+      "rec_scores": [
+        0.999984622001648,
+        0.999938577413559,
+        0.9999766051769257,
+        0.9967009067535401
+      ],
+      "rec_polys": [
+        [
+          [
+            93,
+            506
+          ],
+          [
+            759,
+            506
+          ],
+          [
+            759,
+            589
+          ],
+          [
+            93,
+            589
+          ]
+        ],
+        [
+          [
+            91,
+            598
+          ],
+          [
+            803,
+            598
+          ],
+          [
+            803,
+            774
+          ],
+          [
+            91,
+            774
+          ]
+        ],
+        [
+          [
+            92,
+            776
+          ],
+          [
+            943,
+            776
+          ],
+          [
+            943,
+            948
+          ],
+          [
+            92,
+            948
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            891,
+            1096
+          ],
+          [
+            891,
+            2313
+          ],
+          [
+            97,
+            2313
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          93,
+          506,
+          759,
+          589
+        ],
+        [
+          91,
+          598,
+          803,
+          774
+        ],
+        [
+          92,
+          776,
+          943,
+          948
+        ],
+        [
+          97,
+          1096,
+          891,
+          2313
+        ]
+      ]
+    }
+  }
+]

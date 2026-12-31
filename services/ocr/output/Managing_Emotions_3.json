@@ -1,0 +1,215 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Managing_Emotions_3.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            22,
+            141
+          ],
+          [
+            347,
+            141
+          ],
+          [
+            347,
+            172
+          ],
+          [
+            22,
+            172
+          ]
+        ],
+        [
+          [
+            43,
+            231
+          ],
+          [
+            333,
+            231
+          ],
+          [
+            333,
+            254
+          ],
+          [
+            43,
+            254
+          ]
+        ],
+        [
+          [
+            38,
+            268
+          ],
+          [
+            379,
+            268
+          ],
+          [
+            379,
+            3256
+          ],
+          [
+            38,
+            3256
+          ]
+        ],
+        [
+          [
+            23,
+            3268
+          ],
+          [
+            508,
+            3268
+          ],
+          [
+            508,
+            9063
+          ],
+          [
+            23,
+            9063
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Managing Emotions",
+        "Why is fun so hard for me?",
+        "Pasha Marlowe • ADHD coach, marriage and family therapist Breaking Free from Perfectionism Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Managing RSD Attacks Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Toxic Empathy and ADHD Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Managing Overwhelm Before it's Too Late Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Navigating (Emotional) Numbness Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Seasonal Depression Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Managing Social Anxiety Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret How to do it now - Powering Through Procrastination Leslie Josel • ADHD Coach and Entrepreneur Developing a Growth Mindset Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Overcoming Task Avoidance Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret When Easy Things are Hard Pasha Marlowe • ADHD coach, marriage and family therapist Emotional Toll of the Holidays Pasha Marlowe • ADHD coach, marriage and family therapist Dealing with Holiday Stress Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret 3 Rejection Sensitivity Tools Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Is \"Good Enough\" Really Enough?",
+        "Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret How to Manage Emotional Eating Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Self Awareness, Introspection and Acknowledgement Paul Newell • Men's Health and Well-Being Consultant How to Manage Intrusive Thoughts Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret ADHD and Foreboding Joy Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret ADHD and Fear of Failure Dr. Sharon Saline · Clinical Psychologist and ADHD Expert Managing Overwhelm Phil Boissiere • ADHD Specialist and Executive Coach The RSD Cycle Pasha Marlowe • ADHD coach, marriage and family therapist Overcoming Guilt and Shame Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Overcoming Self-Doubt Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Positive Visualization Phil Boissiere • ADHD Specialist and Executive Coach Managing Rejection Sensitivity Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Overcoming Loneliness Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Overcoming Transition Anxiety Pasha Marlowe • ADHD coach, marriage and family therapist Dealing with Fear and Uncertainty Pasha Marlowe • ADHD coach, marriage and family therapist ADHD & Depression Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Overcoming Imposter Syndrome Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret ADHD Burnout Dr. Tikuret · Clinical Psychologist, Co-founder and Clinical Director of Tikuret Managing Emotions Shame & RSD Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Paths to Self-acceptance Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret When the News Hurts Pasha Marlowe • ADHD coach, marriage and family therapist Highly Sensitive People Michael Pluess • Professor in Developmental Psychology Managing Intrusive Thoughts Pasha Marlowe • ADHD coach, marriage and family therapist Managing Rejection Sensitivity Dr. Tikuret · Clinical Psychologist, Co-founder and Clinical Director of Tikuret Managing Impulsive Communication Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Learning to control anger Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret Managing stress during the holidays Pasha Marlowe • ADHD coach, marriage and family therapist Self-care during times of stress Pasha Marlowe • ADHD coach, marriage and family therapist Anxiety Dr. Tikuret • Clinical Psychologist, Co-founder and Clinical Director of Tikuret 点 B 128 Today Learn Community You"
+      ],
+      "rec_scores": [
+        0.9998319149017334,
+        0.9999844431877136,
+        0.9959500275674413,
+        0.988092695836161
+      ],
+      "rec_polys": [
+        [
+          [
+            22,
+            141
+          ],
+          [
+            347,
+            141
+          ],
+          [
+            347,
+            172
+          ],
+          [
+            22,
+            172
+          ]
+        ],
+        [
+          [
+            43,
+            231
+          ],
+          [
+            333,
+            231
+          ],
+          [
+            333,
+            254
+          ],
+          [
+            43,
+            254
+          ]
+        ],
+        [
+          [
+            38,
+            268
+          ],
+          [
+            379,
+            268
+          ],
+          [
+            379,
+            3256
+          ],
+          [
+            38,
+            3256
+          ]
+        ],
+        [
+          [
+            23,
+            3268
+          ],
+          [
+            508,
+            3268
+          ],
+          [
+            508,
+            9063
+          ],
+          [
+            23,
+            9063
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          22,
+          141,
+          347,
+          172
+        ],
+        [
+          43,
+          231,
+          333,
+          254
+        ],
+        [
+          38,
+          268,
+          379,
+          3256
+        ],
+        [
+          23,
+          3268,
+          508,
+          9063
+        ]
+      ]
+    }
+  }
+]

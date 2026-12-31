@@ -1,0 +1,260 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/What_is_your_Big_Why_for_improving_your_finances_What.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            43,
+            236
+          ],
+          [
+            306,
+            236
+          ],
+          [
+            306,
+            277
+          ],
+          [
+            43,
+            277
+          ]
+        ],
+        [
+          [
+            37,
+            316
+          ],
+          [
+            931,
+            316
+          ],
+          [
+            931,
+            491
+          ],
+          [
+            37,
+            491
+          ]
+        ],
+        [
+          [
+            34,
+            492
+          ],
+          [
+            1031,
+            492
+          ],
+          [
+            1031,
+            756
+          ],
+          [
+            34,
+            756
+          ]
+        ],
+        [
+          [
+            98,
+            833
+          ],
+          [
+            730,
+            833
+          ],
+          [
+            730,
+            2156
+          ],
+          [
+            98,
+            2156
+          ]
+        ],
+        [
+          [
+            469,
+            2262
+          ],
+          [
+            610,
+            2262
+          ],
+          [
+            610,
+            2312
+          ],
+          [
+            469,
+            2312
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 1 of 1",
+        "What is your \"Big Why\" for improving your finances?",
+        "What do you want in your life, and how can money bring you closer to achieving this?",
+        "Add your thoughts Discuss with Quinn Dive deeper into this topic with your Al guide, Quinn.",
+        "Finish"
+      ],
+      "rec_scores": [
+        0.9999377131462097,
+        0.98253533244133,
+        0.998744785785675,
+        0.9973435252904892,
+        0.9999664425849915
+      ],
+      "rec_polys": [
+        [
+          [
+            43,
+            236
+          ],
+          [
+            306,
+            236
+          ],
+          [
+            306,
+            277
+          ],
+          [
+            43,
+            277
+          ]
+        ],
+        [
+          [
+            37,
+            316
+          ],
+          [
+            931,
+            316
+          ],
+          [
+            931,
+            491
+          ],
+          [
+            37,
+            491
+          ]
+        ],
+        [
+          [
+            34,
+            492
+          ],
+          [
+            1031,
+            492
+          ],
+          [
+            1031,
+            756
+          ],
+          [
+            34,
+            756
+          ]
+        ],
+        [
+          [
+            98,
+            833
+          ],
+          [
+            730,
+            833
+          ],
+          [
+            730,
+            2156
+          ],
+          [
+            98,
+            2156
+          ]
+        ],
+        [
+          [
+            469,
+            2262
+          ],
+          [
+            610,
+            2262
+          ],
+          [
+            610,
+            2312
+          ],
+          [
+            469,
+            2312
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          43,
+          236,
+          306,
+          277
+        ],
+        [
+          37,
+          316,
+          931,
+          491
+        ],
+        [
+          34,
+          492,
+          1031,
+          756
+        ],
+        [
+          98,
+          833,
+          730,
+          2156
+        ],
+        [
+          469,
+          2262,
+          610,
+          2312
+        ]
+      ]
+    }
+  }
+]

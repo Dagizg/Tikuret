@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/It_okay_Feel_free_to_review_the_exercise_and_give_2.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            93,
+            1170
+          ],
+          [
+            987,
+            1170
+          ],
+          [
+            987,
+            1220
+          ],
+          [
+            93,
+            1220
+          ]
+        ],
+        [
+          [
+            240,
+            1238
+          ],
+          [
+            838,
+            1238
+          ],
+          [
+            838,
+            1292
+          ],
+          [
+            240,
+            1292
+          ]
+        ],
+        [
+          [
+            470,
+            2264
+          ],
+          [
+            609,
+            2264
+          ],
+          [
+            609,
+            2311
+          ],
+          [
+            470,
+            2311
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "It's okay! Feel free to review the exercise and",
+        "give the quiz another try later.",
+        "Finish"
+      ],
+      "rec_scores": [
+        0.999993085861206,
+        0.9990541934967041,
+        0.9999978542327881
+      ],
+      "rec_polys": [
+        [
+          [
+            93,
+            1170
+          ],
+          [
+            987,
+            1170
+          ],
+          [
+            987,
+            1220
+          ],
+          [
+            93,
+            1220
+          ]
+        ],
+        [
+          [
+            240,
+            1238
+          ],
+          [
+            838,
+            1238
+          ],
+          [
+            838,
+            1292
+          ],
+          [
+            240,
+            1292
+          ]
+        ],
+        [
+          [
+            470,
+            2264
+          ],
+          [
+            609,
+            2264
+          ],
+          [
+            609,
+            2311
+          ],
+          [
+            470,
+            2311
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          93,
+          1170,
+          987,
+          1220
+        ],
+        [
+          240,
+          1238,
+          838,
+          1292
+        ],
+        [
+          470,
+          2264,
+          609,
+          2311
+        ]
+      ]
+    }
+  }
+]

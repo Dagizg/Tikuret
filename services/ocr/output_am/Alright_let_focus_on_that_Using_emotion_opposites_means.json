@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Alright_let_focus_on_that_Using_emotion_opposites_means.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            98,
+            855
+          ],
+          [
+            981,
+            855
+          ],
+          [
+            981,
+            934
+          ],
+          [
+            98,
+            934
+          ]
+        ],
+        [
+          [
+            72,
+            942
+          ],
+          [
+            1008,
+            942
+          ],
+          [
+            1008,
+            1298
+          ],
+          [
+            72,
+            1298
+          ]
+        ],
+        [
+          [
+            438,
+            2264
+          ],
+          [
+            644,
+            2264
+          ],
+          [
+            644,
+            2313
+          ],
+          [
+            438,
+            2313
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "እሺ፣ በዛ ላይ እናተኩር!",
+        "የስሜት ተቃራኒዎችን መጠቀም ማለት ከመጀመሪያ ፍላጎቶቻችን በተቃራኒ እርምጃ ለመውሰድ መምረጥ ማለት ነው።",
+        "ቀጥል"
+      ],
+      "rec_scores": [
+        0.9998084306716919,
+        0.9970769584178925,
+        0.9999960064888
+      ],
+      "rec_polys": [
+        [
+          [
+            98,
+            855
+          ],
+          [
+            981,
+            855
+          ],
+          [
+            981,
+            934
+          ],
+          [
+            98,
+            934
+          ]
+        ],
+        [
+          [
+            72,
+            942
+          ],
+          [
+            1008,
+            942
+          ],
+          [
+            1008,
+            1298
+          ],
+          [
+            72,
+            1298
+          ]
+        ],
+        [
+          [
+            438,
+            2264
+          ],
+          [
+            644,
+            2264
+          ],
+          [
+            644,
+            2313
+          ],
+          [
+            438,
+            2313
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          98,
+          855,
+          981,
+          934
+        ],
+        [
+          72,
+          942,
+          1008,
+          1298
+        ],
+        [
+          438,
+          2264,
+          644,
+          2313
+        ]
+      ]
+    }
+  }
+]

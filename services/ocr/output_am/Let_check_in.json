@@ -1,0 +1,125 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Let_check_in.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            305,
+            967
+          ],
+          [
+            774,
+            967
+          ],
+          [
+            774,
+            1029
+          ],
+          [
+            305,
+            1029
+          ]
+        ],
+        [
+          [
+            140,
+            1073
+          ],
+          [
+            940,
+            1073
+          ],
+          [
+            940,
+            2312
+          ],
+          [
+            140,
+            2312
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "ተመዝግበን እንግባ",
+        "ባለፈው ሳምንት እንዴት እንዳደጉ አስቡበት፣ በትናንሽ ነገሮችም ቢሆን 5 ጥያቄዎች ይቀጥሉ"
+      ],
+      "rec_scores": [
+        0.9998423457145691,
+        0.9955934286117554
+      ],
+      "rec_polys": [
+        [
+          [
+            305,
+            967
+          ],
+          [
+            774,
+            967
+          ],
+          [
+            774,
+            1029
+          ],
+          [
+            305,
+            1029
+          ]
+        ],
+        [
+          [
+            140,
+            1073
+          ],
+          [
+            940,
+            1073
+          ],
+          [
+            940,
+            2312
+          ],
+          [
+            140,
+            2312
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          305,
+          967,
+          774,
+          1029
+        ],
+        [
+          140,
+          1073,
+          940,
+          2312
+        ]
+      ]
+    }
+  }
+]

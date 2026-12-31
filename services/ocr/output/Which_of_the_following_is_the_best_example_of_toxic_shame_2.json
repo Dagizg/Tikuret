@@ -1,0 +1,305 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Which_of_the_following_is_the_best_example_of_toxic_shame_2.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            44,
+            236
+          ],
+          [
+            295,
+            236
+          ],
+          [
+            295,
+            274
+          ],
+          [
+            44,
+            274
+          ]
+        ],
+        [
+          [
+            37,
+            317
+          ],
+          [
+            1023,
+            317
+          ],
+          [
+            1023,
+            485
+          ],
+          [
+            37,
+            485
+          ]
+        ],
+        [
+          [
+            45,
+            637
+          ],
+          [
+            1033,
+            637
+          ],
+          [
+            1033,
+            2123
+          ],
+          [
+            45,
+            2123
+          ]
+        ],
+        [
+          [
+            45,
+            637
+          ],
+          [
+            1033,
+            637
+          ],
+          [
+            1033,
+            2123
+          ],
+          [
+            45,
+            2123
+          ]
+        ],
+        [
+          [
+            45,
+            637
+          ],
+          [
+            1033,
+            637
+          ],
+          [
+            1033,
+            2123
+          ],
+          [
+            45,
+            2123
+          ]
+        ],
+        [
+          [
+            438,
+            2218
+          ],
+          [
+            643,
+            2218
+          ],
+          [
+            643,
+            2267
+          ],
+          [
+            438,
+            2267
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 1 of 2",
+        "Which of the following is the best example of toxic shame?",
+        "Feeling sick to your stomach after eating fast food Making fun of your friend after they get catfished on a dating app Tough Question The correct answer is: Feeling like a worthless human being when you didn't get invited to a co-workers wedding.",
+        "It can be disappointing when we are not invited to something, but chances are it has nothing to do with you.",
+        "When we assign too much significance to what we perceive as rejection, we experience toxic shame.",
+        "Continue"
+      ],
+      "rec_scores": [
+        0.9999554753303528,
+        0.9975041151046753,
+        0.9975807987726651,
+        0.9975807987726651,
+        0.9975807987726651,
+        0.9999960064888
+      ],
+      "rec_polys": [
+        [
+          [
+            44,
+            236
+          ],
+          [
+            295,
+            236
+          ],
+          [
+            295,
+            274
+          ],
+          [
+            44,
+            274
+          ]
+        ],
+        [
+          [
+            37,
+            317
+          ],
+          [
+            1023,
+            317
+          ],
+          [
+            1023,
+            485
+          ],
+          [
+            37,
+            485
+          ]
+        ],
+        [
+          [
+            45,
+            637
+          ],
+          [
+            1033,
+            637
+          ],
+          [
+            1033,
+            2123
+          ],
+          [
+            45,
+            2123
+          ]
+        ],
+        [
+          [
+            45,
+            637
+          ],
+          [
+            1033,
+            637
+          ],
+          [
+            1033,
+            2123
+          ],
+          [
+            45,
+            2123
+          ]
+        ],
+        [
+          [
+            45,
+            637
+          ],
+          [
+            1033,
+            637
+          ],
+          [
+            1033,
+            2123
+          ],
+          [
+            45,
+            2123
+          ]
+        ],
+        [
+          [
+            438,
+            2218
+          ],
+          [
+            643,
+            2218
+          ],
+          [
+            643,
+            2267
+          ],
+          [
+            438,
+            2267
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          44,
+          236,
+          295,
+          274
+        ],
+        [
+          37,
+          317,
+          1023,
+          485
+        ],
+        [
+          45,
+          637,
+          1033,
+          2123
+        ],
+        [
+          45,
+          637,
+          1033,
+          2123
+        ],
+        [
+          45,
+          637,
+          1033,
+          2123
+        ],
+        [
+          438,
+          2218,
+          643,
+          2267
+        ]
+      ]
+    }
+  }
+]

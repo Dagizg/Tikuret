@@ -1,0 +1,260 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/beacon_or_life_goal_This_will_support_you_as_you_work.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            8,
+            56
+          ],
+          [
+            78,
+            56
+          ],
+          [
+            78,
+            70
+          ],
+          [
+            8,
+            70
+          ]
+        ],
+        [
+          [
+            6,
+            77
+          ],
+          [
+            247,
+            77
+          ],
+          [
+            247,
+            166
+          ],
+          [
+            6,
+            166
+          ]
+        ],
+        [
+          [
+            6,
+            77
+          ],
+          [
+            247,
+            77
+          ],
+          [
+            247,
+            166
+          ],
+          [
+            6,
+            166
+          ]
+        ],
+        [
+          [
+            19,
+            182
+          ],
+          [
+            184,
+            182
+          ],
+          [
+            184,
+            541
+          ],
+          [
+            19,
+            541
+          ]
+        ],
+        [
+          [
+            114,
+            563
+          ],
+          [
+            154,
+            563
+          ],
+          [
+            154,
+            578
+          ],
+          [
+            114,
+            578
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 1 of 1",
+        "Please journal about your \"beacon\" or life goal.",
+        "This will support you as you work through the program.",
+        "Add your thoughts Discuss with Quinn Dive deeper into this topic with your Al guide, Quinn.",
+        "Finish"
+      ],
+      "rec_scores": [
+        0.9976317882537842,
+        0.9976165443658829,
+        0.9976165443658829,
+        0.9935328364372253,
+        0.9999495148658752
+      ],
+      "rec_polys": [
+        [
+          [
+            8,
+            56
+          ],
+          [
+            78,
+            56
+          ],
+          [
+            78,
+            70
+          ],
+          [
+            8,
+            70
+          ]
+        ],
+        [
+          [
+            6,
+            77
+          ],
+          [
+            247,
+            77
+          ],
+          [
+            247,
+            166
+          ],
+          [
+            6,
+            166
+          ]
+        ],
+        [
+          [
+            6,
+            77
+          ],
+          [
+            247,
+            77
+          ],
+          [
+            247,
+            166
+          ],
+          [
+            6,
+            166
+          ]
+        ],
+        [
+          [
+            19,
+            182
+          ],
+          [
+            184,
+            182
+          ],
+          [
+            184,
+            541
+          ],
+          [
+            19,
+            541
+          ]
+        ],
+        [
+          [
+            114,
+            563
+          ],
+          [
+            154,
+            563
+          ],
+          [
+            154,
+            578
+          ],
+          [
+            114,
+            578
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          8,
+          56,
+          78,
+          70
+        ],
+        [
+          6,
+          77,
+          247,
+          166
+        ],
+        [
+          6,
+          77,
+          247,
+          166
+        ],
+        [
+          19,
+          182,
+          184,
+          541
+        ],
+        [
+          114,
+          563,
+          154,
+          578
+        ]
+      ]
+    }
+  }
+]

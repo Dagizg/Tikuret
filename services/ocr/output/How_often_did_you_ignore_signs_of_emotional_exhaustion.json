@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/How_often_did_you_ignore_signs_of_emotional_exhaustion.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            353,
+            271
+          ],
+          [
+            723,
+            271
+          ],
+          [
+            723,
+            322
+          ],
+          [
+            353,
+            322
+          ]
+        ],
+        [
+          [
+            81,
+            452
+          ],
+          [
+            874,
+            452
+          ],
+          [
+            874,
+            585
+          ],
+          [
+            81,
+            585
+          ]
+        ],
+        [
+          [
+            141,
+            783
+          ],
+          [
+            380,
+            783
+          ],
+          [
+            380,
+            1670
+          ],
+          [
+            141,
+            1670
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "In the past week...",
+        "How often did you ignore signs of emotional exhaustion?",
+        "Very rarely Rarely Sometimes Often Very often"
+      ],
+      "rec_scores": [
+        0.9974212646484375,
+        0.9999649524688721,
+        0.9999831080436706
+      ],
+      "rec_polys": [
+        [
+          [
+            353,
+            271
+          ],
+          [
+            723,
+            271
+          ],
+          [
+            723,
+            322
+          ],
+          [
+            353,
+            322
+          ]
+        ],
+        [
+          [
+            81,
+            452
+          ],
+          [
+            874,
+            452
+          ],
+          [
+            874,
+            585
+          ],
+          [
+            81,
+            585
+          ]
+        ],
+        [
+          [
+            141,
+            783
+          ],
+          [
+            380,
+            783
+          ],
+          [
+            380,
+            1670
+          ],
+          [
+            141,
+            1670
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          353,
+          271,
+          723,
+          322
+        ],
+        [
+          81,
+          452,
+          874,
+          585
+        ],
+        [
+          141,
+          783,
+          380,
+          1670
+        ]
+      ]
+    }
+  }
+]

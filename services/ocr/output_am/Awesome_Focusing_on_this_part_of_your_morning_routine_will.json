@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Awesome_Focusing_on_this_part_of_your_morning_routine_will.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            84,
+            854
+          ],
+          [
+            998,
+            854
+          ],
+          [
+            998,
+            938
+          ],
+          [
+            84,
+            938
+          ]
+        ],
+        [
+          [
+            44,
+            943
+          ],
+          [
+            1034,
+            943
+          ],
+          [
+            1034,
+            1296
+          ],
+          [
+            44,
+            1296
+          ]
+        ],
+        [
+          [
+            437,
+            2263
+          ],
+          [
+            645,
+            2263
+          ],
+          [
+            645,
+            2315
+          ],
+          [
+            437,
+            2315
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "ደስ የሚል! በዚህ ላይ ማተኮር",
+        "የጠዋት ስራዎ አካል ኃይልን ለመቆጠብ እና ቀንዎን በአዎንታዊ መልኩ እንዲጀምሩ ይረዳዎታል.",
+        "ቀጥል"
+      ],
+      "rec_scores": [
+        0.9924940466880798,
+        0.9998498409986496,
+        0.9999963045120239
+      ],
+      "rec_polys": [
+        [
+          [
+            84,
+            854
+          ],
+          [
+            998,
+            854
+          ],
+          [
+            998,
+            938
+          ],
+          [
+            84,
+            938
+          ]
+        ],
+        [
+          [
+            44,
+            943
+          ],
+          [
+            1034,
+            943
+          ],
+          [
+            1034,
+            1296
+          ],
+          [
+            44,
+            1296
+          ]
+        ],
+        [
+          [
+            437,
+            2263
+          ],
+          [
+            645,
+            2263
+          ],
+          [
+            645,
+            2315
+          ],
+          [
+            437,
+            2315
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          84,
+          854,
+          998,
+          938
+        ],
+        [
+          44,
+          943,
+          1034,
+          1296
+        ],
+        [
+          437,
+          2263,
+          645,
+          2315
+        ]
+      ]
+    }
+  }
+]

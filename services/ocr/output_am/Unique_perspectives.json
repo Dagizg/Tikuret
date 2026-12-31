@@ -1,0 +1,125 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Unique_perspectives.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            40,
+            233
+          ],
+          [
+            726,
+            233
+          ],
+          [
+            726,
+            311
+          ],
+          [
+            40,
+            311
+          ]
+        ],
+        [
+          [
+            59,
+            420
+          ],
+          [
+            1002,
+            420
+          ],
+          [
+            1002,
+            2334
+          ],
+          [
+            59,
+            2334
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "ልዩ አመለካከቶች",
+        "ሆርሞኖች እና ADHD የሆርሞን ለውጦችን ይዳስሳሉ እና ADHD ን በተሳካ ሁኔታ ያስተዳድሩ 4 ትምህርቶች ADHD በሴቶች እና በሴቶች ላይ ADHDዎን እንደ ሴት ይቀበሉ እና እምቅዎትን 7 ትምህርቶች ይክፈቱ Queer ADHD ለ LGBTQ+ ADHD እድገት እና ራስን መቀበልን ያሳድጉ 4 ትምህርቶች ዛሬ ማህበረሰብዎን ይማሩ"
+      ],
+      "rec_scores": [
+        0.9999841451644897,
+        0.9976894333958626
+      ],
+      "rec_polys": [
+        [
+          [
+            40,
+            233
+          ],
+          [
+            726,
+            233
+          ],
+          [
+            726,
+            311
+          ],
+          [
+            40,
+            311
+          ]
+        ],
+        [
+          [
+            59,
+            420
+          ],
+          [
+            1002,
+            420
+          ],
+          [
+            1002,
+            2334
+          ],
+          [
+            59,
+            2334
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          40,
+          233,
+          726,
+          311
+        ],
+        [
+          59,
+          420,
+          1002,
+          2334
+        ]
+      ]
+    }
+  }
+]

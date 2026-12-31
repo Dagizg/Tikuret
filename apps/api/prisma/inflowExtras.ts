@@ -1,4 +1,4 @@
-/** Extra key idea and reflection seed data from the Inflow OCR files. */
+/** Extra key idea and reflection seed data from the Tikuret OCR files. */
 export type InflowExtraText = { en: string; am: string };
 
 export const inflowExtraKeyIdeas: Record<string, InflowExtraText[]> = {

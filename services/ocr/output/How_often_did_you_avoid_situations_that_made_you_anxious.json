@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/How_often_did_you_avoid_situations_that_made_you_anxious.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            353,
+            271
+          ],
+          [
+            723,
+            271
+          ],
+          [
+            723,
+            322
+          ],
+          [
+            353,
+            322
+          ]
+        ],
+        [
+          [
+            84,
+            455
+          ],
+          [
+            995,
+            455
+          ],
+          [
+            995,
+            592
+          ],
+          [
+            84,
+            592
+          ]
+        ],
+        [
+          [
+            141,
+            783
+          ],
+          [
+            380,
+            783
+          ],
+          [
+            380,
+            1669
+          ],
+          [
+            141,
+            1669
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "In the past week...",
+        "How often did you avoid situations that made you anxious?",
+        "Very rarely Rarely Sometimes Often Very often"
+      ],
+      "rec_scores": [
+        0.9983585476875305,
+        0.9999794363975525,
+        0.9999843597412109
+      ],
+      "rec_polys": [
+        [
+          [
+            353,
+            271
+          ],
+          [
+            723,
+            271
+          ],
+          [
+            723,
+            322
+          ],
+          [
+            353,
+            322
+          ]
+        ],
+        [
+          [
+            84,
+            455
+          ],
+          [
+            995,
+            455
+          ],
+          [
+            995,
+            592
+          ],
+          [
+            84,
+            592
+          ]
+        ],
+        [
+          [
+            141,
+            783
+          ],
+          [
+            380,
+            783
+          ],
+          [
+            380,
+            1669
+          ],
+          [
+            141,
+            1669
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          353,
+          271,
+          723,
+          322
+        ],
+        [
+          84,
+          455,
+          995,
+          592
+        ],
+        [
+          141,
+          783,
+          380,
+          1669
+        ]
+      ]
+    }
+  }
+]

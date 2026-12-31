@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/How_often_did_you_react_impulsively_when_you_were_angry.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            353,
+            272
+          ],
+          [
+            724,
+            272
+          ],
+          [
+            724,
+            323
+          ],
+          [
+            353,
+            323
+          ]
+        ],
+        [
+          [
+            81,
+            452
+          ],
+          [
+            918,
+            452
+          ],
+          [
+            918,
+            595
+          ],
+          [
+            81,
+            595
+          ]
+        ],
+        [
+          [
+            141,
+            783
+          ],
+          [
+            380,
+            783
+          ],
+          [
+            380,
+            1670
+          ],
+          [
+            141,
+            1670
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "ባለፈው ሳምንት...",
+        "በተናደዱበት ጊዜ ምን ያህል ጊዜ ምላሽ ሰጡ?",
+        "በጣም አልፎ አልፎ አልፎ አልፎ አልፎ አልፎ በጣም ብዙ ጊዜ"
+      ],
+      "rec_scores": [
+        0.9914292693138123,
+        0.9999946653842926,
+        0.9999828815460206
+      ],
+      "rec_polys": [
+        [
+          [
+            353,
+            272
+          ],
+          [
+            724,
+            272
+          ],
+          [
+            724,
+            323
+          ],
+          [
+            353,
+            323
+          ]
+        ],
+        [
+          [
+            81,
+            452
+          ],
+          [
+            918,
+            452
+          ],
+          [
+            918,
+            595
+          ],
+          [
+            81,
+            595
+          ]
+        ],
+        [
+          [
+            141,
+            783
+          ],
+          [
+            380,
+            783
+          ],
+          [
+            380,
+            1670
+          ],
+          [
+            141,
+            1670
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          353,
+          272,
+          724,
+          323
+        ],
+        [
+          81,
+          452,
+          918,
+          595
+        ],
+        [
+          141,
+          783,
+          380,
+          1670
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,215 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Feeling_intensely_doesnt_mean_were_broken.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            90,
+            507
+          ],
+          [
+            928,
+            507
+          ],
+          [
+            928,
+            590
+          ],
+          [
+            90,
+            590
+          ]
+        ],
+        [
+          [
+            98,
+            603
+          ],
+          [
+            747,
+            603
+          ],
+          [
+            747,
+            667
+          ],
+          [
+            98,
+            667
+          ]
+        ],
+        [
+          [
+            93,
+            686
+          ],
+          [
+            951,
+            686
+          ],
+          [
+            951,
+            849
+          ],
+          [
+            93,
+            849
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            891,
+            1096
+          ],
+          [
+            891,
+            2311
+          ],
+          [
+            97,
+            2311
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Feeling intensely doesn't",
+        "mean we're broken.",
+        "Emotions are part of what makes us human.",
+        "Key idea "
+      ],
+      "rec_scores": [
+        0.9998959302902222,
+        0.9999250769615173,
+        0.9999439418315887,
+        0.9959426403045655
+      ],
+      "rec_polys": [
+        [
+          [
+            90,
+            507
+          ],
+          [
+            928,
+            507
+          ],
+          [
+            928,
+            590
+          ],
+          [
+            90,
+            590
+          ]
+        ],
+        [
+          [
+            98,
+            603
+          ],
+          [
+            747,
+            603
+          ],
+          [
+            747,
+            667
+          ],
+          [
+            98,
+            667
+          ]
+        ],
+        [
+          [
+            93,
+            686
+          ],
+          [
+            951,
+            686
+          ],
+          [
+            951,
+            849
+          ],
+          [
+            93,
+            849
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            891,
+            1096
+          ],
+          [
+            891,
+            2311
+          ],
+          [
+            97,
+            2311
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          90,
+          507,
+          928,
+          590
+        ],
+        [
+          98,
+          603,
+          747,
+          667
+        ],
+        [
+          93,
+          686,
+          951,
+          849
+        ],
+        [
+          97,
+          1096,
+          891,
+          2311
+        ]
+      ]
+    }
+  }
+]

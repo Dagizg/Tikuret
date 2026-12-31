@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Checking_in_with_your_body_and_hunger_cues_can_help_curb.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            92,
+            506
+          ],
+          [
+            821,
+            506
+          ],
+          [
+            821,
+            591
+          ],
+          [
+            92,
+            591
+          ]
+        ],
+        [
+          [
+            90,
+            597
+          ],
+          [
+            898,
+            597
+          ],
+          [
+            898,
+            861
+          ],
+          [
+            90,
+            861
+          ]
+        ],
+        [
+          [
+            97,
+            1098
+          ],
+          [
+            890,
+            1098
+          ],
+          [
+            890,
+            2313
+          ],
+          [
+            97,
+            2313
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Checking in with your",
+        "body and hunger cues can help curb emotional eating.",
+        "Key idea Stephanie Brooks, MS, RDN, CEDRD-S Registered dietitian nutritionist Mark as done"
+      ],
+      "rec_scores": [
+        0.9999942779541016,
+        0.9999913970629374,
+        0.9995802760124206
+      ],
+      "rec_polys": [
+        [
+          [
+            92,
+            506
+          ],
+          [
+            821,
+            506
+          ],
+          [
+            821,
+            591
+          ],
+          [
+            92,
+            591
+          ]
+        ],
+        [
+          [
+            90,
+            597
+          ],
+          [
+            898,
+            597
+          ],
+          [
+            898,
+            861
+          ],
+          [
+            90,
+            861
+          ]
+        ],
+        [
+          [
+            97,
+            1098
+          ],
+          [
+            890,
+            1098
+          ],
+          [
+            890,
+            2313
+          ],
+          [
+            97,
+            2313
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          92,
+          506,
+          821,
+          591
+        ],
+        [
+          90,
+          597,
+          898,
+          861
+        ],
+        [
+          97,
+          1098,
+          890,
+          2313
+        ]
+      ]
+    }
+  }
+]

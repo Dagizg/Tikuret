@@ -1,0 +1,125 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/School_2.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            41,
+            235
+          ],
+          [
+            275,
+            235
+          ],
+          [
+            275,
+            302
+          ],
+          [
+            41,
+            302
+          ]
+        ],
+        [
+          [
+            57,
+            416
+          ],
+          [
+            1002,
+            416
+          ],
+          [
+            1002,
+            2335
+          ],
+          [
+            57,
+            2335
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "ትምህርት ቤት",
+        "የትኩረት እና የማስታወስ ችሎታን ማሻሻል ጠቃሚ መረጃን ያስታውሱ እና ከ ADHD ጋር ባሉ ተግባራት ላይ ያተኩሩ 4 ትምህርቶች ማጥናት፡ መሳሪያዎች እና ምክሮች ኤክሴል በትምህርት ቤት ከ ADHD ጋር፡ የቤት ስራ፣ ፈተናዎች እና አደረጃጀት 7 ትምህርቶች ብልህ በማጥናት ከ ADHD ጋር ያሉ ምሁራንን ያሳድጉ፡ ዋና ድርጅት እና ጊዜ አስተዳደር 7 ትምህርቶች ዛሬ ይማሩ ማህበረሰብዎን ይማሩ"
+      ],
+      "rec_scores": [
+        0.9999956488609314,
+        0.9975404888391495
+      ],
+      "rec_polys": [
+        [
+          [
+            41,
+            235
+          ],
+          [
+            275,
+            235
+          ],
+          [
+            275,
+            302
+          ],
+          [
+            41,
+            302
+          ]
+        ],
+        [
+          [
+            57,
+            416
+          ],
+          [
+            1002,
+            416
+          ],
+          [
+            1002,
+            2335
+          ],
+          [
+            57,
+            2335
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          41,
+          235,
+          275,
+          302
+        ],
+        [
+          57,
+          416,
+          1002,
+          2335
+        ]
+      ]
+    }
+  }
+]

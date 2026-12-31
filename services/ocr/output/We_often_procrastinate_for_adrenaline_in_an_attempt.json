@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/We_often_procrastinate_for_adrenaline_in_an_attempt.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            95,
+            509
+          ],
+          [
+            967,
+            509
+          ],
+          [
+            967,
+            584
+          ],
+          [
+            95,
+            584
+          ]
+        ],
+        [
+          [
+            93,
+            597
+          ],
+          [
+            899,
+            597
+          ],
+          [
+            899,
+            849
+          ],
+          [
+            93,
+            849
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            892,
+            1096
+          ],
+          [
+            892,
+            2311
+          ],
+          [
+            97,
+            2311
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "We often procrastinate for",
+        "adrenaline in an attempt to overcome our lack of motivation.",
+        "Key idea "
+      ],
+      "rec_scores": [
+        0.9974786043167114,
+        0.9923750758171082,
+        0.9991723299026489
+      ],
+      "rec_polys": [
+        [
+          [
+            95,
+            509
+          ],
+          [
+            967,
+            509
+          ],
+          [
+            967,
+            584
+          ],
+          [
+            95,
+            584
+          ]
+        ],
+        [
+          [
+            93,
+            597
+          ],
+          [
+            899,
+            597
+          ],
+          [
+            899,
+            849
+          ],
+          [
+            93,
+            849
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            892,
+            1096
+          ],
+          [
+            892,
+            2311
+          ],
+          [
+            97,
+            2311
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          95,
+          509,
+          967,
+          584
+        ],
+        [
+          93,
+          597,
+          899,
+          849
+        ],
+        [
+          97,
+          1096,
+          892,
+          2311
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,260 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Managing_money.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            35,
+            872
+          ],
+          [
+            615,
+            872
+          ],
+          [
+            615,
+            951
+          ],
+          [
+            35,
+            951
+          ]
+        ],
+        [
+          [
+            38,
+            986
+          ],
+          [
+            1011,
+            986
+          ],
+          [
+            1011,
+            1239
+          ],
+          [
+            38,
+            1239
+          ]
+        ],
+        [
+          [
+            38,
+            986
+          ],
+          [
+            1011,
+            986
+          ],
+          [
+            1011,
+            1239
+          ],
+          [
+            38,
+            1239
+          ]
+        ],
+        [
+          [
+            39,
+            1368
+          ],
+          [
+            998,
+            1368
+          ],
+          [
+            998,
+            5141
+          ],
+          [
+            39,
+            5141
+          ]
+        ],
+        [
+          [
+            37,
+            5132
+          ],
+          [
+            981,
+            5132
+          ],
+          [
+            981,
+            7209
+          ],
+          [
+            37,
+            7209
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Managing money",
+        "Money problems are a real part of life, and ADHD can make it hard to manage finances.",
+        "This module offers a roadmap for taking the reins on your personal budget.",
+        "or of Tikuret 1. Unpack your limiting beliefs Unpack your limiting beliefs Lesson Reflect on your learning A Reflection 厦 Dream Boards A Brain Hack Test your knowledge 2 Quiz 2. Establish a noodle budget Establish a noodle budget Lesson Start an Emergency Fund Brain Hack 3. Pay off debt with a snowball method Pay off debt with a snowball method Lesson Snowball method Brain Hack Test your knowledge ?",
+        "Quiz 4. Save money with mindfulness Save money with mindfulness A Lesson Check-in before a purchase A Brain Hack 5. Choose the right budget system Choose the right budget system Lesson Build a 50-30-20 budget Brain Hack Start module"
+      ],
+      "rec_scores": [
+        0.9999818801879883,
+        0.9944456070661545,
+        0.9944456070661545,
+        0.9617082327604294,
+        0.9156176209449768
+      ],
+      "rec_polys": [
+        [
+          [
+            35,
+            872
+          ],
+          [
+            615,
+            872
+          ],
+          [
+            615,
+            951
+          ],
+          [
+            35,
+            951
+          ]
+        ],
+        [
+          [
+            38,
+            986
+          ],
+          [
+            1011,
+            986
+          ],
+          [
+            1011,
+            1239
+          ],
+          [
+            38,
+            1239
+          ]
+        ],
+        [
+          [
+            38,
+            986
+          ],
+          [
+            1011,
+            986
+          ],
+          [
+            1011,
+            1239
+          ],
+          [
+            38,
+            1239
+          ]
+        ],
+        [
+          [
+            39,
+            1368
+          ],
+          [
+            998,
+            1368
+          ],
+          [
+            998,
+            5141
+          ],
+          [
+            39,
+            5141
+          ]
+        ],
+        [
+          [
+            37,
+            5132
+          ],
+          [
+            981,
+            5132
+          ],
+          [
+            981,
+            7209
+          ],
+          [
+            37,
+            7209
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          35,
+          872,
+          615,
+          951
+        ],
+        [
+          38,
+          986,
+          1011,
+          1239
+        ],
+        [
+          38,
+          986,
+          1011,
+          1239
+        ],
+        [
+          39,
+          1368,
+          998,
+          5141
+        ],
+        [
+          37,
+          5132,
+          981,
+          7209
+        ]
+      ]
+    }
+  }
+]

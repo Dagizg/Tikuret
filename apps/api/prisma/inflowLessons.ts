@@ -1,5 +1,5 @@
 /**
- * English OCR lessons from Inflow, grouped by Tikuret module and topic.
+ * English OCR lessons from Tikuret, grouped by Tikuret module and topic.
  * `file` is the base name in services/ocr/output (without .txt).
  */
 export type InflowLessonSeed = {

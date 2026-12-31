@@ -1,0 +1,125 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Way_to_go_2.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            298,
+            391
+          ],
+          [
+            780,
+            391
+          ],
+          [
+            780,
+            506
+          ],
+          [
+            298,
+            506
+          ]
+        ],
+        [
+          [
+            237,
+            544
+          ],
+          [
+            842,
+            544
+          ],
+          [
+            842,
+            2266
+          ],
+          [
+            237,
+            2266
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "መንገድ መሄድ!",
+        "ይቀጥሉ፣ እያንዳንዱ እርምጃ ወደ ሞጁል ተመለስ ይቆጠራል"
+      ],
+      "rec_scores": [
+        0.9999601244926453,
+        0.9825619459152222
+      ],
+      "rec_polys": [
+        [
+          [
+            298,
+            391
+          ],
+          [
+            780,
+            391
+          ],
+          [
+            780,
+            506
+          ],
+          [
+            298,
+            506
+          ]
+        ],
+        [
+          [
+            237,
+            544
+          ],
+          [
+            842,
+            544
+          ],
+          [
+            842,
+            2266
+          ],
+          [
+            237,
+            2266
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          298,
+          391,
+          780,
+          506
+        ],
+        [
+          237,
+          544,
+          842,
+          2266
+        ]
+      ]
+    }
+  }
+]

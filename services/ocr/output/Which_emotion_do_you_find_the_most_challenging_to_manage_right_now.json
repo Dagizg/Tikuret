@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Which_emotion_do_you_find_the_most_challenging_to_manage_right_now.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            44,
+            237
+          ],
+          [
+            312,
+            237
+          ],
+          [
+            312,
+            275
+          ],
+          [
+            44,
+            275
+          ]
+        ],
+        [
+          [
+            36,
+            294
+          ],
+          [
+            932,
+            294
+          ],
+          [
+            932,
+            557
+          ],
+          [
+            36,
+            557
+          ]
+        ],
+        [
+          [
+            184,
+            999
+          ],
+          [
+            933,
+            999
+          ],
+          [
+            933,
+            2311
+          ],
+          [
+            184,
+            2311
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 1 of 3",
+        "Which emotion do you find the most challenging to manage right now?",
+        "Anger Anxiety Shame Overwhelm HdhS DN Sadness Indecision Continue"
+      ],
+      "rec_scores": [
+        0.9996283650398254,
+        0.9999944766362509,
+        0.9552216455340385
+      ],
+      "rec_polys": [
+        [
+          [
+            44,
+            237
+          ],
+          [
+            312,
+            237
+          ],
+          [
+            312,
+            275
+          ],
+          [
+            44,
+            275
+          ]
+        ],
+        [
+          [
+            36,
+            294
+          ],
+          [
+            932,
+            294
+          ],
+          [
+            932,
+            557
+          ],
+          [
+            36,
+            557
+          ]
+        ],
+        [
+          [
+            184,
+            999
+          ],
+          [
+            933,
+            999
+          ],
+          [
+            933,
+            2311
+          ],
+          [
+            184,
+            2311
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          44,
+          237,
+          312,
+          275
+        ],
+        [
+          36,
+          294,
+          932,
+          557
+        ],
+        [
+          184,
+          999,
+          933,
+          2311
+        ]
+      ]
+    }
+  }
+]

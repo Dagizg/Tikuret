@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Awesome_2.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            306,
+            399
+          ],
+          [
+            773,
+            399
+          ],
+          [
+            773,
+            485
+          ],
+          [
+            306,
+            485
+          ]
+        ],
+        [
+          [
+            247,
+            543
+          ],
+          [
+            831,
+            541
+          ],
+          [
+            831,
+            595
+          ],
+          [
+            247,
+            597
+          ]
+        ],
+        [
+          [
+            369,
+            2221
+          ],
+          [
+            709,
+            2221
+          ],
+          [
+            709,
+            2266
+          ],
+          [
+            369,
+            2266
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Awesome!",
+        "Keep it up and keep growing!",
+        "Back to module"
+      ],
+      "rec_scores": [
+        0.9999923706054688,
+        0.9999882578849792,
+        0.991145670413971
+      ],
+      "rec_polys": [
+        [
+          [
+            306,
+            399
+          ],
+          [
+            773,
+            399
+          ],
+          [
+            773,
+            485
+          ],
+          [
+            306,
+            485
+          ]
+        ],
+        [
+          [
+            247,
+            543
+          ],
+          [
+            831,
+            541
+          ],
+          [
+            831,
+            595
+          ],
+          [
+            247,
+            597
+          ]
+        ],
+        [
+          [
+            369,
+            2221
+          ],
+          [
+            709,
+            2221
+          ],
+          [
+            709,
+            2266
+          ],
+          [
+            369,
+            2266
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          306,
+          399,
+          773,
+          485
+        ],
+        [
+          247,
+          541,
+          831,
+          597
+        ],
+        [
+          369,
+          2221,
+          709,
+          2266
+        ]
+      ]
+    }
+  }
+]

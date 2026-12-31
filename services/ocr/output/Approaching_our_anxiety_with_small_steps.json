@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Approaching_our_anxiety_with_small_steps.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            92,
+            505
+          ],
+          [
+            919,
+            505
+          ],
+          [
+            919,
+            596
+          ],
+          [
+            92,
+            596
+          ]
+        ],
+        [
+          [
+            89,
+            596
+          ],
+          [
+            925,
+            596
+          ],
+          [
+            925,
+            859
+          ],
+          [
+            89,
+            859
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            891,
+            1096
+          ],
+          [
+            891,
+            2313
+          ],
+          [
+            97,
+            2313
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Approaching our anxiety",
+        "with small steps, rather than avoiding it, can help us break the cycle.",
+        "Key idea "
+      ],
+      "rec_scores": [
+        0.9999682307243347,
+        0.9999855558077494,
+        0.9966862797737122
+      ],
+      "rec_polys": [
+        [
+          [
+            92,
+            505
+          ],
+          [
+            919,
+            505
+          ],
+          [
+            919,
+            596
+          ],
+          [
+            92,
+            596
+          ]
+        ],
+        [
+          [
+            89,
+            596
+          ],
+          [
+            925,
+            596
+          ],
+          [
+            925,
+            859
+          ],
+          [
+            89,
+            859
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            891,
+            1096
+          ],
+          [
+            891,
+            2313
+          ],
+          [
+            97,
+            2313
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          92,
+          505,
+          919,
+          596
+        ],
+        [
+          89,
+          596,
+          925,
+          859
+        ],
+        [
+          97,
+          1096,
+          891,
+          2313
+        ]
+      ]
+    }
+  }
+]

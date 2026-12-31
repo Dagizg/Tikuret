@@ -1,0 +1,125 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Daily_routines.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            40,
+            234
+          ],
+          [
+            502,
+            234
+          ],
+          [
+            502,
+            309
+          ],
+          [
+            40,
+            309
+          ]
+        ],
+        [
+          [
+            57,
+            419
+          ],
+          [
+            1002,
+            419
+          ],
+          [
+            1002,
+            2335
+          ],
+          [
+            57,
+            2335
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Daily routines",
+        "Morning routines Turn healthy habits into a morning routine that sticks 7 lessons Nighttime routines Boost your sleep quality with ADHD-friendly nighttime routines 3 lessons Overwhelm Cut through overwhelm, focus on priorities, and let go 3 lessons Today Learn Community You"
+      ],
+      "rec_scores": [
+        0.9999359250068665,
+        0.9979075528681278
+      ],
+      "rec_polys": [
+        [
+          [
+            40,
+            234
+          ],
+          [
+            502,
+            234
+          ],
+          [
+            502,
+            309
+          ],
+          [
+            40,
+            309
+          ]
+        ],
+        [
+          [
+            57,
+            419
+          ],
+          [
+            1002,
+            419
+          ],
+          [
+            1002,
+            2335
+          ],
+          [
+            57,
+            2335
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          40,
+          234,
+          502,
+          309
+        ],
+        [
+          57,
+          419,
+          1002,
+          2335
+        ]
+      ]
+    }
+  }
+]

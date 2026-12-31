@@ -1,0 +1,260 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Surviving_holidays.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            37,
+            874
+          ],
+          [
+            655,
+            874
+          ],
+          [
+            655,
+            952
+          ],
+          [
+            37,
+            952
+          ]
+        ],
+        [
+          [
+            42,
+            986
+          ],
+          [
+            1002,
+            986
+          ],
+          [
+            1002,
+            1034
+          ],
+          [
+            42,
+            1034
+          ]
+        ],
+        [
+          [
+            40,
+            1052
+          ],
+          [
+            1016,
+            1052
+          ],
+          [
+            1016,
+            1239
+          ],
+          [
+            40,
+            1239
+          ]
+        ],
+        [
+          [
+            358,
+            1369
+          ],
+          [
+            819,
+            1369
+          ],
+          [
+            819,
+            1590
+          ],
+          [
+            358,
+            1590
+          ]
+        ],
+        [
+          [
+            41,
+            1784
+          ],
+          [
+            925,
+            1784
+          ],
+          [
+            925,
+            4635
+          ],
+          [
+            41,
+            4635
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Surviving holidays",
+        "Holidays and traveling are fun! .until they aren't.",
+        "This module offers a blueprint for coping with stress and overwhelm around holidays, trips, and family gatherings.",
+        ",
+        "1. Break the rules Break the rules Lesson Reflect on your learning Reflection 2. Manage expectations Manage expectations Lesson 3. Plan the ADHD friendly way Plan the ADHD friendly way Lesson 4. Take care of yourself Take care of yourself Lesson Reflect on your learning Reflection Start module"
+      ],
+      "rec_scores": [
+        0.9999942779541016,
+        0.9837861061096191,
+        0.9983208378156027,
+        0.9938158094882965,
+        0.9998470369507285
+      ],
+      "rec_polys": [
+        [
+          [
+            37,
+            874
+          ],
+          [
+            655,
+            874
+          ],
+          [
+            655,
+            952
+          ],
+          [
+            37,
+            952
+          ]
+        ],
+        [
+          [
+            42,
+            986
+          ],
+          [
+            1002,
+            986
+          ],
+          [
+            1002,
+            1034
+          ],
+          [
+            42,
+            1034
+          ]
+        ],
+        [
+          [
+            40,
+            1052
+          ],
+          [
+            1016,
+            1052
+          ],
+          [
+            1016,
+            1239
+          ],
+          [
+            40,
+            1239
+          ]
+        ],
+        [
+          [
+            358,
+            1369
+          ],
+          [
+            819,
+            1369
+          ],
+          [
+            819,
+            1590
+          ],
+          [
+            358,
+            1590
+          ]
+        ],
+        [
+          [
+            41,
+            1784
+          ],
+          [
+            925,
+            1784
+          ],
+          [
+            925,
+            4635
+          ],
+          [
+            41,
+            4635
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          37,
+          874,
+          655,
+          952
+        ],
+        [
+          42,
+          986,
+          1002,
+          1034
+        ],
+        [
+          40,
+          1052,
+          1016,
+          1239
+        ],
+        [
+          358,
+          1369,
+          819,
+          1590
+        ],
+        [
+          41,
+          1784,
+          925,
+          4635
+        ]
+      ]
+    }
+  }
+]

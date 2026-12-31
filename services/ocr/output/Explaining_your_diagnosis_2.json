@@ -1,0 +1,260 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Explaining_your_diagnosis_2.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            41,
+            875
+          ],
+          [
+            885,
+            875
+          ],
+          [
+            885,
+            948
+          ],
+          [
+            41,
+            948
+          ]
+        ],
+        [
+          [
+            39,
+            985
+          ],
+          [
+            1016,
+            985
+          ],
+          [
+            1016,
+            1234
+          ],
+          [
+            39,
+            1234
+          ]
+        ],
+        [
+          [
+            39,
+            985
+          ],
+          [
+            1016,
+            985
+          ],
+          [
+            1016,
+            1234
+          ],
+          [
+            39,
+            1234
+          ]
+        ],
+        [
+          [
+            39,
+            985
+          ],
+          [
+            1016,
+            985
+          ],
+          [
+            1016,
+            1234
+          ],
+          [
+            39,
+            1234
+          ]
+        ],
+        [
+          [
+            37,
+            1366
+          ],
+          [
+            970,
+            1366
+          ],
+          [
+            970,
+            7029
+          ],
+          [
+            37,
+            7029
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Explaining your diagnosis",
+        "Explaining ADHD to a neurotypical person isn't always easy.",
+        "This is the ultimate guide for how to talk about ADHD.",
+        "Plus, learn how to respond if the conversation goes south.",
+        "or of Tikuret 1. Empowerment Empowerment Lesson Sharing Your Diagnosis Brain Hack 2. Who, when, and where Who, when, and where Lesson Reflect on your learning Reflection ■ Accommodations without Disclosure Brain Hack 3. How to say it How to say it A Lesson Specifics in Disclosure Brain Hack 4. Managing responses Managing responses A Lesson Reflect on your learning Reflection 厦 Know-It-All Disclosures Brain Hack 5. Case study Case study Lesson 6. Bonus content Bonus content Lesson Start module"
+      ],
+      "rec_scores": [
+        0.9999897480010986,
+        0.9952239096164703,
+        0.9952239096164703,
+        0.9952239096164703,
+        0.9486196525394917
+      ],
+      "rec_polys": [
+        [
+          [
+            41,
+            875
+          ],
+          [
+            885,
+            875
+          ],
+          [
+            885,
+            948
+          ],
+          [
+            41,
+            948
+          ]
+        ],
+        [
+          [
+            39,
+            985
+          ],
+          [
+            1016,
+            985
+          ],
+          [
+            1016,
+            1234
+          ],
+          [
+            39,
+            1234
+          ]
+        ],
+        [
+          [
+            39,
+            985
+          ],
+          [
+            1016,
+            985
+          ],
+          [
+            1016,
+            1234
+          ],
+          [
+            39,
+            1234
+          ]
+        ],
+        [
+          [
+            39,
+            985
+          ],
+          [
+            1016,
+            985
+          ],
+          [
+            1016,
+            1234
+          ],
+          [
+            39,
+            1234
+          ]
+        ],
+        [
+          [
+            37,
+            1366
+          ],
+          [
+            970,
+            1366
+          ],
+          [
+            970,
+            7029
+          ],
+          [
+            37,
+            7029
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          41,
+          875,
+          885,
+          948
+        ],
+        [
+          39,
+          985,
+          1016,
+          1234
+        ],
+        [
+          39,
+          985,
+          1016,
+          1234
+        ],
+        [
+          39,
+          985,
+          1016,
+          1234
+        ],
+        [
+          37,
+          1366,
+          970,
+          7029
+        ]
+      ]
+    }
+  }
+]

@@ -1,4 +1,4 @@
-/** Bilingual quiz questions from the Inflow OCR quiz files in services/ocr/output. */
+/** Bilingual quiz questions from the Tikuret OCR quiz files in services/ocr/output. */
 export type InflowQuizQuestionSeed = {
   en: { questionText: string; options: string[]; correctIndex: number; explanation: string };
   am: { questionText: string; options: string[]; correctIndex: number; explanation: string };

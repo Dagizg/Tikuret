@@ -1,0 +1,260 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Think_about_your_current_morning_routine.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            44,
+            237
+          ],
+          [
+            313,
+            237
+          ],
+          [
+            313,
+            275
+          ],
+          [
+            44,
+            275
+          ]
+        ],
+        [
+          [
+            35,
+            294
+          ],
+          [
+            1012,
+            294
+          ],
+          [
+            1012,
+            564
+          ],
+          [
+            35,
+            564
+          ]
+        ],
+        [
+          [
+            35,
+            294
+          ],
+          [
+            1012,
+            294
+          ],
+          [
+            1012,
+            564
+          ],
+          [
+            35,
+            564
+          ]
+        ],
+        [
+          [
+            210,
+            705
+          ],
+          [
+            831,
+            705
+          ],
+          [
+            831,
+            1482
+          ],
+          [
+            210,
+            1482
+          ]
+        ],
+        [
+          [
+            211,
+            1630
+          ],
+          [
+            714,
+            1630
+          ],
+          [
+            714,
+            2312
+          ],
+          [
+            211,
+            2312
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 1 of 3",
+        "Think about your current morning routine.",
+        "What would you like to improve the most?",
+        "Waking up on time Getting dressed and ready efficiently Eating a healthy breakfast Finding my essentials (keys, wallet, etc.)",
+        "Staying focused on my routine Continue"
+      ],
+      "rec_scores": [
+        0.9992519021034241,
+        0.9999912977218628,
+        0.9999912977218628,
+        0.9936920901139578,
+        0.9999963442484537
+      ],
+      "rec_polys": [
+        [
+          [
+            44,
+            237
+          ],
+          [
+            313,
+            237
+          ],
+          [
+            313,
+            275
+          ],
+          [
+            44,
+            275
+          ]
+        ],
+        [
+          [
+            35,
+            294
+          ],
+          [
+            1012,
+            294
+          ],
+          [
+            1012,
+            564
+          ],
+          [
+            35,
+            564
+          ]
+        ],
+        [
+          [
+            35,
+            294
+          ],
+          [
+            1012,
+            294
+          ],
+          [
+            1012,
+            564
+          ],
+          [
+            35,
+            564
+          ]
+        ],
+        [
+          [
+            210,
+            705
+          ],
+          [
+            831,
+            705
+          ],
+          [
+            831,
+            1482
+          ],
+          [
+            210,
+            1482
+          ]
+        ],
+        [
+          [
+            211,
+            1630
+          ],
+          [
+            714,
+            1630
+          ],
+          [
+            714,
+            2312
+          ],
+          [
+            211,
+            2312
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          44,
+          237,
+          313,
+          275
+        ],
+        [
+          35,
+          294,
+          1012,
+          564
+        ],
+        [
+          35,
+          294,
+          1012,
+          564
+        ],
+        [
+          210,
+          705,
+          831,
+          1482
+        ],
+        [
+          211,
+          1630,
+          714,
+          2312
+        ]
+      ]
+    }
+  }
+]

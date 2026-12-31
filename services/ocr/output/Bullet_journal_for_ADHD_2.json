@@ -1,0 +1,260 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Bullet_journal_for_ADHD_2.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            38,
+            870
+          ],
+          [
+            802,
+            870
+          ],
+          [
+            802,
+            949
+          ],
+          [
+            38,
+            949
+          ]
+        ],
+        [
+          [
+            40,
+            983
+          ],
+          [
+            1022,
+            983
+          ],
+          [
+            1022,
+            1236
+          ],
+          [
+            40,
+            1236
+          ]
+        ],
+        [
+          [
+            40,
+            983
+          ],
+          [
+            1022,
+            983
+          ],
+          [
+            1022,
+            1236
+          ],
+          [
+            40,
+            1236
+          ]
+        ],
+        [
+          [
+            359,
+            1369
+          ],
+          [
+            820,
+            1369
+          ],
+          [
+            820,
+            1590
+          ],
+          [
+            359,
+            1590
+          ]
+        ],
+        [
+          [
+            40,
+            1778
+          ],
+          [
+            944,
+            1778
+          ],
+          [
+            944,
+            3780
+          ],
+          [
+            40,
+            3780
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Bullet journal for ADHD",
+        "Tired of searching for the perfect way to get your thoughts onto the page?",
+        "Discover why bullet journaling is the ultimate strategy to organize the ADHD brain.",
+        "",
+        "1. Enter the world of bullet journaling Enter the world of bullet journaling Lesson Visual Timers Brain Hack 2. Make It work for you Make It work for you Lesson 3. Keep your life on track Keep your life on track Lesson Start module"
+      ],
+      "rec_scores": [
+        0.9999902248382568,
+        0.9966236352920532,
+        0.9966236352920532,
+        0.9991318583488464,
+        0.996032701088832
+      ],
+      "rec_polys": [
+        [
+          [
+            38,
+            870
+          ],
+          [
+            802,
+            870
+          ],
+          [
+            802,
+            949
+          ],
+          [
+            38,
+            949
+          ]
+        ],
+        [
+          [
+            40,
+            983
+          ],
+          [
+            1022,
+            983
+          ],
+          [
+            1022,
+            1236
+          ],
+          [
+            40,
+            1236
+          ]
+        ],
+        [
+          [
+            40,
+            983
+          ],
+          [
+            1022,
+            983
+          ],
+          [
+            1022,
+            1236
+          ],
+          [
+            40,
+            1236
+          ]
+        ],
+        [
+          [
+            359,
+            1369
+          ],
+          [
+            820,
+            1369
+          ],
+          [
+            820,
+            1590
+          ],
+          [
+            359,
+            1590
+          ]
+        ],
+        [
+          [
+            40,
+            1778
+          ],
+          [
+            944,
+            1778
+          ],
+          [
+            944,
+            3780
+          ],
+          [
+            40,
+            3780
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          38,
+          870,
+          802,
+          949
+        ],
+        [
+          40,
+          983,
+          1022,
+          1236
+        ],
+        [
+          40,
+          983,
+          1022,
+          1236
+        ],
+        [
+          359,
+          1369,
+          820,
+          1590
+        ],
+        [
+          40,
+          1778,
+          944,
+          3780
+        ]
+      ]
+    }
+  }
+]

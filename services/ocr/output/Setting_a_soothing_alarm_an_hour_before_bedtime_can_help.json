@@ -1,0 +1,215 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Setting_a_soothing_alarm_an_hour_before_bedtime_can_help.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            91,
+            506
+          ],
+          [
+            902,
+            506
+          ],
+          [
+            902,
+            593
+          ],
+          [
+            91,
+            593
+          ]
+        ],
+        [
+          [
+            88,
+            601
+          ],
+          [
+            884,
+            601
+          ],
+          [
+            884,
+            1040
+          ],
+          [
+            88,
+            1040
+          ]
+        ],
+        [
+          [
+            88,
+            601
+          ],
+          [
+            884,
+            601
+          ],
+          [
+            884,
+            1040
+          ],
+          [
+            88,
+            1040
+          ]
+        ],
+        [
+          [
+            97,
+            1141
+          ],
+          [
+            891,
+            1141
+          ],
+          [
+            891,
+            2311
+          ],
+          [
+            97,
+            2311
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Setting a soothing alarm",
+        "an hour before bedtime can help with winding down.",
+        "Set aside things that are stimulating and focus on relaxing.",
+        "Key idea "
+      ],
+      "rec_scores": [
+        0.9832572937011719,
+        0.9985867619514466,
+        0.9985867619514466,
+        0.9999519228935242
+      ],
+      "rec_polys": [
+        [
+          [
+            91,
+            506
+          ],
+          [
+            902,
+            506
+          ],
+          [
+            902,
+            593
+          ],
+          [
+            91,
+            593
+          ]
+        ],
+        [
+          [
+            88,
+            601
+          ],
+          [
+            884,
+            601
+          ],
+          [
+            884,
+            1040
+          ],
+          [
+            88,
+            1040
+          ]
+        ],
+        [
+          [
+            88,
+            601
+          ],
+          [
+            884,
+            601
+          ],
+          [
+            884,
+            1040
+          ],
+          [
+            88,
+            1040
+          ]
+        ],
+        [
+          [
+            97,
+            1141
+          ],
+          [
+            891,
+            1141
+          ],
+          [
+            891,
+            2311
+          ],
+          [
+            97,
+            2311
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          91,
+          506,
+          902,
+          593
+        ],
+        [
+          88,
+          601,
+          884,
+          1040
+        ],
+        [
+          88,
+          601,
+          884,
+          1040
+        ],
+        [
+          97,
+          1141,
+          891,
+          2311
+        ]
+      ]
+    }
+  }
+]

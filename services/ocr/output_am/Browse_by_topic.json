@@ -1,0 +1,125 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Browse_by_topic.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            37,
+            231
+          ],
+          [
+            573,
+            231
+          ],
+          [
+            573,
+            313
+          ],
+          [
+            37,
+            313
+          ]
+        ],
+        [
+          [
+            60,
+            441
+          ],
+          [
+            1002,
+            441
+          ],
+          [
+            1002,
+            2334
+          ],
+          [
+            60,
+            2334
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "በርዕስ አስስ",
+        "የምርታማነት ደህንነት የዕለት ተዕለት ተግባራት ADHD የድርጅት ግንኙነቶችን እራስን ማሻሻል ልዩ አመለካከቶች የአእምሮ ጤና የአኗኗር ዘይቤ ትምህርት ቤት ቤተሰብ ዛሬ ይማሩ ማህበረሰብዎን"
+      ],
+      "rec_scores": [
+        0.9999970197677612,
+        0.9999864809215069
+      ],
+      "rec_polys": [
+        [
+          [
+            37,
+            231
+          ],
+          [
+            573,
+            231
+          ],
+          [
+            573,
+            313
+          ],
+          [
+            37,
+            313
+          ]
+        ],
+        [
+          [
+            60,
+            441
+          ],
+          [
+            1002,
+            441
+          ],
+          [
+            1002,
+            2334
+          ],
+          [
+            60,
+            2334
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          37,
+          231,
+          573,
+          313
+        ],
+        [
+          60,
+          441,
+          1002,
+          2334
+        ]
+      ]
+    }
+  }
+]

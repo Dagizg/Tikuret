@@ -1,0 +1,215 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Lifestyle_changes.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            37,
+            873
+          ],
+          [
+            628,
+            873
+          ],
+          [
+            628,
+            949
+          ],
+          [
+            37,
+            949
+          ]
+        ],
+        [
+          [
+            39,
+            984
+          ],
+          [
+            966,
+            984
+          ],
+          [
+            966,
+            1235
+          ],
+          [
+            39,
+            1235
+          ]
+        ],
+        [
+          [
+            39,
+            984
+          ],
+          [
+            966,
+            984
+          ],
+          [
+            966,
+            1235
+          ],
+          [
+            39,
+            1235
+          ]
+        ],
+        [
+          [
+            37,
+            1365
+          ],
+          [
+            1058,
+            1365
+          ],
+          [
+            1058,
+            7543
+          ],
+          [
+            37,
+            7543
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Lifestyle changes",
+        "Nutrition, exercise, sleep—it's no secret our daily habits affect how we feel.",
+        "Explore ADHD management through a holistic lens with practical lifestyle interventions anyone can try.",
+        "or of Tikuret 1. Replace your shoulds with coulds Replace your shoulds with coulds Lesson Reflect on your learning Reflection 2. Get a better night's sleep Get a better night's sleep Lesson Set Your Intention Brain Hack 3. Rebuild your relationship with food Rebuild your relationship with food Lesson Easy prep food list Brain Hack 4. Learn to love exercise Learn to love exercise Lesson Reflect on your learning Reflection Be a coach Brain Hack 5. Trick yourself into drinking more water Trick yourself into drinking more water Lesson 6. Make smart medication choices Make smart medication choices Lesson Reflect on your learning Reflection 厦 7. Stop fixing yourself Stop fixing yourself Lesson Start module"
+      ],
+      "rec_scores": [
+        0.9999964237213135,
+        0.995164692401886,
+        0.995164692401886,
+        0.986880082030629
+      ],
+      "rec_polys": [
+        [
+          [
+            37,
+            873
+          ],
+          [
+            628,
+            873
+          ],
+          [
+            628,
+            949
+          ],
+          [
+            37,
+            949
+          ]
+        ],
+        [
+          [
+            39,
+            984
+          ],
+          [
+            966,
+            984
+          ],
+          [
+            966,
+            1235
+          ],
+          [
+            39,
+            1235
+          ]
+        ],
+        [
+          [
+            39,
+            984
+          ],
+          [
+            966,
+            984
+          ],
+          [
+            966,
+            1235
+          ],
+          [
+            39,
+            1235
+          ]
+        ],
+        [
+          [
+            37,
+            1365
+          ],
+          [
+            1058,
+            1365
+          ],
+          [
+            1058,
+            7543
+          ],
+          [
+            37,
+            7543
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          37,
+          873,
+          628,
+          949
+        ],
+        [
+          39,
+          984,
+          966,
+          1235
+        ],
+        [
+          39,
+          984,
+          966,
+          1235
+        ],
+        [
+          37,
+          1365,
+          1058,
+          7543
+        ]
+      ]
+    }
+  }
+]

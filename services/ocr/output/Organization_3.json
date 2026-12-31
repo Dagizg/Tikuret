@@ -1,0 +1,215 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Organization_3.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            43,
+            872
+          ],
+          [
+            465,
+            872
+          ],
+          [
+            465,
+            941
+          ],
+          [
+            43,
+            941
+          ]
+        ],
+        [
+          [
+            39,
+            983
+          ],
+          [
+            991,
+            983
+          ],
+          [
+            991,
+            1237
+          ],
+          [
+            39,
+            1237
+          ]
+        ],
+        [
+          [
+            39,
+            983
+          ],
+          [
+            991,
+            983
+          ],
+          [
+            991,
+            1237
+          ],
+          [
+            39,
+            1237
+          ]
+        ],
+        [
+          [
+            39,
+            1365
+          ],
+          [
+            972,
+            1365
+          ],
+          [
+            972,
+            9774
+          ],
+          [
+            39,
+            9774
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Organization",
+        "Do you love making planners and lists but struggle to put your plans into action?",
+        "In this module, learn how to set routines that stick and take control of your calendar.",
+        "or of Tikuret 1. Take control of your morning Discover your focus areas Check-in Take control of your morning Lesson Reflect on your learning Reflection Create a Not-To-Do List Brain Hack Test your knowledge Quiz 2. Maintain routines with ADHD Maintain routines with ADHD Lesson Give Yourself Options Brain Hack 3. Never be late again Never be late again A Lesson Launchpad Brain Hack Test your knowledge Quiz 4. Use your calendar effectively Use your calendar effectively Lesson 1-2-3 To-Do List A Brain Hack Test your knowledge Quiz 5. Overcome invisible scripts Overcome invisible scripts A Lesson 厦 Reflect on your learning Reflection Time Block Email Brain Hack Test your knowledge Quiz 6. Be kind to yourself Be kind to yourself Lesson Clearing the Decks Brain Hack See your progress Check-in Start module"
+      ],
+      "rec_scores": [
+        0.9999927878379822,
+        0.9997205436229706,
+        0.9997205436229706,
+        0.9615642217072573
+      ],
+      "rec_polys": [
+        [
+          [
+            43,
+            872
+          ],
+          [
+            465,
+            872
+          ],
+          [
+            465,
+            941
+          ],
+          [
+            43,
+            941
+          ]
+        ],
+        [
+          [
+            39,
+            983
+          ],
+          [
+            991,
+            983
+          ],
+          [
+            991,
+            1237
+          ],
+          [
+            39,
+            1237
+          ]
+        ],
+        [
+          [
+            39,
+            983
+          ],
+          [
+            991,
+            983
+          ],
+          [
+            991,
+            1237
+          ],
+          [
+            39,
+            1237
+          ]
+        ],
+        [
+          [
+            39,
+            1365
+          ],
+          [
+            972,
+            1365
+          ],
+          [
+            972,
+            9774
+          ],
+          [
+            39,
+            9774
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          43,
+          872,
+          465,
+          941
+        ],
+        [
+          39,
+          983,
+          991,
+          1237
+        ],
+        [
+          39,
+          983,
+          991,
+          1237
+        ],
+        [
+          39,
+          1365,
+          972,
+          9774
+        ]
+      ]
+    }
+  }
+]

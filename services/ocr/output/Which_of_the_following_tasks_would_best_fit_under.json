@@ -1,0 +1,305 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Which_of_the_following_tasks_would_best_fit_under.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            44,
+            236
+          ],
+          [
+            296,
+            236
+          ],
+          [
+            296,
+            274
+          ],
+          [
+            44,
+            274
+          ]
+        ],
+        [
+          [
+            39,
+            316
+          ],
+          [
+            980,
+            316
+          ],
+          [
+            980,
+            656
+          ],
+          [
+            39,
+            656
+          ]
+        ],
+        [
+          [
+            43,
+            816
+          ],
+          [
+            1038,
+            816
+          ],
+          [
+            1038,
+            2124
+          ],
+          [
+            43,
+            2124
+          ]
+        ],
+        [
+          [
+            43,
+            816
+          ],
+          [
+            1038,
+            816
+          ],
+          [
+            1038,
+            2124
+          ],
+          [
+            43,
+            2124
+          ]
+        ],
+        [
+          [
+            43,
+            816
+          ],
+          [
+            1038,
+            816
+          ],
+          [
+            1038,
+            2124
+          ],
+          [
+            43,
+            2124
+          ]
+        ],
+        [
+          [
+            438,
+            2218
+          ],
+          [
+            643,
+            2218
+          ],
+          [
+            643,
+            2267
+          ],
+          [
+            438,
+            2267
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 3 of 3",
+        "Which of the following tasks would best fit under the \"delegate\" category of the Eisenhower matrix?",
+        "Prepare for a presentation you have to give Pick up dinner for you and your partner Tough Question The correct answer is: Pick up dinner for you and your partner.",
+        "Delegate tasks that can easily be done by someone else.",
+        "In this scenario, you could ask your partner to pick up dinner instead, or you could order food for delivery if that's accessible to you.",
+        "Continue"
+      ],
+      "rec_scores": [
+        0.9918891787528992,
+        0.9947014302015305,
+        0.99589219418439,
+        0.99589219418439,
+        0.99589219418439,
+        0.9999960064888
+      ],
+      "rec_polys": [
+        [
+          [
+            44,
+            236
+          ],
+          [
+            296,
+            236
+          ],
+          [
+            296,
+            274
+          ],
+          [
+            44,
+            274
+          ]
+        ],
+        [
+          [
+            39,
+            316
+          ],
+          [
+            980,
+            316
+          ],
+          [
+            980,
+            656
+          ],
+          [
+            39,
+            656
+          ]
+        ],
+        [
+          [
+            43,
+            816
+          ],
+          [
+            1038,
+            816
+          ],
+          [
+            1038,
+            2124
+          ],
+          [
+            43,
+            2124
+          ]
+        ],
+        [
+          [
+            43,
+            816
+          ],
+          [
+            1038,
+            816
+          ],
+          [
+            1038,
+            2124
+          ],
+          [
+            43,
+            2124
+          ]
+        ],
+        [
+          [
+            43,
+            816
+          ],
+          [
+            1038,
+            816
+          ],
+          [
+            1038,
+            2124
+          ],
+          [
+            43,
+            2124
+          ]
+        ],
+        [
+          [
+            438,
+            2218
+          ],
+          [
+            643,
+            2218
+          ],
+          [
+            643,
+            2267
+          ],
+          [
+            438,
+            2267
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          44,
+          236,
+          296,
+          274
+        ],
+        [
+          39,
+          316,
+          980,
+          656
+        ],
+        [
+          43,
+          816,
+          1038,
+          2124
+        ],
+        [
+          43,
+          816,
+          1038,
+          2124
+        ],
+        [
+          43,
+          816,
+          1038,
+          2124
+        ],
+        [
+          438,
+          2218,
+          643,
+          2267
+        ]
+      ]
+    }
+  }
+]

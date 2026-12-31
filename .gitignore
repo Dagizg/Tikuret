@@ -13,4 +13,3 @@ coverage
 *.keystore
 *.jks
 .DS_Store
-/services/*

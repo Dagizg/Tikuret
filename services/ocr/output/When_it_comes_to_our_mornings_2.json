@@ -1,0 +1,305 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/When_it_comes_to_our_mornings_2.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            44,
+            236
+          ],
+          [
+            295,
+            236
+          ],
+          [
+            295,
+            274
+          ],
+          [
+            44,
+            274
+          ]
+        ],
+        [
+          [
+            35,
+            318
+          ],
+          [
+            883,
+            318
+          ],
+          [
+            883,
+            747
+          ],
+          [
+            35,
+            747
+          ]
+        ],
+        [
+          [
+            214,
+            908
+          ],
+          [
+            662,
+            908
+          ],
+          [
+            662,
+            1508
+          ],
+          [
+            214,
+            1508
+          ]
+        ],
+        [
+          [
+            45,
+            1530
+          ],
+          [
+            1035,
+            1530
+          ],
+          [
+            1035,
+            2122
+          ],
+          [
+            45,
+            2122
+          ]
+        ],
+        [
+          [
+            45,
+            1530
+          ],
+          [
+            1035,
+            1530
+          ],
+          [
+            1035,
+            2122
+          ],
+          [
+            45,
+            2122
+          ]
+        ],
+        [
+          [
+            438,
+            2218
+          ],
+          [
+            644,
+            2218
+          ],
+          [
+            644,
+            2267
+          ],
+          [
+            438,
+            2267
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 1 of 2",
+        "When it comes to our mornings, which of the following is a common roadblock for people with ADHD?",
+        "All of the above Amazing!",
+        "The correct answer is: All of the above When we're trying to get out the door in the morning, any of these things can trip us up, making us run late and start our day off on the wrong foot.",
+        "By taking time to create a well-planned morning routine, we can avoid some of these common pitfalls and set ourselves up for a successful day.",
+        "Continue"
+      ],
+      "rec_scores": [
+        0.9997312426567078,
+        0.9983010768890381,
+        0.9894719421863556,
+        0.995367243885994,
+        0.995367243885994,
+        0.9999963045120239
+      ],
+      "rec_polys": [
+        [
+          [
+            44,
+            236
+          ],
+          [
+            295,
+            236
+          ],
+          [
+            295,
+            274
+          ],
+          [
+            44,
+            274
+          ]
+        ],
+        [
+          [
+            35,
+            318
+          ],
+          [
+            883,
+            318
+          ],
+          [
+            883,
+            747
+          ],
+          [
+            35,
+            747
+          ]
+        ],
+        [
+          [
+            214,
+            908
+          ],
+          [
+            662,
+            908
+          ],
+          [
+            662,
+            1508
+          ],
+          [
+            214,
+            1508
+          ]
+        ],
+        [
+          [
+            45,
+            1530
+          ],
+          [
+            1035,
+            1530
+          ],
+          [
+            1035,
+            2122
+          ],
+          [
+            45,
+            2122
+          ]
+        ],
+        [
+          [
+            45,
+            1530
+          ],
+          [
+            1035,
+            1530
+          ],
+          [
+            1035,
+            2122
+          ],
+          [
+            45,
+            2122
+          ]
+        ],
+        [
+          [
+            438,
+            2218
+          ],
+          [
+            644,
+            2218
+          ],
+          [
+            644,
+            2267
+          ],
+          [
+            438,
+            2267
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          44,
+          236,
+          295,
+          274
+        ],
+        [
+          35,
+          318,
+          883,
+          747
+        ],
+        [
+          214,
+          908,
+          662,
+          1508
+        ],
+        [
+          45,
+          1530,
+          1035,
+          2122
+        ],
+        [
+          45,
+          1530,
+          1035,
+          2122
+        ],
+        [
+          438,
+          2218,
+          644,
+          2267
+        ]
+      ]
+    }
+  }
+]

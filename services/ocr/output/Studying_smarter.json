@@ -1,0 +1,215 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Studying_smarter.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            38,
+            873
+          ],
+          [
+            620,
+            873
+          ],
+          [
+            620,
+            950
+          ],
+          [
+            38,
+            950
+          ]
+        ],
+        [
+          [
+            38,
+            985
+          ],
+          [
+            1023,
+            985
+          ],
+          [
+            1023,
+            1234
+          ],
+          [
+            38,
+            1234
+          ]
+        ],
+        [
+          [
+            38,
+            985
+          ],
+          [
+            1023,
+            985
+          ],
+          [
+            1023,
+            1234
+          ],
+          [
+            38,
+            1234
+          ]
+        ],
+        [
+          [
+            38,
+            1369
+          ],
+          [
+            989,
+            1369
+          ],
+          [
+            989,
+            8229
+          ],
+          [
+            38,
+            8229
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Studying smarter",
+        "Think ADHD makes you a bad student?",
+        "Learn how to use the gifts of ADHD to your advantage with evidence-based tools for better organization and time management.",
+        "or of Tikuret 1. Use ADHD to your advantage Use ADHD to your advantage Lesson High-Five Your Reflection Brain Hack 2. Keep schoolwork organized Keep schoolwork organized Lesson Tiny Habits Brain Hack 3. Get the most from your time Get the most from your time Lesson Reflect on your learning Reflection Time Sensitive Brain Hack 4. Defeat procrastination Defeat procrastination Lesson Regulating Emotions Brain Hack 5. Manage impulsivity Manage impulsivity Lesson 厦 Reflect on your learning Reflection Impulse Shopping Brain Hack 6. Build better relationships Build better relationships Lesson Navigating ADHD and Relationship Problems Brain Hack 7. Kara's story: \"I knew I was different\" Kara's story: \"I knew I was different\" Lesson Start module"
+      ],
+      "rec_scores": [
+        0.9999955296516418,
+        0.997530460357666,
+        0.997530460357666,
+        0.9815364125702116
+      ],
+      "rec_polys": [
+        [
+          [
+            38,
+            873
+          ],
+          [
+            620,
+            873
+          ],
+          [
+            620,
+            950
+          ],
+          [
+            38,
+            950
+          ]
+        ],
+        [
+          [
+            38,
+            985
+          ],
+          [
+            1023,
+            985
+          ],
+          [
+            1023,
+            1234
+          ],
+          [
+            38,
+            1234
+          ]
+        ],
+        [
+          [
+            38,
+            985
+          ],
+          [
+            1023,
+            985
+          ],
+          [
+            1023,
+            1234
+          ],
+          [
+            38,
+            1234
+          ]
+        ],
+        [
+          [
+            38,
+            1369
+          ],
+          [
+            989,
+            1369
+          ],
+          [
+            989,
+            8229
+          ],
+          [
+            38,
+            8229
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          38,
+          873,
+          620,
+          950
+        ],
+        [
+          38,
+          985,
+          1023,
+          1234
+        ],
+        [
+          38,
+          985,
+          1023,
+          1234
+        ],
+        [
+          38,
+          1369,
+          989,
+          8229
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Having_ADHD_means_we_need_a_high_level_of_motivation_to_get.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            91,
+            508
+          ],
+          [
+            790,
+            508
+          ],
+          [
+            790,
+            590
+          ],
+          [
+            91,
+            590
+          ]
+        ],
+        [
+          [
+            91,
+            597
+          ],
+          [
+            883,
+            597
+          ],
+          [
+            883,
+            852
+          ],
+          [
+            91,
+            852
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            892,
+            1096
+          ],
+          [
+            892,
+            2311
+          ],
+          [
+            97,
+            2311
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "ADHD መኖር ማለት ነው።",
+        "ነገሮችን ለማከናወን ከፍተኛ ተነሳሽነት ያስፈልገናል.",
+        "ቁልፍ ሀሳብ ዶ/ር ጆርጅ ሳችስ ክሊኒካል ሳይኮሎጂስት፣ ተባባሪ መስራች እና የፍሰት ማርክ ክሊኒካል ዳይሬክተር እንደተከናወነ"
+      ],
+      "rec_scores": [
+        0.9999895691871643,
+        0.9999947746594747,
+        0.999606454372406
+      ],
+      "rec_polys": [
+        [
+          [
+            91,
+            508
+          ],
+          [
+            790,
+            508
+          ],
+          [
+            790,
+            590
+          ],
+          [
+            91,
+            590
+          ]
+        ],
+        [
+          [
+            91,
+            597
+          ],
+          [
+            883,
+            597
+          ],
+          [
+            883,
+            852
+          ],
+          [
+            91,
+            852
+          ]
+        ],
+        [
+          [
+            97,
+            1096
+          ],
+          [
+            892,
+            1096
+          ],
+          [
+            892,
+            2311
+          ],
+          [
+            97,
+            2311
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          91,
+          508,
+          790,
+          590
+        ],
+        [
+          91,
+          597,
+          883,
+          852
+        ],
+        [
+          97,
+          1096,
+          892,
+          2311
+        ]
+      ]
+    }
+  }
+]

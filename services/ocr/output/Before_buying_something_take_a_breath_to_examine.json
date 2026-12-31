@@ -1,0 +1,215 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Before_buying_something_take_a_breath_to_examine.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            90,
+            504
+          ],
+          [
+            949,
+            504
+          ],
+          [
+            949,
+            596
+          ],
+          [
+            90,
+            596
+          ]
+        ],
+        [
+          [
+            91,
+            600
+          ],
+          [
+            931,
+            600
+          ],
+          [
+            931,
+            1119
+          ],
+          [
+            91,
+            1119
+          ]
+        ],
+        [
+          [
+            91,
+            600
+          ],
+          [
+            931,
+            600
+          ],
+          [
+            931,
+            1119
+          ],
+          [
+            91,
+            1119
+          ]
+        ],
+        [
+          [
+            96,
+            1231
+          ],
+          [
+            891,
+            1231
+          ],
+          [
+            891,
+            2311
+          ],
+          [
+            96,
+            2311
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Before buying something,",
+        "take a breath to examine the emotions underneath the purchase.",
+        "This will help you make a mindful decision if you need the item or not.",
+        "Key idea "
+      ],
+      "rec_scores": [
+        0.9999954104423523,
+        0.9980860451857249,
+        0.9980860451857249,
+        0.9978380084037781
+      ],
+      "rec_polys": [
+        [
+          [
+            90,
+            504
+          ],
+          [
+            949,
+            504
+          ],
+          [
+            949,
+            596
+          ],
+          [
+            90,
+            596
+          ]
+        ],
+        [
+          [
+            91,
+            600
+          ],
+          [
+            931,
+            600
+          ],
+          [
+            931,
+            1119
+          ],
+          [
+            91,
+            1119
+          ]
+        ],
+        [
+          [
+            91,
+            600
+          ],
+          [
+            931,
+            600
+          ],
+          [
+            931,
+            1119
+          ],
+          [
+            91,
+            1119
+          ]
+        ],
+        [
+          [
+            96,
+            1231
+          ],
+          [
+            891,
+            1231
+          ],
+          [
+            891,
+            2311
+          ],
+          [
+            96,
+            2311
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          90,
+          504,
+          949,
+          596
+        ],
+        [
+          91,
+          600,
+          931,
+          1119
+        ],
+        [
+          91,
+          600,
+          931,
+          1119
+        ],
+        [
+          96,
+          1231,
+          891,
+          2311
+        ]
+      ]
+    }
+  }
+]

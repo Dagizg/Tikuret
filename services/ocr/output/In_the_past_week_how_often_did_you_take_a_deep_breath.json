@@ -1,0 +1,170 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/In_the_past_week_how_often_did_you_take_a_deep_breath.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            43,
+            236
+          ],
+          [
+            319,
+            236
+          ],
+          [
+            319,
+            276
+          ],
+          [
+            43,
+            276
+          ]
+        ],
+        [
+          [
+            36,
+            293
+          ],
+          [
+            1030,
+            293
+          ],
+          [
+            1030,
+            635
+          ],
+          [
+            36,
+            635
+          ]
+        ],
+        [
+          [
+            207,
+            792
+          ],
+          [
+            642,
+            792
+          ],
+          [
+            642,
+            2312
+          ],
+          [
+            207,
+            2312
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 2 of 5",
+        "In the past week, how often did you take a deep breath before responding in a heated moment?",
+        "Very often Often Sometimes Rarely Very rarely Continue"
+      ],
+      "rec_scores": [
+        0.9999674558639526,
+        0.9999900609254837,
+        0.9999433060487112
+      ],
+      "rec_polys": [
+        [
+          [
+            43,
+            236
+          ],
+          [
+            319,
+            236
+          ],
+          [
+            319,
+            276
+          ],
+          [
+            43,
+            276
+          ]
+        ],
+        [
+          [
+            36,
+            293
+          ],
+          [
+            1030,
+            293
+          ],
+          [
+            1030,
+            635
+          ],
+          [
+            36,
+            635
+          ]
+        ],
+        [
+          [
+            207,
+            792
+          ],
+          [
+            642,
+            792
+          ],
+          [
+            642,
+            2312
+          ],
+          [
+            207,
+            2312
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          43,
+          236,
+          319,
+          276
+        ],
+        [
+          36,
+          293,
+          1030,
+          635
+        ],
+        [
+          207,
+          792,
+          642,
+          2312
+        ]
+      ]
+    }
+  }
+]

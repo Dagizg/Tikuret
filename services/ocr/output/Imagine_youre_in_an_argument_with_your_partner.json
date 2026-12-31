@@ -1,0 +1,215 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Imagine_youre_in_an_argument_with_your_partner.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            44,
+            235
+          ],
+          [
+            297,
+            235
+          ],
+          [
+            297,
+            276
+          ],
+          [
+            44,
+            276
+          ]
+        ],
+        [
+          [
+            35,
+            316
+          ],
+          [
+            1075,
+            316
+          ],
+          [
+            1075,
+            928
+          ],
+          [
+            35,
+            928
+          ]
+        ],
+        [
+          [
+            35,
+            316
+          ],
+          [
+            1075,
+            316
+          ],
+          [
+            1075,
+            928
+          ],
+          [
+            35,
+            928
+          ]
+        ],
+        [
+          [
+            209,
+            1086
+          ],
+          [
+            901,
+            1086
+          ],
+          [
+            901,
+            2136
+          ],
+          [
+            209,
+            2136
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 1 of 2",
+        "Imagine you're in an argument with your partner and they say something about you that really strikes a nerve.",
+        "Which of the following would be the best way to deal with your anger in the heat of the moment?",
+        "Tell your partner you need space to calm down before you can engage respectfully Continue the conversation and silently bottle up your emotions as long as possible Insult your partner to make them feel your pain Release your anger by throwing something at the wall"
+      ],
+      "rec_scores": [
+        0.9999534487724304,
+        0.9973030941826957,
+        0.9973030941826957,
+        0.9985125601291657
+      ],
+      "rec_polys": [
+        [
+          [
+            44,
+            235
+          ],
+          [
+            297,
+            235
+          ],
+          [
+            297,
+            276
+          ],
+          [
+            44,
+            276
+          ]
+        ],
+        [
+          [
+            35,
+            316
+          ],
+          [
+            1075,
+            316
+          ],
+          [
+            1075,
+            928
+          ],
+          [
+            35,
+            928
+          ]
+        ],
+        [
+          [
+            35,
+            316
+          ],
+          [
+            1075,
+            316
+          ],
+          [
+            1075,
+            928
+          ],
+          [
+            35,
+            928
+          ]
+        ],
+        [
+          [
+            209,
+            1086
+          ],
+          [
+            901,
+            1086
+          ],
+          [
+            901,
+            2136
+          ],
+          [
+            209,
+            2136
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          44,
+          235,
+          297,
+          276
+        ],
+        [
+          35,
+          316,
+          1075,
+          928
+        ],
+        [
+          35,
+          316,
+          1075,
+          928
+        ],
+        [
+          209,
+          1086,
+          901,
+          2136
+        ]
+      ]
+    }
+  }
+]

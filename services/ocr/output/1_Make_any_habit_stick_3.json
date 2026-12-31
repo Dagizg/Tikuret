@@ -1,0 +1,125 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/1_Make_any_habit_stick_3.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            97,
+            127
+          ],
+          [
+            427,
+            127
+          ],
+          [
+            427,
+            175
+          ],
+          [
+            97,
+            175
+          ]
+        ],
+        [
+          [
+            38,
+            259
+          ],
+          [
+            936,
+            259
+          ],
+          [
+            936,
+            2275
+          ],
+          [
+            38,
+            2275
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Building habits",
+        "1. Make any habit stick Make any habit stick Lesson • Completed Reflect on your learning Reflection • Completed State the cue and action out loud Brain Hack • Completed Test your knowledge Quiz • Completed 2. \"Atomic Habits\" by James Clear 58% complete Start next exercise"
+      ],
+      "rec_scores": [
+        0.9999972581863403,
+        0.9867727298002976
+      ],
+      "rec_polys": [
+        [
+          [
+            97,
+            127
+          ],
+          [
+            427,
+            127
+          ],
+          [
+            427,
+            175
+          ],
+          [
+            97,
+            175
+          ]
+        ],
+        [
+          [
+            38,
+            259
+          ],
+          [
+            936,
+            259
+          ],
+          [
+            936,
+            2275
+          ],
+          [
+            38,
+            2275
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          97,
+          127,
+          427,
+          175
+        ],
+        [
+          38,
+          259,
+          936,
+          2275
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,125 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/Organization_2.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            41,
+            232
+          ],
+          [
+            471,
+            232
+          ],
+          [
+            471,
+            311
+          ],
+          [
+            41,
+            311
+          ]
+        ],
+        [
+          [
+            57,
+            418
+          ],
+          [
+            1002,
+            418
+          ],
+          [
+            1002,
+            2335
+          ],
+          [
+            57,
+            2335
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "ድርጅት",
+        "የቤት አደረጃጀት ማስተር ቤት ማደራጀት እና የተዝረከረከ ቦታን ጠብቅ 4 ትምህርት በ ADHD ስኬት አስተሳሰብህን ቀይረህ እራስህን ለስኬት አዘጋጅ"
+      ],
+      "rec_scores": [
+        0.9999947547912598,
+        0.999640516936779
+      ],
+      "rec_polys": [
+        [
+          [
+            41,
+            232
+          ],
+          [
+            471,
+            232
+          ],
+          [
+            471,
+            311
+          ],
+          [
+            41,
+            311
+          ]
+        ],
+        [
+          [
+            57,
+            418
+          ],
+          [
+            1002,
+            418
+          ],
+          [
+            1002,
+            2335
+          ],
+          [
+            57,
+            2335
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          41,
+          232,
+          471,
+          311
+        ],
+        [
+          57,
+          418,
+          1002,
+          2335
+        ]
+      ]
+    }
+  }
+]

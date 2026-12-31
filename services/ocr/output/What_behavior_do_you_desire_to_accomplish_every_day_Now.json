@@ -1,0 +1,260 @@
+[
+  {
+    "res": {
+      "input_path": "services/ocr/input/Tikuret/What_behavior_do_you_desire_to_accomplish_every_day_Now.jpg",
+      "page_index": null,
+      "model_settings": {
+        "use_doc_preprocessor": false,
+        "use_textline_orientation": false
+      },
+      "dt_polys": [
+        [
+          [
+            42,
+            235
+          ],
+          [
+            306,
+            235
+          ],
+          [
+            306,
+            278
+          ],
+          [
+            42,
+            278
+          ]
+        ],
+        [
+          [
+            35,
+            315
+          ],
+          [
+            1060,
+            315
+          ],
+          [
+            1060,
+            656
+          ],
+          [
+            35,
+            656
+          ]
+        ],
+        [
+          [
+            35,
+            315
+          ],
+          [
+            1060,
+            315
+          ],
+          [
+            1060,
+            656
+          ],
+          [
+            35,
+            656
+          ]
+        ],
+        [
+          [
+            93,
+            746
+          ],
+          [
+            730,
+            746
+          ],
+          [
+            730,
+            2156
+          ],
+          [
+            93,
+            2156
+          ]
+        ],
+        [
+          [
+            470,
+            2263
+          ],
+          [
+            609,
+            2263
+          ],
+          [
+            609,
+            2310
+          ],
+          [
+            470,
+            2310
+          ]
+        ]
+      ],
+      "text_det_params": {
+        "limit_side_len": 64,
+        "limit_type": "min",
+        "thresh": 0.3,
+        "max_side_limit": 4000,
+        "box_thresh": 0.6,
+        "unclip_ratio": 1.5
+      },
+      "text_type": "general",
+      "textline_orientation_angles": [
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ],
+      "text_rec_score_thresh": 0.0,
+      "return_word_box": false,
+      "rec_texts": [
+        "Question 1 of 1",
+        "What behavior do you desire to accomplish every day?",
+        "Now, what is the smallest possible version of that behavior?",
+        "20 Add your thoughts Discuss with Quinn Dive deeper into this topic with your Al guide, Quinn.",
+        "Finish"
+      ],
+      "rec_scores": [
+        0.9995337724685669,
+        0.9978612810373306,
+        0.9978612810373306,
+        0.9973271250724792,
+        0.9999980926513672
+      ],
+      "rec_polys": [
+        [
+          [
+            42,
+            235
+          ],
+          [
+            306,
+            235
+          ],
+          [
+            306,
+            278
+          ],
+          [
+            42,
+            278
+          ]
+        ],
+        [
+          [
+            35,
+            315
+          ],
+          [
+            1060,
+            315
+          ],
+          [
+            1060,
+            656
+          ],
+          [
+            35,
+            656
+          ]
+        ],
+        [
+          [
+            35,
+            315
+          ],
+          [
+            1060,
+            315
+          ],
+          [
+            1060,
+            656
+          ],
+          [
+            35,
+            656
+          ]
+        ],
+        [
+          [
+            93,
+            746
+          ],
+          [
+            730,
+            746
+          ],
+          [
+            730,
+            2156
+          ],
+          [
+            93,
+            2156
+          ]
+        ],
+        [
+          [
+            470,
+            2263
+          ],
+          [
+            609,
+            2263
+          ],
+          [
+            609,
+            2310
+          ],
+          [
+            470,
+            2310
+          ]
+        ]
+      ],
+      "rec_boxes": [
+        [
+          42,
+          235,
+          306,
+          278
+        ],
+        [
+          35,
+          315,
+          1060,
+          656
+        ],
+        [
+          35,
+          315,
+          1060,
+          656
+        ],
+        [
+          93,
+          746,
+          730,
+          2156
+        ],
+        [
+          470,
+          2263,
+          609,
+          2310
+        ]
+      ]
+    }
+  }
+]
