@@ -2,7 +2,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import { ContentStatus, PrismaClient } from "../src/generated/prisma/client.js";
 import { config } from "dotenv";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { inflowLessonSeeds, moduleEnglishTitles } from "./inflowLessons.js";
@@ -264,79 +264,50 @@ function pickSentenceIndex(
 
 type OcrLessonText = { title: string; sentences: string[] };
 
-function tokenCount(text: string): number {
-  return text
-    .replace(/['’]s\b/gi, "")
-    .split(/[^A-Za-z0-9]+/)
-    .filter(Boolean).length;
-}
-
-function readOcrJsonLines(path: string): string[] {
-  const parsed = JSON.parse(readFileSync(path, "utf8")) as unknown;
-  const pages = Array.isArray(parsed) ? parsed : [parsed];
-  const lines: string[] = [];
-  for (const page of pages) {
-    const texts = (page as { res?: { rec_texts?: unknown } })?.res?.rec_texts;
-    if (!Array.isArray(texts)) continue;
-    for (const text of texts) {
-      if (typeof text === "string" && text.trim()) lines.push(text.trim());
-    }
-  }
-  return lines;
-}
-
-/** Read a lesson from services/ocr/<folder>/<file>.txt, or its .json OCR result if the .txt is missing. */
+/** Read a lesson .txt file from services/ocr/<folder>/<file>.txt. */
 function readOcrLines(folder: "output" | "output_am", file: string): string[] {
-  const base = resolve(process.cwd(), "../../services/ocr", folder, file);
-  const txtPath = `${base}.txt`;
-  const jsonPath = `${base}.json`;
-  let lines: string[] = [];
-  if (existsSync(txtPath)) {
-    lines = readFileSync(txtPath, "utf8")
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-  }
-  if (lines.length === 0 && existsSync(jsonPath)) {
-    lines = readOcrJsonLines(jsonPath);
-  }
+  const txtPath = resolve(process.cwd(), "../../services/ocr", folder, `${file}.txt`);
+  const lines = readFileSync(txtPath, "utf8")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
   if (lines.length === 0) {
-    throw new Error(`Missing or empty OCR lesson for ${folder}/${file} (.txt or .json).`);
+    throw new Error(`Missing or empty OCR lesson for ${folder}/${file}.txt.`);
   }
   return lines;
 }
 
-function loadInflowLesson(
-  folder: "output" | "output_am",
-  file: string,
-  reconstructTitle: boolean,
-): OcrLessonText {
+/** Remove Markdown markers (heading hashes, bold and italic asterisks) from lesson text. */
+function cleanMarkdown(text: string): string {
+  return text.replace(/\*+/g, "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Load a lesson written in Markdown:
+ * the first line is the title (optionally prefixed with ##), and every other
+ * line is a paragraph/sentence. Lines that only hold the `*Key idea*` marker
+ * are labels, not lesson text.
+ */
+function loadInflowLesson(folder: "output" | "output_am", file: string): OcrLessonText {
   const lines = readOcrLines(folder, file);
-  let title = lines[0];
-  let sentences = lines.slice(1);
-  if (reconstructTitle) {
-    const base = file.replace(/_\d+$/, "").replace(/_/g, " ");
-    const missing = tokenCount(base) - tokenCount(title);
-    if (missing > 0 && sentences.length > 0) {
-      const words = sentences[0].split(/\s+/);
-      const take = Math.min(missing, words.length);
-      title = `${title} ${words.slice(0, take).join(" ")}`.replace(/\s+/g, " ").trim();
-      const rest = words.slice(take).join(" ").trim();
-      sentences = rest ? [rest, ...sentences.slice(1)] : sentences.slice(1);
-    }
-  }
+  const title = cleanMarkdown(lines[0].replace(/^#{1,6}\s+/, ""));
+  const sentences = lines
+    .slice(1)
+    .filter((line) => !/^\*+\s*Key idea\s*\*+$/i.test(line))
+    .map(cleanMarkdown)
+    .filter(Boolean);
   return { title, sentences };
 }
 
 async function main() {
-  // Load every OCR lesson (.txt or .json) before writing, so a missing file fails fast.
+  // Load every OCR lesson before writing, so a missing file fails fast.
   const ocrLessons = new Map<string, { en: OcrLessonText; am: OcrLessonText }>();
   for (const seedItem of inflowLessonSeeds) {
     if (!moduleEnglishTitles[seedItem.module]) {
       throw new Error(`Unknown module ${seedItem.module} for ${seedItem.file}`);
     }
-    const en = loadInflowLesson("output", seedItem.file, true);
-    const am = loadInflowLesson("output_am", seedItem.file, false);
+    const en = loadInflowLesson("output", seedItem.file);
+    const am = loadInflowLesson("output_am", seedItem.file);
     if (en.sentences.length !== am.sentences.length) {
       throw new Error(`English and Amharic sentence count mismatch for ${seedItem.file}`);
     }
@@ -410,6 +381,7 @@ async function main() {
     });
   }
 
+  const moduleCount = Object.keys(moduleEnglishTitles).length;
   const course = await prisma.course.upsert({
     where: { slug: "foundations" },
     update: { status: ContentStatus.PUBLISHED, order: 1 },
@@ -417,31 +389,31 @@ async function main() {
       slug: "foundations",
       status: ContentStatus.PUBLISHED,
       order: 1,
-      translations: { create: [{ locale: "am", title: "የADHD ትምህርትና የራስ-ማሻሻያ ፕሮግራም", description: `8 ሞጁሎች፣ ${inflowLessonSeeds.length} ትምህርቶች። የትምህርትና የራስ-ግንዛቤ ፕሮግራም፤ የሕክምና ምክርን ወይም የADHD ምርመራን አይተካም።` }] },
+      translations: { create: [{ locale: "am", title: "የADHD ትምህርትና የራስ-ማሻሻያ ፕሮግራም", description: `${moduleCount} ሞጁሎች፣ ${inflowLessonSeeds.length} ትምህርቶች። የትምህርትና የራስ-ግንዛቤ ፕሮግራም፤ የሕክምና ምክርን ወይም የADHD ምርመራን አይተካም።` }] },
     },
   });
 
   await prisma.courseTranslation.upsert({
     where: { courseId_locale: { courseId: course.id, locale: "en" } },
-    update: { title: courseEnglish.title, description: `8 modules and ${inflowLessonSeeds.length} lessons. An educational and self-awareness program. It does not replace medical advice or an ADHD diagnosis.` },
+    update: { title: courseEnglish.title, description: `${moduleCount} modules and ${inflowLessonSeeds.length} lessons. An educational and self-awareness program. It does not replace medical advice or an ADHD diagnosis.` },
     create: {
       courseId: course.id,
       locale: "en",
       title: courseEnglish.title,
-      description: `8 modules and ${inflowLessonSeeds.length} lessons. An educational and self-awareness program. It does not replace medical advice or an ADHD diagnosis.`,
+      description: `${moduleCount} modules and ${inflowLessonSeeds.length} lessons. An educational and self-awareness program. It does not replace medical advice or an ADHD diagnosis.`,
     },
   });
   await prisma.courseTranslation.upsert({
     where: { courseId_locale: { courseId: course.id, locale: "am" } },
     update: {
       title: "የADHD ትምህርትና የራስ-ማሻሻያ ፕሮግራም",
-      description: `8 ሞጁሎች፣ ${inflowLessonSeeds.length} ትምህርቶች። የትምህርትና የራስ-ግንዛቤ ፕሮግራም፤ የሕክምና ምክርን ወይም የADHD ምርመራን አይተካም።`,
+      description: `${moduleCount} ሞጁሎች፣ ${inflowLessonSeeds.length} ትምህርቶች። የትምህርትና የራስ-ግንዛቤ ፕሮግራም፤ የሕክምና ምክርን ወይም የADHD ምርመራን አይተካም።`,
     },
     create: {
       courseId: course.id,
       locale: "am",
       title: "የADHD ትምህርትና የራስ-ማሻሻያ ፕሮግራም",
-      description: "8 ሞጁሎች፣ 32 ትምህርቶች። የትምህርትና የራስ-ግንዛቤ ፕሮግራም፤ የሕክምና ምክርን ወይም የADHD ምርመራን አይተካም။",
+      description: `${moduleCount} ሞጁሎች፣ ${inflowLessonSeeds.length} ትምህርቶች። የትምህርትና የራስ-ግንዛቤ ፕሮግራም፤ የሕክምና ምክርን ወይም የADHD ምርመራን አይተካም።`,
     },
   });
 
@@ -463,17 +435,28 @@ async function main() {
   }
 
   const inflowSlugs = inflowLessonSeeds.map((seedItem) => inflowSlug(seedItem.file));
+  // Park module order values so final order updates do not collide.
+  const existingModules = await prisma.learningModule.findMany({
+    where: { courseId: course.id },
+    select: { id: true },
+  });
+  for (const [index, existingModule] of existingModules.entries()) {
+    await prisma.learningModule.update({
+      where: { id: existingModule.id },
+      data: { order: 10000 + index },
+    });
+  }
   const modulesByNumber = new Map<number, string>();
   for (const [number, meta] of Object.entries(moduleEnglishTitles)) {
     const moduleNumber = Number(number);
     const slug = `module-${moduleNumber}`;
     const module = await prisma.learningModule.upsert({
       where: { courseId_slug: { courseId: course.id, slug } },
-      update: { order: moduleNumber, status: ContentStatus.PUBLISHED },
+      update: { order: meta.order, status: ContentStatus.PUBLISHED },
       create: {
         courseId: course.id,
         slug,
-        order: moduleNumber,
+        order: meta.order,
         status: ContentStatus.PUBLISHED,
       },
     });
@@ -494,14 +477,19 @@ async function main() {
   // but they are archived so the app only shows the OCR lessons.
   const courseLessons = await prisma.lesson.findMany({
     where: { module: { courseId: course.id } },
-    select: { id: true, slug: true },
+    select: { id: true, slug: true, moduleId: true, order: true },
   });
-  const legacyLessonIds = courseLessons
-    .filter((lesson) => /^\d+-\d+$/.test(lesson.slug))
+  const legacyLessons = courseLessons.filter((lesson) => /^\d+-\d+$/.test(lesson.slug));
+  const legacySlugs = legacyLessons.map((lesson) => lesson.slug);
+  const legacyLessonIds = legacyLessons.map((lesson) => lesson.id);
+  // OCR lessons that are no longer in inflowLessonSeeds are archived.
+  const staleOcrLessonIds = courseLessons
+    .filter((lesson) => !/^\d+-\d+$/.test(lesson.slug) && !inflowSlugs.includes(lesson.slug))
     .map((lesson) => lesson.id);
-  if (legacyLessonIds.length > 0) {
+  const archivedLessonIds = [...legacyLessonIds, ...staleOcrLessonIds];
+  if (archivedLessonIds.length > 0) {
     await prisma.lesson.updateMany({
-      where: { id: { in: legacyLessonIds }, status: ContentStatus.PUBLISHED },
+      where: { id: { in: archivedLessonIds }, status: ContentStatus.PUBLISHED },
       data: { status: ContentStatus.ARCHIVED },
     });
   }
@@ -549,11 +537,32 @@ async function main() {
   const moduleOrderBase = new Map<number, number>();
   for (const [moduleNumber, moduleId] of modulesByNumber) {
     const result = await prisma.lesson.aggregate({
-      where: { moduleId, slug: { notIn: inflowSlugs } },
+      where: { moduleId, slug: { in: legacySlugs } },
       _max: { order: true },
     });
     moduleOrderBase.set(moduleNumber, result._max.order ?? 0);
   }
+  // Move OCR lessons to temporary order values so updated lesson lists do not
+  // collide on the unique (moduleId, order) constraint while they are reordered.
+  const maxOrderByModule = new Map<string, number>();
+  for (const lesson of courseLessons) {
+    maxOrderByModule.set(lesson.moduleId, Math.max(maxOrderByModule.get(lesson.moduleId) ?? 0, lesson.order));
+  }
+  const parkIndex = new Map<string, number>();
+  for (const lesson of courseLessons) {
+    if (/^\d+-\d+$/.test(lesson.slug)) continue;
+    const nextParkIndex = (parkIndex.get(lesson.moduleId) ?? 0) + 1;
+    parkIndex.set(lesson.moduleId, nextParkIndex);
+    await prisma.lesson.update({
+      where: { id: lesson.id },
+      data: { order: (maxOrderByModule.get(lesson.moduleId) ?? 0) + nextParkIndex },
+    });
+  }
+  const existingLessonBySlug = new Map(
+    courseLessons
+      .filter((lesson) => !incompleteInflowIds.has(lesson.id))
+      .map((lesson) => [lesson.slug, lesson]),
+  );
   const inflowOrder = new Map<number, number>();
   for (const seedItem of inflowLessonSeeds) {
     const moduleId = modulesByNumber.get(seedItem.module);
@@ -586,23 +595,28 @@ async function main() {
     const extraReflections = inflowExtraReflections[seedItem.file] ?? [];
     const words = english.sentences.join(" ").split(/\s+/).filter(Boolean).length;
     const estimatedDuration = Math.max(3, Math.ceil(words / 150));
-    const lesson = await prisma.lesson.upsert({
-      where: { moduleId_slug: { moduleId, slug } },
-      update: {
-        order: nextOrder,
-        estimatedDuration,
-        status: ContentStatus.PUBLISHED,
-        contentVersion: 1,
-      },
-      create: {
-        moduleId,
-        slug,
-        order: nextOrder,
-        estimatedDuration,
-        status: ContentStatus.PUBLISHED,
-        contentVersion: 1,
-      },
-    });
+    const existingLesson = existingLessonBySlug.get(slug);
+    const lesson = existingLesson
+      ? await prisma.lesson.update({
+          where: { id: existingLesson.id },
+          data: {
+            moduleId,
+            order: nextOrder,
+            estimatedDuration,
+            status: ContentStatus.PUBLISHED,
+            contentVersion: 1,
+          },
+        })
+      : await prisma.lesson.create({
+          data: {
+            moduleId,
+            slug,
+            order: nextOrder,
+            estimatedDuration,
+            status: ContentStatus.PUBLISHED,
+            contentVersion: 1,
+          },
+        });
     const lessonContentByLocale = {
       en: { title: english.title, sentences: english.sentences, takeaway: takeaway.en, reflection: reflection.en },
       am: { title: amharic.title, sentences: amharic.sentences, takeaway: takeaway.am, reflection: reflection.am },
@@ -836,18 +850,20 @@ async function main() {
     });
   }
 
-  for (const topicSeed of topicSeeds) {
-    const topicId = topicsBySlug.get(topicSeed.slug);
+  // Keep module topic links in sync with the seeded lessons.
+  const desiredTopicsByModule = new Map<number, Set<string>>();
+  for (const seedItem of inflowLessonSeeds) {
+    const topicId = topicsBySlug.get(seedItem.topic);
     if (!topicId) continue;
-    for (const moduleNumber of topicSeed.modules) {
-      const moduleId = modulesByNumber.get(moduleNumber);
-      if (!moduleId) continue;
-      await prisma.moduleTopic.upsert({
-        where: { moduleId_topicId: { moduleId, topicId } },
-        update: {},
-        create: { moduleId, topicId },
-      });
-    }
+    const set = desiredTopicsByModule.get(seedItem.module) ?? new Set<string>();
+    set.add(topicId);
+    desiredTopicsByModule.set(seedItem.module, set);
+  }
+  for (const [moduleNumber, moduleId] of modulesByNumber) {
+    const desired = [...(desiredTopicsByModule.get(moduleNumber) ?? [])];
+    await prisma.moduleTopic.deleteMany({
+      where: { moduleId, ...(desired.length > 0 ? { topicId: { notIn: desired } } : {}) },
+    });
   }
 
   const assessment = await prisma.assessmentDefinition.upsert({

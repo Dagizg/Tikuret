@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Translate OCR .txt and .json files to Amharic with Google Translate.
+"""Translate English OCR .txt lesson files to Amharic with Google Translate.
+
+Markdown structure is kept:
+- `## Title` lines keep the `## ` prefix and only the title text is translated.
+- `*Key idea*` marker lines stay as they are.
+- Bold/italic asterisks in lesson text are removed before translating.
 
 Uses the deep-translator GoogleTranslator first. When Google blocks that
 endpoint (HTTP 429 from this network), it falls back to the Google Translate
@@ -22,11 +27,13 @@ FALLBACK_URL = "https://clients5.google.com/translate_a/t"
 CHUNK_MAX_CHARS = 3000
 CHUNK_MAX_LINES = 40
 HAS_LETTER = re.compile(r"[A-Za-z]")
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
+KEY_IDEA_RE = re.compile(r"^\*+\s*Key idea\s*\*+$", re.IGNORECASE)
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", type=Path, help="Folder with English .txt/.json files.")
+    parser.add_argument("input", type=Path, help="Folder with English .txt files.")
     parser.add_argument("output", type=Path, help="Folder for Amharic files.")
     parser.add_argument("--source", default="en")
     parser.add_argument("--target", default="am")
@@ -170,6 +177,16 @@ def load_cache(path: Path) -> dict[str, str]:
     return {}
 
 
+def split_markdown(line: str) -> tuple[str | None, str]:
+    """Return (heading_prefix, text_to_translate) for one Markdown line."""
+    if KEY_IDEA_RE.match(line.strip()):
+        return None, ""
+    heading = HEADING_RE.match(line)
+    if heading:
+        return heading.group(1), heading.group(2).strip()
+    return None, line.replace("*", "").strip()
+
+
 def main() -> int:
     args = parse_args()
     input_dir: Path = args.input
@@ -179,87 +196,77 @@ def main() -> int:
     cache_path.parent.mkdir(parents=True, exist_ok=True)
 
     translator = Translator(args.source, args.target)
-    translator.cache = load_cache(cache_path)
+    cached = load_cache(cache_path)
+    translator.cache = cached
 
     txt_files = sorted(input_dir.glob("*.txt"))
-    json_files = sorted(input_dir.glob("*.json"))
-    if not txt_files and not json_files:
-        print(f"No .txt/.json files in {input_dir}", file=sys.stderr)
+    if not txt_files:
+        print(f"No .txt files in {input_dir}", file=sys.stderr)
         return 2
 
-    # Collect unique strings from txt lines and json rec_texts.
+    # Collect the text to translate from every unique Markdown line.
     all_lines: set[str] = set()
     for path in txt_files:
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
-                all_lines.add(line)
-    for path in json_files:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        items = data if isinstance(data, list) else [data]
-        for item in items:
-            res = item.get("res", item) if isinstance(item, dict) else {}
-            for text in res.get("rec_texts") or []:
-                if str(text).strip():
-                    all_lines.add(str(text))
+                all_lines.add(line.strip())
 
-    todo = [line for line in sorted(all_lines) if line not in translator.cache]
-    print(f"{len(txt_files)} txt, {len(json_files)} json, {len(all_lines)} unique lines, {len(todo)} to translate")
+    targets: dict[str, tuple[str | None, str]] = {}
+    unique_texts: set[str] = set()
+    for line in sorted(all_lines):
+        prefix, text = split_markdown(line)
+        targets[line] = (prefix, text)
+        if text:
+            unique_texts.add(text)
+
+    todo = [text for text in sorted(unique_texts) if text not in cached]
+    print(f"{len(txt_files)} txt, {len(all_lines)} unique lines, {len(unique_texts)} unique text, {len(todo)} to translate")
 
     if todo:
         translator.translate_lines(todo)
 
     # Some lines can come back unchanged from a multi-line batch. Retry them alone.
     retry = [
-        line for line, value in translator.cache.items()
-        if line == value and HAS_LETTER.search(line) and len(line.strip()) > 3
+        text for text in unique_texts
+        if translator.cache.get(text, text) == text and HAS_LETTER.search(text) and len(text.strip()) > 3
     ]
     if retry:
         print(f"Retrying {len(retry)} unchanged lines one by one")
-        for line in retry:
+        for text in retry:
             try:
-                value = translator._fallback(line).strip()
+                value = translator._fallback(text).strip()
                 if value:
-                    translator.cache[line] = value
+                    translator.cache[text] = value
             except Exception as error:  # noqa: BLE001
-                print(f"  retry failed for {line!r}: {type(error).__name__}", file=sys.stderr)
+                print(f"  retry failed for {text!r}: {type(error).__name__}", file=sys.stderr)
             time.sleep(0.1)
 
-    cache_path.write_text(
-        json.dumps(translator.cache, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
-    print(f"Translated. Cache entries: {len(translator.cache)}")
+    # Cache maps each original Markdown line to its translated Markdown line.
+    line_cache: dict[str, str] = {}
+    for line, (prefix, text) in targets.items():
+        if not text:
+            line_cache[line] = line
+            continue
+        translated = translator.cache.get(text, text)
+        line_cache[line] = f"{prefix} {translated}" if prefix else translated
 
-    # Write translated txt and json.
+    cache_path.write_text(
+        json.dumps(line_cache, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+    print(f"Translated. Cache entries: {len(line_cache)}")
+
+    # Write translated txt files.
     done_txt = 0
     for path in txt_files:
         out = output_dir / path.name
         if out.exists() and not args.force:
             done_txt += 1
             continue
-        lines = path.read_text(encoding="utf-8").splitlines()
-        out_lines = [translator.cache.get(line, line) for line in lines]
+        lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
+        out_lines = [line_cache.get(line, line) if line else "" for line in lines]
         out.write_text("\n".join(out_lines).strip() + "\n", encoding="utf-8")
         done_txt += 1
-    print(f"Wrote {done_txt} txt files")
-
-    done_json = 0
-    for path in json_files:
-        out = output_dir / path.name
-        if out.exists() and not args.force:
-            done_json += 1
-            continue
-        data = json.loads(path.read_text(encoding="utf-8"))
-        items = data if isinstance(data, list) else [data]
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            res = item.get("res", item)
-            texts = res.get("rec_texts") if isinstance(res, dict) else None
-            if isinstance(texts, list):
-                res["rec_texts"] = [translator.cache.get(str(t), str(t)) for t in texts]
-        out.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        done_json += 1
-    print(f"Wrote {done_json} json files -> {output_dir}")
+    print(f"Wrote {done_txt} txt files -> {output_dir}")
     return 0
 
 

@@ -1,5 +1,5 @@
-Cognitive behavioral therapy for
-ADHD Our program is based on CBT or Cognitive Behavioral Therapy.
+## Cognitive behavioral therapy for ADHD
+Our program is based on CBT or Cognitive Behavioral Therapy.
 It is the engine under the hood.
 Some of you may have been in a CBT group, or had a CBT therapist, but for those unfamiliar with this term, we offer a brief explanation.
 CBT is solution-focused, targeting problematic thinking and behavioral patterns.

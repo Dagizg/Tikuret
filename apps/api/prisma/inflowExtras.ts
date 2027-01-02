@@ -56,7 +56,7 @@ export const inflowExtraKeyIdeas: Record<string, InflowExtraText[]> = {
       "am": "ጥቃቅን ልማዶችን ማከናወን በጊዜ ሂደት እራስዎን የሚያዩበትን መንገድ እንዲቀይሩ ይረዳዎታል. እራስዎን እንደ ንጹህ ሰው ወይም በየቀኑ እንደሚያነብ ሰው ማየት ይጀምራሉ። ይህ አዲስ ማንነት የተፈለገውን ባህሪ ያጠናክራል."
     }
   ],
-  "Make_any_habit_stick_2": [
+  "Make_any_habit_stick": [
     {
       "en": "Change is not the result of large but infrequent and sporadic actions. It comes from the small habits that you do every day.",
       "am": "ለውጥ ውጤት አይደለም። ትልቅ ነገር ግን አልፎ አልፎ እና አልፎ አልፎ ድርጊቶች. በየቀኑ ከምታደርጋቸው ትናንሽ ልማዶች የመጣ ነው።"
@@ -283,7 +283,7 @@ export const inflowExtraReflections: Record<string, InflowExtraText[]> = {
       "am": "በስሜታዊነት፣ በአካል እና በአእምሮ - ሲደክሙ ምን ይደርስብዎታል?"
     }
   ],
-  "Make_any_habit_stick_2": [
+  "Make_any_habit_stick": [
     {
       "en": "What is a cue/action that you can already recognize occurs in your life?",
       "am": "በህይወትዎ ውስጥ አስቀድሞ ሊያውቁት የሚችሉት ምልክት/እርምጃ ምንድነው?"

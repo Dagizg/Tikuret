@@ -1,4 +1,4 @@
-Create a Not-To-Do List
+## Create a Not-To-Do List
 We talk a lot about to-do lists as a tool to get motivated and stay on track.
 But what about a list of things that are off limits?
 Enter the not-to-do list.
@@ -11,4 +11,3 @@ So maybe you add “folding laundry” or “unloading the dishwasher” to your
 If there is something that keeps tempting you in the morning, make a note of it and schedule time for it later in the day.
 It's perfectly fine to schedule time to scroll through social media or play video games.
 It can even give you something to look forward to and help you be more productive during the rest of your day.
-

@@ -1,9 +1,9 @@
-### Byron Katie's Four
-Questions Byron Katie is a speaker, best-selling author, and originator of the “The Work,” a program she developed to help overcome roadblocks that prevent us from reaching our goals.
+## Byron Katie's Four Questions
+Byron Katie is a speaker, best-selling author, and originator of the “The Work,” a program she developed to help overcome roadblocks that prevent us from reaching our goals.
 One major roadblock is self-defeating thoughts. Worrying you'll be rejected could be a form of this type of thinking, especially when there is no evidence that this is happening. Another example of unhelpful self-defeating thoughts is when we think we are worthless, stupid, or unloveable.
 Ouch!
 Byron Katie created a wonderful tool for that purpose called the Four Questions.
-When you have these painful thoughts, ask yourself these four questions: 
+When you have these painful thoughts, ask yourself these four questions:
 Q1. Is it true?
 (What you're thinking about yourself.)
 Q2. Can you absolutely know that it's true?
