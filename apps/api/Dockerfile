@@ -8,6 +8,9 @@ COPY packages/contracts/src packages/contracts/src
 RUN pnpm install --filter @tikuret/api... --frozen-lockfile
 COPY apps/api apps/api
 COPY packages/contracts packages/contracts
+COPY services/ocr/output services/ocr/output
+COPY services/ocr/output_am services/ocr/output_am
+
 # prisma generate reads prisma.config.ts, which needs a DATABASE_URL.
 # The value is only for the build step; the container gets the real URL at run time.
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm --filter @tikuret/api prisma:generate
